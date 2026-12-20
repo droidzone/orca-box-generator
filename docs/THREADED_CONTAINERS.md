@@ -1,7 +1,7 @@
 # Threaded Container Designer
 
 Open **Threaded containers** in the Box Studio header. The designer builds a
-container and a matching screw cap as two separate, watertight printable parts.
+container and a matching screw cap as two separate printable parts with closed (manifold) meshes.
 It has its own parameters, presets (`threaded_designs.json`) and messages, so box
 styles, box presets and the prebuilt preset meshes are unchanged.
 
@@ -37,6 +37,23 @@ ceiling on the container rim), which is also the assembly export pose.
 Print pose: the cap turns top-down with a proper half-turn about X. A mirror
 would reverse the thread hand, so it is never used.
 
+## Body shapes, cap tops and grips (`threaded_shapes.py`)
+
+* Bodies: round, square and rectangular with rounded corners, and regular
+  polygons (5–12 sides, a flat facing the front) with rounded corners. Sizes are
+  outer or inner (inner = outer minus twice the wall). The cavity is the outer
+  outline offset inward by the wall, so the wall is the same thickness all
+  round, corners included. The threaded neck stays round; a ruled cone joins
+  the cavity to the neck bore, and the outer shoulder is flat.
+* Cap tops: flat, domed (a spherical cap of the chosen height on a short flat
+  landing) and recessed (a pocket with a margin and a chamfered edge).
+* Grips: smooth, straight knurl, diamond knurl (two opposite-hand knurls, the
+  lower surface kept), vertical ribs, horizontal grooves and a custom pattern
+  (count, depth, raised or cut, rounded/triangular/square profile, helix angle,
+  width share). Patterns fade out over 0.8 mm at both ends so the cap edges stay
+  clean. Cut patterns must leave at least 1 mm of cap wall; removing more than
+  40% of the wall is a warning.
+
 ## Validation
 
 Thread depth, pitch-to-diameter, lead steepness, starts, clearances,
@@ -66,8 +83,8 @@ with zoom.
 
 ## Roadmap
 
-Phase 2: square, rectangular and polygon bodies with a round threaded neck,
-domed and recessed tops, knurled/ribbed/grooved grips. Phase 3: O-ring and
+Phase 2 (done): square, rectangular and polygon bodies with a round threaded
+neck, domed and recessed tops, knurled/ribbed/grooved grips. Phase 3: O-ring and
 gasket grooves, thread-fit calibration kit and saved clearances per
 printer/material/profile/orientation. Phase 4: internal organization (shared
 with the Internal Organization module), cap text, OrcaSlicer import check.

@@ -52,6 +52,7 @@ MODULE_ORDER: list[str] = [
     "cad_export.py",
     "thread_engine.py",
     "threaded_schema.py",
+    "threaded_shapes.py",
     "threaded_geometry.py",
     "threaded_export.py",
     "presets_catalog.py",

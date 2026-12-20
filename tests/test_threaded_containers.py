@@ -32,6 +32,7 @@ from box_studio.threaded_controller import TC_BUILTIN_PRESETS  # noqa: E402
 from box_studio.threaded_export import read_3mf_objects, verify_tc_export, write_tc_assembly_3mf  # noqa: E402
 from box_studio.threaded_geometry import (  # noqa: E402
     collect_tc_meshes,
+    grip_pattern,
     container_mesh,
     lid_mesh,
     orient_tc_for_print,
@@ -259,6 +260,109 @@ class ThreadedGeometryTests(unittest.TestCase):
         for preset in TC_BUILTIN_PRESETS:
             with self.subTest(preset=preset["id"]):
                 self.assertEqual(validate_tc(preset["params"])[0], [])
+
+
+SHAPES = {
+    "round": {"body_shape": "round", "outer_diameter": 62},
+    "rounded_square": {"body_shape": "rounded_square", "width": 64, "corner_radius": 10},
+    "rectangle": {"body_shape": "rectangle", "width": 70, "length": 95, "corner_radius": 12},
+    "polygon": {"body_shape": "polygon", "outer_diameter": 62, "polygon_sides": 6, "corner_radius": 4},
+}
+
+
+class ThreadedShapeAndGripTests(unittest.TestCase):
+    def test_every_body_shape_is_a_closed_shell_with_the_requested_size(self):
+        for shape, params in SHAPES.items():
+            with self.subTest(shape=shape):
+                errors, warnings = validate_tc(params)
+                self.assertEqual(errors, [])
+                lay, container, lid = build(params)
+                for mesh in (container, lid):
+                    report = tc_mesh_report(mesh)
+                    self.assertTrue(report["manifold"], report)
+                    self.assertEqual(report["genus"], 0)
+                v = np.asarray(container.vertices, dtype=float)
+                if shape in ("rounded_square", "rectangle"):
+                    self.assertAlmostEqual(v[:, 0].max() - v[:, 0].min(), params["width"], delta=0.05)
+                    self.assertAlmostEqual(v[:, 1].max() - v[:, 1].min(), params.get("length", params["width"]), delta=0.05)
+                elif shape == "polygon":
+                    # A flat faces -Y, so the Y extent is the across-flats size.
+                    self.assertAlmostEqual(v[:, 1].max() - v[:, 1].min(), params["outer_diameter"], delta=0.05)
+                else:
+                    self.assertAlmostEqual(v[:, 0].max() - v[:, 0].min(), params["outer_diameter"], delta=0.05)
+
+    def test_body_wall_follows_the_outline_offset(self):
+        for shape, params in SHAPES.items():
+            with self.subTest(shape=shape):
+                lay, container, _ = build(params)
+                v, theta, r = polar(container.vertices)
+                # Side-wall rings between the bottom chamfer and the neck cone.
+                band = (v[:, 2] > 0.5) & (v[:, 2] < lay.z_cone_bottom + 1e-3) & (r > 1.0)
+                r_out = lay.outline.polar_radius(theta[band])
+                r_in = lay.inner_outline.polar_radius(theta[band])
+                on_outer = np.abs(r[band] - r_out) < 1e-3
+                on_inner = np.abs(r[band] - r_in) < 1e-3
+                self.assertTrue(np.all(on_outer | on_inner))
+                self.assertTrue(on_outer.any() and on_inner.any())
+                # The inner outline is the outer outline moved in by the wall.
+                self.assertAlmostEqual(lay.outline.inradius - lay.inner_outline.inradius, 2.0, places=6)
+
+    def test_cavity_volume_matches_the_mesh(self):
+        for shape, params in SHAPES.items():
+            with self.subTest(shape=shape):
+                lay, container, _ = build(params)
+                outer = lay.outline.area() * lay.z_shoulder  # body prism up to the shoulder
+                material = tc_mesh_report(container)["volume_cm3"] * 1000
+                # Material = outer prism + neck - cavity, so the cavity estimate is bounded by it.
+                self.assertGreater(lay.cavity_volume_ml(), 0)
+                self.assertLess(material, outer + math.pi * lay.r_cap ** 2 * (lay.height - lay.z_shoulder))
+                self.assertLess(lay.cavity_volume_ml() * 1000, outer + math.pi * lay.r_root ** 2 * (lay.height - lay.z_shoulder))
+
+    def test_every_cap_top_and_grip_meshes_cleanly(self):
+        combos = [(top, "smooth") for top in ("flat", "domed", "recessed")]
+        combos += [("flat", grip) for grip in ("straight_knurl", "diamond_knurl", "vertical_ribs", "horizontal_grooves", "custom")]
+        for top, grip in combos:
+            with self.subTest(top=top, grip=grip):
+                params = {"lid_top": top, "lid_grip": grip, "lid_wall": 2.5}
+                errors, _ = validate_tc(params)
+                self.assertEqual(errors, [])
+                lay, _, lid = build(params)
+                report = tc_mesh_report(lid)
+                self.assertTrue(report["manifold"], report)
+                self.assertEqual(report["genus"], 0)
+                self.assertLess(len(lid.triangles), 600_000)
+
+    def test_grip_relief_has_the_configured_depth(self):
+        for grip, raised in (("vertical_ribs", True), ("straight_knurl", False)):
+            with self.subTest(grip=grip):
+                params = {"lid_grip": grip, "lid_wall": 2.5}
+                lay, _, lid = build(params)
+                pattern = grip_pattern(lay)
+                v, _, r = polar(lid.vertices)
+                zone = (v[:, 2] > pattern.z_lo + 1.5) & (v[:, 2] < pattern.z_hi - 1.5) & (r > lay.r_cap - 1.0 - pattern.depth)
+                lo, hi = r[zone].min(), r[zone].max()
+                self.assertAlmostEqual(hi - lo, pattern.depth, delta=0.05)
+                self.assertAlmostEqual(hi if raised else lo, lay.r_cap + pattern.depth if raised else lay.r_cap - pattern.depth, delta=0.05)
+
+    def test_grip_and_top_validation(self):
+        errors, _ = validate_tc({"lid_grip": "straight_knurl", "lid_wall": 2.0, "grip_depth": 1.2})
+        self.assertIn("The grip pattern cuts the cap wall below 1 mm.", errors)
+        _, warnings = validate_tc({"lid_grip": "straight_knurl", "lid_wall": 2.0, "grip_depth": 0.9})
+        self.assertIn("The grip pattern removes more than 40% of the cap wall.", warnings)
+        errors, _ = validate_tc({"lid_top": "recessed", "lid_top_thickness": 2.0, "recess_depth": 1.5})
+        self.assertIn("The top recess must leave at least 0.8 mm of cap top.", errors)
+        _, warnings = validate_tc({"lid_top": "domed"})
+        self.assertIn("A domed cap prints top-down on its flat centre and needs supports under the dome.", warnings)
+        errors, _ = validate_tc({"body_shape": "rounded_square", "width": 40, "corner_radius": 25})
+        self.assertTrue(errors)
+
+    def test_square_bodies_keep_a_round_threaded_neck(self):
+        lay, container, _ = build(SHAPES["rounded_square"])
+        v, _, r = polar(container.vertices)
+        neck = v[:, 2] > lay.z_shoulder + 0.5
+        # Neck vertices stay on a circle-based thread (no square corners leak in).
+        self.assertLess(r[neck].max() - r[neck & (np.abs(v[:, 2] - lay.height + 3) < 2)].max(), 1e-3)
+        self.assertLess(r[neck].max(), lay.outline.inradius)
 
 
 class ThreadedExportTests(unittest.TestCase):

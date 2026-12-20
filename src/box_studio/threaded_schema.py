@@ -14,9 +14,10 @@ from .thread_engine import HANDS, PROFILES
 
 DESIGNER_ID = "threaded_container"
 TC_SCHEMA_VERSION = 1
-BODY_SHAPES = ("round",)
-LID_TOPS = ("flat",)
-LID_GRIPS = ("smooth",)
+BODY_SHAPES = ("round", "rounded_square", "rectangle", "polygon")
+LID_TOPS = ("flat", "domed", "recessed")
+LID_GRIPS = ("smooth", "straight_knurl", "diamond_knurl", "vertical_ribs", "horizontal_grooves", "custom")
+GRIP_PROFILES = ("triangle", "round", "square")
 EXPORT_TARGETS = ("container_and_lid", "container", "lid", "assembly")
 SIZE_MODES = ("outer", "inner")
 
@@ -43,8 +44,14 @@ TC_DEFAULTS: dict[str, Any] = {
     "name": "Threaded jar",
     "body_shape": "round",
     "size_mode": "outer",
-    "outer_diameter": 60.0,
+    "outer_diameter": 60.0,  # round; polygon: across flats
     "inner_diameter": 52.0,
+    "width": 60.0,  # square / rectangle (X)
+    "length": 80.0,  # rectangle (Y)
+    "inner_width": 56.0,
+    "inner_length": 76.0,
+    "corner_radius": 8.0,
+    "polygon_sides": 6,
     "height": 70.0,
     "inner_depth": 50.0,
     "wall_thickness": 2.0,
@@ -56,7 +63,16 @@ TC_DEFAULTS: dict[str, Any] = {
     "lid_wall": 2.0,
     "lid_top_thickness": 2.0,
     "lid_top": "flat",
+    "dome_height": 3.0,
+    "recess_depth": 0.8,
+    "recess_margin": 3.0,
     "lid_grip": "smooth",
+    "grip_count": 0,  # 0 = automatic spacing
+    "grip_depth": 0.0,  # 0 = pattern default
+    "grip_angle": 15.0,  # helix angle of custom patterns
+    "grip_profile": "round",
+    "grip_relief": "raised",
+    "grip_width": 0.5,
     "thread": DEFAULT_THREAD,
     "quality": "standard",
     "export_target": "container_and_lid",
@@ -68,6 +84,17 @@ _LIMITS = {
     "inner_diameter": (10.0, 290.0),
     "height": (12.0, 300.0),
     "inner_depth": (5.0, 290.0),
+    "width": (16.0, 300.0),
+    "length": (16.0, 300.0),
+    "inner_width": (10.0, 290.0),
+    "inner_length": (10.0, 290.0),
+    "corner_radius": (0.0, 100.0),
+    "dome_height": (0.5, 20.0),
+    "recess_depth": (0.2, 5.0),
+    "recess_margin": (1.0, 30.0),
+    "grip_depth": (0.0, 3.0),
+    "grip_angle": (-60.0, 60.0),
+    "grip_width": (0.1, 1.0),
     "wall_thickness": (0.8, 10.0),
     "bottom_thickness": (0.8, 10.0),
     "neck_wall": (0.8, 10.0),
@@ -132,6 +159,14 @@ def normalize_tc_params(raw: dict[str, Any] | None = None) -> dict[str, Any]:
     thread["hand"] = thread["hand"] if thread["hand"] in HANDS else "right"
     p["thread"] = thread
     p["body_shape"] = p["body_shape"] if p["body_shape"] in BODY_SHAPES else "round"
+    for key, lo, hi, default in (("polygon_sides", 5, 12, 6), ("grip_count", 0, 400, 0)):
+        try:
+            value = int(float(p[key]))
+        except (TypeError, ValueError):
+            value = default
+        p[key] = min(hi, max(lo, value))
+    p["grip_profile"] = p["grip_profile"] if p["grip_profile"] in GRIP_PROFILES else "round"
+    p["grip_relief"] = "cut" if p["grip_relief"] == "cut" else "raised"
     p["size_mode"] = p["size_mode"] if p["size_mode"] in SIZE_MODES else "outer"
     p["lid_top"] = p["lid_top"] if p["lid_top"] in LID_TOPS else "flat"
     p["lid_grip"] = p["lid_grip"] if p["lid_grip"] in LID_GRIPS else "smooth"
@@ -141,14 +176,19 @@ def normalize_tc_params(raw: dict[str, Any] | None = None) -> dict[str, Any]:
     )
     p["auto_configure_slicer"] = p["auto_configure_slicer"] is True or p["auto_configure_slicer"] == 1
     p["name"] = str(p["name"])[:80].strip() or TC_DEFAULTS["name"]
+    t = p["wall_thickness"]
     if p["size_mode"] == "inner":
         # Inner dimensions drive the outer ones.
-        p["outer_diameter"] = _number(
-            p["inner_diameter"] + 2 * p["wall_thickness"], 60.0, *_LIMITS["outer_diameter"]
-        )
+        for outer, inner in (("outer_diameter", "inner_diameter"), ("width", "inner_width"),
+                             ("length", "inner_length")):
+            p[outer] = _number(p[inner] + 2 * t, TC_DEFAULTS[outer], *_LIMITS[outer])
         p["height"] = _number(
             p["inner_depth"] + p["bottom_thickness"], 70.0, *_LIMITS["height"]
         )
-    p["inner_diameter"] = round(p["outer_diameter"] - 2 * p["wall_thickness"], 4)
+    if p["body_shape"] == "rounded_square":
+        p["length"] = p["width"]
+    p["inner_diameter"] = round(p["outer_diameter"] - 2 * t, 4)
+    p["inner_width"] = round(p["width"] - 2 * t, 4)
+    p["inner_length"] = round(p["length"] - 2 * t, 4)
     p["inner_depth"] = round(p["height"] - p["bottom_thickness"], 4)
     return p
