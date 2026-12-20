@@ -1,0 +1,73 @@
+# Threaded Container Designer
+
+Open **Threaded containers** in the Box Studio header. The designer builds a
+container and a matching screw cap as two separate, watertight printable parts.
+It has its own parameters, presets (`threaded_designs.json`) and messages, so box
+styles, box presets and the prebuilt preset meshes are unchanged.
+
+## Thread engine (`thread_engine.py`)
+
+* Profiles: rounded FDM (90°, rounded crest and root), metric ISO (60°, ISO 68-1
+  basic profile), trapezoidal (30°, ISO 2904), buttress (3° load flank facing up,
+  45° back flank), square (0.5° flanks) and custom (two flank angles, depth,
+  crest share, corner rounding).
+* Parameters: diameter, pitch, depth, flank angles, starts (1–8), right/left
+  hand, engagement length, radial clearance, axial clearance, lead-in chamfer,
+  runout.
+* Helical phase: `u = (z − z0)/P − hand · starts · θ / 2π`. Lead = starts × pitch.
+  A radius field `r(θ, z)` built from it is a true helicoid; the mesh samples the
+  profile breakpoints along every helix, so flank corners are exact and the
+  only tessellation error is the angular chord (≈0.001 mm on a 60 mm jar).
+* The cap thread is **not** a scaled copy. It is the male profile dilated by
+  the axial clearance (flank gap on both flanks) and offset by the radial
+  clearance. With the default “balanced” crest the male crest equals the female
+  ridge that remains after both axial clearances.
+* Runout fades the thread over the configured angle at its closed end; the
+  container's open end has a lead-in chamfer, the cap mouth a 45° lead-in.
+
+## Geometry (`threaded_geometry.py`)
+
+Container and cap are solids of revolution assembled from one closed meridian
+loop each (bottom, wall, shoulder, threaded neck, rim, neck bore, 45° inner
+shoulder, cavity, floor / ceiling, threaded bore, mouth, skirt, top). Joins share
+one angular grid, so every part is closed and consistently oriented by
+construction (no boolean merge). The canonical cap pose is the seated pose (cap
+ceiling on the container rim), which is also the assembly export pose.
+
+Print pose: the cap turns top-down with a proper half-turn about X. A mirror
+would reverse the thread hand, so it is never used.
+
+## Validation
+
+Thread depth, pitch-to-diameter, lead steepness, starts, clearances,
+engagement (configured and effective), container/neck/cap walls, bottom and cap
+top, neck wider than body, opening size, container too short (lid collision with
+the shoulder), and an analytic interference scan along the whole screw path.
+Every mesh is checked for closed/oriented/single-shell topology before preview,
+and every exported file is read back and checked again.
+
+Closure is reported as **mechanically closed**. Watertightness is never claimed;
+it needs a physical test.
+
+## Preview
+
+Assembled and exploded views, cross-section (cut faces shaded), zoom to the
+thread section, a turns slider and an open/close animation that rotates and lifts
+the cap by exactly one lead per turn, and an axial-section plot of both profiles
+with zoom.
+
+## Export
+
+* Separate binary STL per part (print pose).
+* Multi-object 3MF print layout (named parts, arranged on the bed).
+* Positioned assembly 3MF: one object with two named `normal_part` volumes at the
+  mated pose, so mating faces are never merged.
+* Send to OrcaSlicer uses the print layout 3MF.
+
+## Roadmap
+
+Phase 2: square, rectangular and polygon bodies with a round threaded neck,
+domed and recessed tops, knurled/ribbed/grooved grips. Phase 3: O-ring and
+gasket grooves, thread-fit calibration kit and saved clearances per
+printer/material/profile/orientation. Phase 4: internal organization (shared
+with the Internal Organization module), cap text, OrcaSlicer import check.

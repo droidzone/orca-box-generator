@@ -48,6 +48,7 @@ from .typography import (
 )
 from .typography_fonts import FontRegistry
 from .internal_trays import active_trays, geometry_params
+from .threaded_controller import ThreadedDesigner
 
 
 
@@ -1053,6 +1054,13 @@ class BoxStudioController:
         p["design_objects"] = normalize_design_objects(source.get("design_objects"))
         return p
 
+    def threaded_designer(self):
+        with self._lock:
+            designer = getattr(self, "_threaded_designer", None)
+            if designer is None:
+                designer = self._threaded_designer = ThreadedDesigner(self)
+            return designer
+
     def current_params(self):
         with self._lock:
             return copy.deepcopy(self._current_params)
@@ -1842,6 +1850,14 @@ class BoxStudioController:
                 raise ValueError("Invalid plugin message.")
             self._subscriptions[default_mode] = send_fn
             action = msg.get("type", "")
+            if isinstance(action, str) and action.startswith("tc_"):
+                # Threaded Container Designer: separate state, tc_* replies only.
+                try:
+                    self.threaded_designer().handle(msg, send_fn)
+                except Exception as exc:
+                    send_fn({"type": "tc_action_result", "ok": False, "action": action,
+                             "message": str(exc)})
+                return
             if action == "set_language":
                 with self._lock:
                     client_id = str(msg.get("language_client_id", ""))[:80]

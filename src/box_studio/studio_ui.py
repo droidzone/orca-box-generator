@@ -9,6 +9,7 @@ from .schema import normalize_params
 from .locale_catalog import TRANSLATIONS, LANGUAGE_NAMES, SUPPORTED_LANGUAGES, LANGUAGE_METADATA, normalize_language
 from .presets_catalog import BUILTIN_PRESETS
 from .internal_trays import TRAY_DEFAULTS, DIVIDER_DEFAULTS
+from .threaded_ui import get_threaded_button_html, get_threaded_designer_html, get_threaded_designer_script
 
 _BOX_HTML = r"""<!doctype html>
 <html lang="__INITIAL_LANG__" dir="__INITIAL_DIR__" data-theme="__INITIAL_THEME__">
@@ -1713,6 +1714,7 @@ body[data-mode="dock"][data-dock-tab="print"] #card-typography {
           <button id="redo" class="btn btn-icon" title="Redo (Ctrl+Y)" data-locale-title="Redo" data-locale-title-pt="Refazer" disabled>
             ↷
           </button>
+          __TC_BUTTON__
           <button id="btn-randomize" class="btn btn-soft">
             <span>🎲</span>
             <span data-i18n="btn_surprise">Surpreenda-me</span>
@@ -3102,6 +3104,7 @@ body[data-mode="dock"][data-dock-tab="print"] #card-typography {
       role="status"
       aria-live="polite"
     ></div>
+__TC_DESIGNER__
     <script>
 const INITIAL = __BOX_CONTEXT__;
 const OFFLINE_LANGUAGES = __BOX_LANGUAGES__;
@@ -5186,6 +5189,11 @@ function localeFormat(english, portuguese, values, context = null) {
     }
     if (!m || typeof m !== "object") return;
     if (typeof typoReceive === "function" && typoReceive(m)) return;
+    if (typeof m.type === "string" && m.type.startsWith("tc_")) {
+      // Threaded Container Designer replies never touch the box design state.
+      if (window.TC_DESIGNER) window.TC_DESIGNER.receive(m);
+      return;
+    }
     if (m.type === "support_result") {
       if (!m.ok) document.querySelectorAll('.project-support a').forEach(a => { a.textContent = 'https://buymeacoffee.com/victorfernande'; });
       return;
@@ -7987,6 +7995,7 @@ function localeFormat(english, portuguese, values, context = null) {
   else requestPreview();
   watchHostTheme();
 })();
+__TC_SCRIPT__
 </script>
   </body>
 </html>
@@ -8017,7 +8026,11 @@ def get_studio_html(
         .replace("\u2029", "\\u2029")
     )
     return (
-        _BOX_HTML.replace("__INITIAL_LANG__", lang)
+        # Static designer fragments first, so no user text is ever scanned.
+        _BOX_HTML.replace("__TC_BUTTON__", get_threaded_button_html())
+        .replace("__TC_DESIGNER__", get_threaded_designer_html())
+        .replace("__TC_SCRIPT__", get_threaded_designer_script())
+        .replace("__INITIAL_LANG__", lang)
         .replace("__INITIAL_DIR__", next(m["direction"] for m in LANGUAGE_METADATA if m["code"] == lang))
         .replace("__INITIAL_THEME__", theme)
         .replace("__INITIAL_MODE__", ctx["mode"])

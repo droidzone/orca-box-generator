@@ -75,6 +75,10 @@ A base Rugged · SnapLock aceita divisórias X/Y. Use **+/−** para compartimen
 
 Os botões **SolidCraft (editável)** e **Fusion (editável)** gravam um script que recria a caixa com parâmetros de usuário (largura, paredes, raio, folga da tampa, divisórias, torres e recortes), para editar no CAD em vez de uma malha fixa. / The **SolidCraft (editable)** and **Fusion (editable)** buttons write a script that rebuilds the box from user parameters. See [docs/EDITABLE_CAD.md](docs/EDITABLE_CAD.md).
 
+## Potes com rosca e tampas de rosca
+
+O botão **Potes com rosca** abre o designer de recipientes com tampa de rosca: roscas helicoidais reais (FDM arredondada, métrica ISO, trapezoidal, dente de serra, quadrada ou personalizada), várias entradas, rosca à direita ou à esquerda e folgas radial e axial separadas. O pote e a tampa saem como peças separadas com malha fechada (manifold), em STL, 3MF ou 3MF de conjunto posicionado. / **Threaded containers** opens the screw-cap container designer: real helical threads, multi-start, right/left hand and separate radial and axial clearances. See [docs/THREADED_CONTAINERS.md](docs/THREADED_CONTAINERS.md).
+
 ## Geometria, tolerâncias e impressão
 
 Todas as medidas são em milímetros. Largura X e profundidade Y definem o corpo externo da base; altura Z define a altura da peça base. No empilhável, ela **inclui o pé**; no estojo articulado, é a altura **de cada metade**; nos outros estilos, vai do fundo externo até a borda. Não são medidas internas nem o envelope completo com tampa, dobradiça, ressaltos e travas. Na tampa com travas, o topo plano fica em `altura Z + folga + espessura da tampa`; `lid_wall_height` define a profundidade da saia **abaixo** dessa placa, sem elevar o topo. As travas podem ultrapassar esse envelope. Confira o conjunto fechado e a organização na mesa antes de imprimir.
