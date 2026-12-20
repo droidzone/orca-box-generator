@@ -799,6 +799,9 @@
     "ui:drawers::Drawer {n}": "Cassetto {n}",
     "ui:drawers::Inside the drawers": "Dentro i cassetti",
     "ui:drawers::Compartments across": "Scomparti in larghezza",
-    "ui:drawers::Compartments front to back": "Scomparti in profondità"
+    "ui:drawers::Compartments front to back": "Scomparti in profondità",
+    "ui:typography::Print in a second filament": "Stampa con un secondo filamento",
+    "ui:typography::The raised text exports as a second part (filament 2) of the same object.": "Il testo in rilievo viene esportato come seconda parte (filamento 2) dello stesso oggetto.",
+    "ui:typography::The raised text is merged into the part and prints in the same filament.": "Il testo in rilievo è unito alla parte e si stampa con lo stesso filamento."
   }
 }

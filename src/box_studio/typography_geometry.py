@@ -686,11 +686,13 @@ class _Window:
 
 def merge_artwork_into_face(vertices, triangles, face_normals, plane: FacePlane, UV, W,
                             artwork: Artwork, operation: str, depth: float,
-                            margin: float = 0.6, emboss_check=True):
+                            margin: float = 0.6, emboss_check=True, separate=False):
     """Return (vertices, triangles, inlay (V, T) or None) with the artwork merged.
 
     The artwork is in face uv coordinates (mm). ``operation`` is emboss,
     engrave or inlay; ``depth`` is the emboss height or engraving depth.
+    With ``separate`` (emboss only) the body is returned unchanged and the
+    raised letters come back as their own closed solid standing on the face.
     """
     V = np.asarray(vertices, dtype=float)
     T = np.asarray(triangles, dtype=np.int64)
@@ -958,10 +960,12 @@ def merge_artwork_into_face(vertices, triangles, face_normals, plane: FacePlane,
     if not _locally_closed(allT, affected):
         raise ArtworkError("merge", "The text could not be merged into this face. Move or resize it slightly.")
     inlay = None
-    if operation == "inlay":
-        # Separate solid filling the pocket flush with the face.
-        art3_top = plane.to3d(art_uv, np.zeros(n_art))
-        art3_bot = plane.to3d(art_uv, np.full(n_art, -depth))
+    if operation == "inlay" or (operation == "emboss" and separate):
+        # Separate solid: filling the pocket flush with the face (inlay), or
+        # standing on the untouched face (raised text on its own filament).
+        top_w, bottom_w = (0.0, -depth) if operation == "inlay" else (depth, 0.0)
+        art3_top = plane.to3d(art_uv, np.full(n_art, top_w))
+        art3_bot = plane.to3d(art_uv, np.full(n_art, bottom_w))
         iv = np.vstack((art3_top, art3_bot))
         ink_local = np.array(ink_tris, dtype=np.int64).reshape(-1, 3) - base_count
         top = ink_local
@@ -973,6 +977,8 @@ def merge_artwork_into_face(vertices, triangles, face_normals, plane: FacePlane,
             side.append(np.column_stack((a, b + n_art, b)))
             side.append(np.column_stack((a, a + n_art, b + n_art)))
         inlay = (iv, np.vstack([top, bottom] + side))
+        if operation == "emboss":
+            return V, T, inlay, 0
     return allV, allT, inlay, text_count
 
 

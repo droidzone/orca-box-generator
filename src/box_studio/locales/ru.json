@@ -804,6 +804,9 @@
     "ui:drawers::Drawer {n}": "Ящик {n}",
     "ui:drawers::Inside the drawers": "Внутри ящиков",
     "ui:drawers::Compartments across": "Отделений по ширине",
-    "ui:drawers::Compartments front to back": "Отделений по глубине"
+    "ui:drawers::Compartments front to back": "Отделений по глубине",
+    "ui:typography::Print in a second filament": "Печатать вторым филаментом",
+    "ui:typography::The raised text exports as a second part (filament 2) of the same object.": "Выпуклый текст экспортируется как вторая часть (филамент 2) того же объекта.",
+    "ui:typography::The raised text is merged into the part and prints in the same filament.": "Выпуклый текст объединяется с деталью и печатается тем же филаментом."
   }
 }

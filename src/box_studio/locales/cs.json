@@ -804,6 +804,9 @@
     "ui:drawers::Drawer {n}": "Zásuvka {n}",
     "ui:drawers::Inside the drawers": "Uvnitř zásuvek",
     "ui:drawers::Compartments across": "Přihrádky napříč",
-    "ui:drawers::Compartments front to back": "Přihrádky zepředu dozadu"
+    "ui:drawers::Compartments front to back": "Přihrádky zepředu dozadu",
+    "ui:typography::Print in a second filament": "Tisknout druhým filamentem",
+    "ui:typography::The raised text exports as a second part (filament 2) of the same object.": "Vystouplý text se exportuje jako druhý díl (filament 2) téhož objektu.",
+    "ui:typography::The raised text is merged into the part and prints in the same filament.": "Vystouplý text se spojí s dílem a tiskne se stejným filamentem."
   }
 }

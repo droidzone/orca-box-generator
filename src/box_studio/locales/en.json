@@ -804,6 +804,9 @@
     "ui:drawers::Drawer {n}": "Drawer {n}",
     "ui:drawers::Inside the drawers": "Inside the drawers",
     "ui:drawers::Compartments across": "Compartments across",
-    "ui:drawers::Compartments front to back": "Compartments front to back"
+    "ui:drawers::Compartments front to back": "Compartments front to back",
+    "ui:typography::Print in a second filament": "Print in a second filament",
+    "ui:typography::The raised text exports as a second part (filament 2) of the same object.": "The raised text exports as a second part (filament 2) of the same object.",
+    "ui:typography::The raised text is merged into the part and prints in the same filament.": "The raised text is merged into the part and prints in the same filament."
   }
 }

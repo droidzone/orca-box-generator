@@ -799,6 +799,9 @@
     "ui:drawers::Drawer {n}": "Tiroir {n}",
     "ui:drawers::Inside the drawers": "Intérieur des tiroirs",
     "ui:drawers::Compartments across": "Compartiments en largeur",
-    "ui:drawers::Compartments front to back": "Compartiments en profondeur"
+    "ui:drawers::Compartments front to back": "Compartiments en profondeur",
+    "ui:typography::Print in a second filament": "Imprimer avec un second filament",
+    "ui:typography::The raised text exports as a second part (filament 2) of the same object.": "Le texte en relief est exporté comme une seconde pièce (filament 2) du même objet.",
+    "ui:typography::The raised text is merged into the part and prints in the same filament.": "Le texte en relief est fusionné avec la pièce et s'imprime avec le même filament."
   }
 }

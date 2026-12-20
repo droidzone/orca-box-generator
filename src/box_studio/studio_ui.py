@@ -7146,6 +7146,9 @@ function localeFormat(english, portuguese, values, context = null) {
     "Raised text on a face that prints on the bed needs supports or a different orientation.": "Texto em relevo numa face que fica sobre a mesa precisa de suportes ou de outra orientação.",
     "Drag text on the preview to move it.": "Arraste o texto na prévia para movê-lo.",
     "Inlays export as a second part (filament 2) of the same object.": "Embutidos são exportados como segunda peça (filamento 2) do mesmo objeto.",
+    "Print in a second filament": "Imprimir em um segundo filamento",
+    "The raised text exports as a second part (filament 2) of the same object.": "O texto em relevo é exportado como segunda peça (filamento 2) do mesmo objeto.",
+    "The raised text is merged into the part and prints in the same filament.": "O texto em relevo é fundido à peça e imprime no mesmo filamento.",
   };
   const tt = (english) => localeText(english, TYPO_PT[english] || english, lang, "ui:typography");
   const ttf = (english, values) =>
@@ -7761,6 +7764,19 @@ function localeFormat(english, portuguese, values, context = null) {
     if (rep?.ok && rep.depth_used != null && Math.abs(rep.depth_used - obj.depth) > 1e-3)
       props.append(typoEl("p", "helper-note", ttf("Used depth: {depth} mm", { depth: rep.depth_used })));
     if (obj.operation === "inlay") props.append(typoEl("p", "helper-note", tt("Inlays export as a second part (filament 2) of the same object.")));
+    if (obj.operation === "emboss") {
+      const sepRow = typoEl("label", "typo-inline");
+      const sep = typoEl("input");
+      sep.type = "checkbox";
+      sep.id = "typo-separate";
+      sep.checked = obj.separate !== false;
+      sep.onchange = () => typoSet(obj.id, { separate: sep.checked }, 0);
+      sepRow.append(sep, typoEl("span", "", tt("Print in a second filament")));
+      props.append(sepRow);
+      props.append(typoEl("p", "helper-note", obj.separate !== false
+        ? tt("The raised text exports as a second part (filament 2) of the same object.")
+        : tt("The raised text is merged into the part and prints in the same filament.")));
+    }
     const layout = typoEl("details", "typo-details");
     layout.open = !!renderTypoPanel.layoutOpen;
     layout.ontoggle = () => (renderTypoPanel.layoutOpen = layout.open);

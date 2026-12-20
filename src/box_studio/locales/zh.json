@@ -804,6 +804,9 @@
     "ui:drawers::Drawer {n}": "抽屉 {n}",
     "ui:drawers::Inside the drawers": "抽屉内部",
     "ui:drawers::Compartments across": "横向隔格数",
-    "ui:drawers::Compartments front to back": "纵向隔格数"
+    "ui:drawers::Compartments front to back": "纵向隔格数",
+    "ui:typography::Print in a second filament": "使用第二种耗材打印",
+    "ui:typography::The raised text exports as a second part (filament 2) of the same object.": "浮雕文字会作为同一对象的第二个零件 (耗材 2) 导出。",
+    "ui:typography::The raised text is merged into the part and prints in the same filament.": "浮雕文字与零件合并，使用同一种耗材打印。"
   }
 }
