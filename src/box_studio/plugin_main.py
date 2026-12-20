@@ -11,6 +11,7 @@ from .drawer_system import drawer_layout, drawer_system_active
 from .drawer_system import mechanical_report as drawer_mechanical_report
 from .mesh_generator import (
     collect_target_meshes,
+    combine_meshes,
     topology_report,
     hinge_geometry,
     orient_mesh_for_print,
@@ -1810,16 +1811,22 @@ class BoxStudioController:
                     "A part exceeds the printer height."
                 )
             paths = []
+            text_parts = False
             if fmt == "3mf":
                 path = folder / (stem + ".3mf")
                 write_orca_3mf(path, items, params=p, host_config=host_config)
                 paths = [str(path)]
             else:
-                # Inlays are separate STL files in the same coordinates, so
-                # loading them together keeps them aligned with their part.
-                flat = [(name, mesh) for name, mesh in items]
-                for _, mesh in items:
-                    flat.extend((inlay_name, inlay) for inlay_name, inlay, _ in getattr(mesh, "inlays", []))
+                # STL has no parts: text solids (raised text, inlays) go into
+                # their part's own file, so it never loads as a separate
+                # object. A second filament needs the 3MF export.
+                flat = []
+                for name, mesh in items:
+                    extra = [inlay for _, inlay, _ in getattr(mesh, "inlays", None) or []]
+                    if extra:
+                        text_parts = True
+                        mesh = combine_meshes([mesh] + extra, mesh.part)
+                    flat.append((name, mesh))
                 for name, mesh in flat:
                     path = folder / (
                         stem + "_" + _slugify_filename(name, "peca") + ".stl"
@@ -1850,6 +1857,8 @@ class BoxStudioController:
                 text = "Import request sent to Plater."
             else:
                 text = "Files exported."
+            if text_parts:
+                text += "\nSTL has no parts: text is merged into its part. Export 3MF to print it in a second filament."
             send_fn(
                 {
                     "type": "action_result",

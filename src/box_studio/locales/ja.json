@@ -783,6 +783,7 @@
     "msg::Holder group {n} crosses a box divider; move it.": "ホルダーグループ {n} が箱の仕切りと交差しています。移動してください。",
     "ui:typography::Print in a second filament": "2つ目のフィラメントで印刷",
     "ui:typography::The raised text exports as a second part (filament 2) of the same object.": "浮き彫りテキストは同じオブジェクトの2つ目のパーツ (フィラメント 2) としてエクスポートされます。",
-    "ui:typography::The raised text is merged into the part and prints in the same filament.": "浮き彫りテキストは部品と一体化し、同じフィラメントで印刷されます。"
+    "ui:typography::The raised text is merged into the part and prints in the same filament.": "浮き彫りテキストは部品と一体化し、同じフィラメントで印刷されます。",
+    "msg::STL has no parts: text is merged into its part. Export 3MF to print it in a second filament.": "STL にはパーツがないため、テキストは部品に結合されました。2つ目のフィラメントで印刷するには 3MF でエクスポートしてください。"
   }
 }

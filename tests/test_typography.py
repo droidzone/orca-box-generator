@@ -230,6 +230,14 @@ class ControllerTests(unittest.TestCase):
         self.assertGreaterEqual(model.count("<components>"), 2)  # base raised text + lid inlay
         self.assertRegex(settings, r'key="extruder" value="2"')
 
+    def test_stl_export_keeps_text_inside_its_part_file(self):
+        out = self.run_message({"type": "export_file", "params": self.params(), "format": "stl"})
+        result = out[-1]
+        self.assertTrue(result["ok"], result.get("message"))
+        names = [Path(x).name for x in result["paths"]]
+        self.assertFalse([n for n in names if "inlay" in n or "text" in n], names)
+        self.assertIn("Export 3MF to print it in a second filament.", result["message"])
+
     def test_font_import_rejects_non_font_files(self):
         out = []
         self.controller.handle_message({"type": "import_font", "name": "x.txt", "data": ""}, out.append)

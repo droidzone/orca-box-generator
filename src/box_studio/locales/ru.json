@@ -788,6 +788,7 @@
     "msg::Holder group {n} crosses a box divider; move it.": "Группа держателей {n} пересекает перегородку коробки; переместите её.",
     "ui:typography::Print in a second filament": "Печатать вторым филаментом",
     "ui:typography::The raised text exports as a second part (filament 2) of the same object.": "Выпуклый текст экспортируется как вторая часть (филамент 2) того же объекта.",
-    "ui:typography::The raised text is merged into the part and prints in the same filament.": "Выпуклый текст объединяется с деталью и печатается тем же филаментом."
+    "ui:typography::The raised text is merged into the part and prints in the same filament.": "Выпуклый текст объединяется с деталью и печатается тем же филаментом.",
+    "msg::STL has no parts: text is merged into its part. Export 3MF to print it in a second filament.": "В STL нет частей: текст объединён со своей деталью. Экспортируйте 3MF, чтобы печатать его вторым филаментом."
   }
 }

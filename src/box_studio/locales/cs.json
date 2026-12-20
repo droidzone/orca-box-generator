@@ -788,6 +788,7 @@
     "msg::Holder group {n} crosses a box divider; move it.": "Skupina držáků {n} kříží přepážku krabice; přesuňte ji.",
     "ui:typography::Print in a second filament": "Tisknout druhým filamentem",
     "ui:typography::The raised text exports as a second part (filament 2) of the same object.": "Vystouplý text se exportuje jako druhý díl (filament 2) téhož objektu.",
-    "ui:typography::The raised text is merged into the part and prints in the same filament.": "Vystouplý text se spojí s dílem a tiskne se stejným filamentem."
+    "ui:typography::The raised text is merged into the part and prints in the same filament.": "Vystouplý text se spojí s dílem a tiskne se stejným filamentem.",
+    "msg::STL has no parts: text is merged into its part. Export 3MF to print it in a second filament.": "STL nemá díly: text je spojen se svým dílem. Pro tisk druhým filamentem exportujte 3MF."
   }
 }

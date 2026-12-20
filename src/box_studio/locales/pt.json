@@ -754,6 +754,7 @@
     "msg::Holder group {n} crosses a box divider; move it.": "O grupo de suportes {n} cruza uma divisória da caixa; mova-o.",
     "ui:typography::Print in a second filament": "Imprimir em um segundo filamento",
     "ui:typography::The raised text exports as a second part (filament 2) of the same object.": "O texto em relevo é exportado como segunda peça (filamento 2) do mesmo objeto.",
-    "ui:typography::The raised text is merged into the part and prints in the same filament.": "O texto em relevo é fundido à peça e imprime no mesmo filamento."
+    "ui:typography::The raised text is merged into the part and prints in the same filament.": "O texto em relevo é fundido à peça e imprime no mesmo filamento.",
+    "msg::STL has no parts: text is merged into its part. Export 3MF to print it in a second filament.": "O STL não tem peças: o texto foi fundido à sua peça. Exporte 3MF para imprimi-lo em um segundo filamento."
   }
 }
