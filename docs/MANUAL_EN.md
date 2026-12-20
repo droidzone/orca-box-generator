@@ -1,5 +1,7 @@
 # User manual — Orca Box Studio
 
+This manual describes a fork of the original [Orca Box Studio](https://github.com/victorFernande/orca-box-generator). Original authorship stays with **Orca Box Studio**. Fork-only features are listed in [FORK.md](FORK.md).
+
 ## Installation and interface
 
 After installation or an update, close and reopen OrcaSlicer. Check version **1.4.5** and enable **Orca Box Studio** in the plugin manager. Open the full **Box Studio** tab.
@@ -73,7 +75,7 @@ Add PCB supports in the Features area. Drag them in the 2D floor editor or enter
 
 Panel openings can be placed on the front, back, left or right wall. U measures horizontal position from that face's center; Z measures height from the outside bottom. USB-C and HDMI dimensions are editable passage envelopes. DC uses a circular hole. Slots and hexagons can be repeated into a vent grille. Hexagon width and height independently define its complete envelope on each axis; unequal proportions may stretch the six-sided shape rather than preserve a regular hexagon. The model checks corner/floor/lid keep-outs and a 1.2 mm bridge between neighbouring openings.
 
-Enter comma-separated divider positions along X or Y. Dividers are united with the floor and sidewalls. A divider that intersects a PCB support is rejected to keep the requested mounting feature usable.
+Enter comma-separated divider positions along X or Y, or use the divider card: **+/−** for equal compartments, chips for the current positions, and **✎ Draw** to drag across the box floor in the 3D preview. A stroke along X adds a Y divider; a stroke along Y adds an X divider. Tap a divider to remove it. Esc stops drawing. Dividers are united with the floor and sidewalls. A divider that intersects a PCB support is rejected to keep the requested mounting feature usable. Rugged · SnapLock accepts these X/Y dividers in the base.
 
 ## Inspect and assemble
 

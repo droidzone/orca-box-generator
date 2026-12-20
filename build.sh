@@ -1,40 +1,60 @@
 #!/usr/bin/env bash
 # Build Orca Box Studio packages into dist/.
-# Usage:
-#   ./build.sh              # build and verify only
-#   ./build.sh --install    # also copy into the local OrcaSlicer plugin folder
-#   ./build.sh --test       # run the unit tests after a successful build
 
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
-INSTALL=0
-RUN_TESTS=0
-
-for arg in "$@"; do
-  case "$arg" in
-    --install) INSTALL=1 ;;
-    --test) RUN_TESTS=1 ;;
-    -h|--help)
-      cat <<'EOF'
+usage() {
+  cat <<'EOF'
 Build Orca Box Studio packages into dist/.
 
 Usage:
-  ./build.sh              build and verify only
-  ./build.sh --install    also copy into the local OrcaSlicer plugin folder
-  ./build.sh --test       run the unit tests after a successful build
+  ./build.sh                 show this help
+  ./build.sh --build         bump patch version, then build and verify
+  ./build.sh --install       bump, build, then copy into the local OrcaSlicer plugin folder
+  ./build.sh --test          bump, build, then run the unit tests
+  ./build.sh --help          show this help
+
+Each build increments the plugin patch version, for example 1.4.5 → 1.4.6.
+
+Flags can be combined, for example:
+  ./build.sh --install --test
 EOF
+}
+
+BUILD=0
+INSTALL=0
+RUN_TESTS=0
+
+if [[ $# -eq 0 ]]; then
+  usage
+  exit 0
+fi
+
+for arg in "$@"; do
+  case "$arg" in
+    --build) BUILD=1 ;;
+    --install) INSTALL=1; BUILD=1 ;;
+    --test) RUN_TESTS=1; BUILD=1 ;;
+    -h|--help)
+      usage
       exit 0
       ;;
     *)
       echo "Unknown option: $arg" >&2
-      echo "Usage: ./build.sh [--install] [--test]" >&2
+      echo >&2
+      usage >&2
       exit 1
       ;;
   esac
 done
+
+if [[ "$BUILD" -eq 0 ]]; then
+  usage
+  exit 0
+fi
 
 find_python() {
   local candidate
@@ -62,10 +82,81 @@ fi
 
 echo "Building with $PYTHON_BIN ($("$PYTHON_BIN" --version 2>&1))"
 
+VERSION_FILES=(
+  pyproject.toml
+  scripts/build_and_install.py
+  src/box_studio/__init__.py
+  src/box_studio/plugin_main.py
+)
+VERSION_BACKUP="$(mktemp -d)"
+restore_version_files() {
+  local file
+  for file in "${VERSION_FILES[@]}"; do
+    cp "$VERSION_BACKUP/$(basename "$file")" "$file"
+  done
+}
+trap 'rm -rf "$VERSION_BACKUP"' EXIT
+
+for file in "${VERSION_FILES[@]}"; do
+  cp "$file" "$VERSION_BACKUP/$(basename "$file")"
+done
+
+NEW_VERSION="$("$PYTHON_BIN" - <<'PY'
+import re
+import tomllib
+from pathlib import Path
+
+root = Path(".")
+pyproject_path = root / "pyproject.toml"
+data = tomllib.loads(pyproject_path.read_text(encoding="utf-8"))
+current = str(data["tool"]["orcaslicer"]["plugin"]["version"]).strip()
+match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", current)
+if not match:
+    raise SystemExit(f"Plugin version must be X.Y.Z, got {current!r}")
+new = f"{match.group(1)}.{match.group(2)}.{int(match.group(3)) + 1}"
+
+updates = {
+    pyproject_path: (
+        re.compile(r'(?m)^version = "[^"]+"'),
+        f'version = "{new}"',
+    ),
+    root / "scripts" / "build_and_install.py": (
+        re.compile(r'DEFAULT_PLUGIN_VERSION = "[^"]+"'),
+        f'DEFAULT_PLUGIN_VERSION = "{new}"',
+    ),
+    root / "src" / "box_studio" / "__init__.py": (
+        re.compile(r'__version__ = "[^"]+"'),
+        f'__version__ = "{new}"',
+    ),
+    root / "src" / "box_studio" / "plugin_main.py": (
+        re.compile(re.escape(f'"{current}"')),
+        f'"{new}"',
+    ),
+}
+
+for path, (pattern, replacement) in updates.items():
+    text = path.read_text(encoding="utf-8")
+    updated, count = pattern.subn(replacement, text)
+    if count < 1:
+        raise SystemExit(f"Could not update version in {path}")
+    path.write_text(updated, encoding="utf-8")
+
+print(f"{current} -> {new}")
+PY
+)"
+
+echo "Plugin version: $NEW_VERSION"
+
 if [[ "$INSTALL" -eq 1 ]]; then
-  "$PYTHON_BIN" -B -W error scripts/build_and_install.py
+  if ! "$PYTHON_BIN" -B -W error scripts/build_and_install.py; then
+    restore_version_files
+    exit 1
+  fi
 else
-  "$PYTHON_BIN" -B -W error scripts/build_and_install.py --no-install
+  if ! "$PYTHON_BIN" -B -W error scripts/build_and_install.py --no-install; then
+    restore_version_files
+    exit 1
+  fi
 fi
 
 if [[ "$RUN_TESTS" -eq 1 ]]; then

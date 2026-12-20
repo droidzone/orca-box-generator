@@ -1,5 +1,7 @@
 # Manual — Orca Box Studio
 
+Este manual descreve um fork do [Orca Box Studio](https://github.com/victorFernande/orca-box-generator) original. A autoria original permanece **Orca Box Studio**. As funções específicas deste fork estão em [FORK.md](FORK.md).
+
 ## Instalação e interface
 
 Após instalar ou atualizar, feche e reabra o OrcaSlicer. No gerenciador de plugins, confira a versão **1.4.5** e ative **Orca Box Studio**. Abra a aba superior **Box Studio**.
@@ -77,7 +79,7 @@ Na área de Recursos, adicione torres de PCB e arraste-as no editor 2D. As coord
 
 Adicione recortes e escolha frente, trás, esquerda ou direita. U é a posição horizontal no centro da face; Z é a altura a partir do fundo externo. USB-C/HDMI são envelopes de passagem editáveis, DC é circular e a ventilação aceita fendas ou hexágonos. A largura e a altura do hexágono definem o envelope completo em cada eixo de forma independente; proporções diferentes podem alongar o hexágono, sem manter um hexágono regular. Adicione múltiplos recortes para uma grelha. O sistema rejeita portas que invadam o fundo, os cantos ou a região do encaixe, ou que deixem pontes menores que 1,2 mm entre recortes.
 
-Divisórias são informadas como listas de coordenadas X ou Y, separadas por vírgula. Elas se unem ao fundo e às paredes da base. Uma divisória que atravesse uma torre é rejeitada para preservar o furo e a intenção do projeto.
+Divisórias são informadas como listas de coordenadas X ou Y, separadas por vírgula, ou pelo cartão de divisórias: **+/−** para compartimentos iguais, chips com as posições atuais e **✎ Draw** para arrastar no piso da prévia 3D. Um traço ao longo de X adiciona uma divisória em Y; um traço ao longo de Y adiciona uma divisória em X. Toque numa divisória para removê-la. Esc encerra o desenho. Elas se unem ao fundo e às paredes da base. Uma divisória que atravesse uma torre é rejeitada para preservar o furo e a intenção do projeto. O Rugged · SnapLock aceita essas divisórias X/Y na base.
 
 ## Tampa, dobradiça e junta
 

@@ -1,5 +1,7 @@
 # Orca Box Studio
 
+Este repositório é um fork de [victorFernande/orca-box-generator](https://github.com/victorFernande/orca-box-generator). A autoria original permanece **Orca Box Studio**. As funções específicas deste fork estão em [docs/FORK.md](docs/FORK.md). / This repository is a fork of the original Orca Box Studio. Original authorship stays with **Orca Box Studio**. Fork-only features are described in [docs/FORK.md](docs/FORK.md).
+
 **1.4.5 — código disponível para revisão / reviewable source:** o OrcaCloud passa a receber o wheel com código-fonte separado das malhas, metadados instaláveis e publicação vinculada ao UUID do Box. Recursos, cache, modelos e dez idiomas preservados. A [homologação privada](https://cloud.orcaslicer.com/app/plugins/shared-plugins/5e245bc0-316a-45f2-a947-93176d7b1d64) recebeu **Low risk**; a classificação da ficha oficial pertence à análise de seu próprio pacote. Veja [formato, evidências e limites](docs/REVIEWABLE_PACKAGING.md).
 
 **1.4.3: dez idiomas / ten languages.** Русский, Čeština e 简体中文 adicionados aos pacotes modulares offline. [Changelog em dez idiomas](CHANGELOG.md).
@@ -48,10 +50,11 @@ Para desenvolver ou reconstruir, na raiz deste repositório:
 
 ```console
 ./build.sh
+./build.sh --build
 ./build.sh --test
 ```
 
-O script encontra Python 3.12+, confere o NumPy e gera os pacotes em `dist/` sem alterar o OrcaSlicer. Use `./build.sh --install` para copiar o plugin para a pasta local. Equivalente direto:
+`./build.sh` sem argumentos mostra as opções. `--build` encontra Python 3.12+, confere o NumPy, incrementa a versão patch do plugin (por exemplo 1.4.5 → 1.4.6) e gera os pacotes em `dist/` sem alterar o OrcaSlicer. Use `./build.sh --install` para copiar o plugin para a pasta local. Equivalente direto, sem incrementar a versão:
 
 ```console
 python -B scripts/build_and_install.py --no-install
@@ -63,6 +66,10 @@ Requer Python 3.12+ e NumPy 1.26+. No OrcaSlicer, use o Python embutido, que pod
 Depois de instalar ou atualizar, **feche e reabra o OrcaSlicer** para carregar o novo bundle. Em **Plugins**, confira a versão e ative **Orca Box Studio**. A substituição do arquivo enquanto o aplicativo está aberto não atualiza o plugin que já está em memória.
 
 Abra **Box Studio** na aba superior. Para o painel lateral, o caminho verificado no OrcaSlicer 2.5.1 no Windows é: na área principal, pressione **Espaço** para abrir o Speed Dial, digite **Orca Box**, selecione **Orca Box Studio — Painel Lateral** e pressione **Enter**. Escolha um preset, ajuste as dimensões e confira os acessórios. Use o kit de calibração nos estilos compatíveis; Rugged, caixa aberta, tampa com travas, empilhável e estojo articulado exigem ensaio com peças reais de uma configuração menor. Os botões STL/3MF salvam na pasta de exportação privada do plugin; **Abrir pasta de exportação** localiza os arquivos.
+
+## Divisórias no Rugged
+
+A base Rugged · SnapLock aceita divisórias X/Y. Use **+/−** para compartimentos iguais, ou **✎ Draw** para arrastar no piso da prévia 3D. Um traço ao longo de X adiciona uma divisória em Y; um traço ao longo de Y adiciona uma divisória em X. Toque numa divisória para removê-la. Esc encerra o desenho. Veja [docs/FORK.md](docs/FORK.md) e [docs/RUGGED_SNAPLOCK.md](docs/RUGGED_SNAPLOCK.md).
 
 ## Exportação CAD editável (SolidCraft e Fusion)
 
@@ -116,4 +123,4 @@ STL mantém as medidas de cada peça e não organiza a geometria nos limites XY 
 
 Ao abrir um 3MF exportado, use a opção de abrir como projeto ou uma mesa vazia. Se importar como geometria em um projeto já ocupado, organize os objetos antes de fatiar: o teste conjunto com Thread mostrou sobreposição com objetos que já estavam na mesa.
 
-Veja [Manual PT-BR](docs/MANUAL_PT-BR.md), [English manual](docs/MANUAL_EN.md), [notas de implementação](docs/IMPLEMENTATION_NOTES.md), [textos de divulgação](docs/COMMUNITY_LISTING.md) e [apresentação e textos PT/EN para catálogo](docs/orcacloud/README.md). Licença [MIT](LICENSE), incluindo os avisos da infraestrutura adaptada de Orca Gear Studio.
+Veja [Manual PT-BR](docs/MANUAL_PT-BR.md), [English manual](docs/MANUAL_EN.md), [funções deste fork](docs/FORK.md), [notas de implementação](docs/IMPLEMENTATION_NOTES.md), [textos de divulgação](docs/COMMUNITY_LISTING.md) e [apresentação e textos PT/EN para catálogo](docs/orcacloud/README.md). Licença [MIT](LICENSE), com a atribuição original a Orca Box Studio e os créditos da infraestrutura adaptada de Orca Gear Studio.
