@@ -376,7 +376,7 @@ def _extract_refined(field, bounds, hints, part, tolerance):
             )
             midpoints = (samples[intervals] + samples[intervals + 1]) / 2
             hints[key] = [*hints.get(key, []), *midpoints]
-    raise ValueError("Tolerância da trava excedida / latch tolerance exceeded.")
+    raise ValueError("Latch tolerance exceeded.")
 
 
 def _contract_float32_edges(mesh):

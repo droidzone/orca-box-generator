@@ -1588,7 +1588,7 @@ class BoxStudioController:
                 for _, mesh in items
             ):
                 raise ValueError(
-                    "Peça excede altura da impressora / part exceeds printer height."
+                    "A part exceeds the printer height."
                 )
             paths = []
             if fmt == "3mf":
@@ -1607,7 +1607,7 @@ class BoxStudioController:
                 ok, info, _ = _dispatch_files_to_plater(paths)
                 if not ok:
                     raise RuntimeError(
-                        info + " Files remain in the plugin export folder."
+                        info + "\nFiles remain in the plugin export folder."
                     )
                 if p["auto_configure_slicer"]:
                     time.sleep(0.25)
@@ -1623,9 +1623,9 @@ class BoxStudioController:
                         }
                     )
                     configured = bool(config.get("applied"))
-                text = "Pedido enviado à mesa / Import request sent to Plater."
+                text = "Import request sent to Plater."
             else:
-                text = "Arquivos exportados / Files exported."
+                text = "Files exported."
             send_fn(
                 {
                     "type": "action_result",

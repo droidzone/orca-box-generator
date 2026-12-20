@@ -250,7 +250,7 @@ def clamshell_open_transform(
     p = normalize_params(raw)
     if p["style"] != "clamshell_pip" or not math.isfinite(float(angle)):
         raise ValueError(
-            "Use um estojo articulado e ângulo finito / use an articulated case and finite angle."
+            "Use an articulated case and a finite angle."
         )
     hg = hinge_geometry(p)
     theta = -math.radians(float(angle))
@@ -273,7 +273,7 @@ def clamshell_print_bounds(raw: dict[str, Any]) -> dict[str, list[float]]:
     errors = validate_params(p)
     if p["style"] != "clamshell_pip" or errors:
         raise ValueError(
-            "Estojo inválido / invalid articulated case. " + "; ".join(errors)
+            "\n".join(["Invalid articulated case.", *errors])
         )
     hg = hinge_geometry(p)
     low = [-p["width_x"] / 2, -p["depth_y"] / 2, 0.0]
@@ -300,8 +300,7 @@ def stacking_pose_z(
         errors = validate_params(p)
         if p["style"] != "stackable_bin" or errors:
             raise ValueError(
-                "Use caixas empilháveis válidas / use valid stackable bins. "
-                + "; ".join(errors)
+                "\n".join(["Use valid stackable bins.", *errors])
             )
     for key in (
         "width_x",
@@ -313,8 +312,7 @@ def stacking_pose_z(
     ):
         if not math.isclose(lower[key], upper[key], rel_tol=0, abs_tol=1e-6):
             raise ValueError(
-                "Famílias de empilhamento incompatíveis / incompatible stacking family: "
-                + key
+                "Incompatible stacking family: " + key
             )
     return lower["height_z"] - upper["stack_foot_height"]
 
@@ -872,7 +870,7 @@ def build_part_field(
     elif part == "gasket":
         if not p["gasket_enabled"] or style == "sliding_lid":
             raise ValueError(
-                "Ative um canal TPU compatível / enable a compatible TPU channel."
+                "Enable a compatible TPU channel."
             )
         gw, gd = p["gasket_width"], p["gasket_depth"]
         result = _ring(
@@ -1174,7 +1172,7 @@ def mesh_field(
     nx, ny, nz = len(xs), len(ys), len(zs)
     if nx * ny * nz > 35_000_000:
         raise ValueError(
-            "Modelo muito complexo: reduza dimensões ou acessórios / reduce dimensions or features."
+            "Model too complex: reduce dimensions or features."
         )
     xx, yy = np.meshgrid(xs, ys, indexing="ij")
     flatxy = np.column_stack((xx.ravel(), yy.ravel()))
@@ -1248,7 +1246,7 @@ def mesh_field(
                         all_points.append(pts)
         prev, prevval = nxt, nxtval
     if not all_keys:
-        raise ValueError("A geometria não contém um sólido / empty geometry.")
+        raise ValueError("The geometry does not contain a solid.")
     keys = np.concatenate(all_keys).ravel()
     points = np.concatenate(all_points).reshape(-1, 3)
     unique_keys, first, inverse = np.unique(
@@ -1339,14 +1337,14 @@ def mesh_field(
     length = np.linalg.norm(normal, axis=1)
     if np.any(length <= 0):
         raise ValueError(
-            "Resolução degenerada / degenerate extraction; use a larger feature."
+            "Degenerate extraction; use a larger feature."
         )
     normals = (normal / length[:, None]).astype(np.float32)
     volume = float(
         np.einsum("ij,ij->i", tri[:, 0], np.cross(tri[:, 1], tri[:, 2])).sum() / 6000
     )
     if volume <= 0:
-        raise ValueError("Orientação ou volume inválido / invalid surface orientation.")
+        raise ValueError("Invalid surface orientation or volume.")
     low, high = vertices.min(axis=0), vertices.max(axis=0)
     return MeshData(
         vertices,
@@ -1854,7 +1852,7 @@ def _append_polygon_extrusion(b, poly, x0, x1, attachment=None, skip_edge=None):
                 found = True
                 break
             if not found:
-                raise ValueError("Invalid latch contour / contorno de trava inválido.")
+                raise ValueError("Invalid latch contour.")
         result.append(tuple(indices))
         faces = tuple(result)
         if len(_CAP_TRIANGLES) >= 64:
@@ -2193,7 +2191,7 @@ def generate_fit_test_kit(
     p = normalize_params(raw)
     if p["style"] in ("open_bin", "snap_latch", "stackable_bin", "clamshell_pip", "rugged_box"):
         raise ValueError(
-            "Kit de encaixe indisponível para este mecanismo; exporte base/tampa/travas / fit kit unavailable for this mechanism; export the actual parts."
+            "Fit kit unavailable for this mechanism; export the actual base, lid and latches."
         )
     kit = copy_params(p)
     kit.update(
@@ -2438,7 +2436,7 @@ def latch_open_transform(
     g = latch_geometry(raw, part)
     pivot = g["pivot"]
     if not math.isfinite(float(angle)):
-        raise ValueError("Ângulo finito necessário / finite angle required.")
+        raise ValueError("A finite angle is required.")
     v = np.asarray(vertices, dtype=float).copy()
     a = math.radians(float(angle))
     dy, dz = v[:, 1] - pivot["y"], v[:, 2] - pivot["z"]

@@ -361,7 +361,7 @@ def rugged_print_transform(vertices, p, part):
         result[:, 1] = vertices[:, 2]
         result[:, 2] = vertices[:, 1] - pivot["y"] + 3
     elif part != "base":
-        raise ValueError("Peça inválida / invalid part.")
+        raise ValueError("Invalid part.")
     return result
 
 
@@ -381,7 +381,7 @@ def rugged_print_bounds(p, part):
         low = [pivot["x"] - 14, pivot["y"] - 3, q["base_height"] - 19.93335]
         high = [pivot["x"] + 14, pivot["y"] + 3, pivot["z"] + 3]
     else:
-        raise ValueError("Peça inválida / invalid part.")
+        raise ValueError("Invalid part.")
     corners = np.array(
         [
             [x, y, z]
@@ -432,7 +432,7 @@ def _face_polygon(builder, points, reverse=False):
             indices.pop(k)
             break
         else:
-            raise ValueError("Contorno não triangulável / non-simple fitting contour.")
+            raise ValueError("Non-simple fitting contour.")
     builder.triangle(*(poly[i] for i in indices), reverse=reverse)
 
 
@@ -1011,7 +1011,7 @@ def _mesh_join_patches(builder, patches, part, tolerance):
     )
     if volume <= 0:
         raise ValueError(
-            "Joined boundary orientation is invalid / orientação inválida."
+            "Joined boundary orientation is invalid."
         )
     lo, hi = vertices.min(0), vertices.max(0)
     return MeshData(
