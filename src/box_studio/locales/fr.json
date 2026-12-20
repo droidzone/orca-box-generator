@@ -780,6 +780,9 @@
     "msg::Holder group {n} overlaps holder group {m}.": "Le groupe de supports {n} chevauche le groupe de supports {m}.",
     "msg::Holder group {n} crosses divider {k} of tray {t}; move the group or the divider.": "Le groupe de supports {n} traverse la cloison {k} du plateau {t} ; déplacez le groupe ou la cloison.",
     "msg::Holder group {n} reaches a standoff; move it.": "Le groupe de supports {n} touche une entretoise ; déplacez-le.",
-    "msg::Holder group {n} crosses a box divider; move it.": "Le groupe de supports {n} traverse une cloison de la boîte ; déplacez-le."
+    "msg::Holder group {n} crosses a box divider; move it.": "Le groupe de supports {n} traverse une cloison de la boîte ; déplacez-le.",
+    "ui:typography::Print in a second filament": "Imprimer avec un second filament",
+    "ui:typography::The raised text exports as a second part (filament 2) of the same object.": "Le texte en relief est exporté comme une seconde pièce (filament 2) du même objet.",
+    "ui:typography::The raised text is merged into the part and prints in the same filament.": "Le texte en relief est fusionné avec la pièce et s'imprime avec le même filament."
   }
 }

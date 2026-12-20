@@ -785,6 +785,9 @@
     "msg::Holder group {n} overlaps holder group {m}.": "Holder group {n} overlaps holder group {m}.",
     "msg::Holder group {n} crosses divider {k} of tray {t}; move the group or the divider.": "Holder group {n} crosses divider {k} of tray {t}; move the group or the divider.",
     "msg::Holder group {n} reaches a standoff; move it.": "Holder group {n} reaches a standoff; move it.",
-    "msg::Holder group {n} crosses a box divider; move it.": "Holder group {n} crosses a box divider; move it."
+    "msg::Holder group {n} crosses a box divider; move it.": "Holder group {n} crosses a box divider; move it.",
+    "ui:typography::Print in a second filament": "Print in a second filament",
+    "ui:typography::The raised text exports as a second part (filament 2) of the same object.": "The raised text exports as a second part (filament 2) of the same object.",
+    "ui:typography::The raised text is merged into the part and prints in the same filament.": "The raised text is merged into the part and prints in the same filament."
   }
 }

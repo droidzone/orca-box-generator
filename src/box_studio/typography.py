@@ -48,6 +48,7 @@ DEFAULT_TEXT_OBJECT = {
     "size_unit": "mm",
     "depth": 0.6,
     "operation": "emboss",
+    "separate": True,  # raised text as its own part (second filament)
     "tracking": 0.0,
     "line_spacing": 1.2,
     "align": "center",
@@ -105,6 +106,7 @@ def normalize_design_objects(raw: Any) -> list[dict[str, Any]]:
         o["kind"] = "text"
         o["name"] = str(o["name"])[:80]
         o["visible"] = o["visible"] is not False
+        o["separate"] = o["separate"] is not False
         text = str(o["text"]).replace("\r\n", "\n").replace("\r", "\n")
         o["text"] = "\n".join(text.split("\n")[:12])[:500]
         o["font_family"] = str(o["font_family"])[:120] or BUNDLED_FAMILY
@@ -345,7 +347,9 @@ def apply_design_objects(mesh, part: str, objects: list[dict[str, Any]],
             if (bed is not None and obj["operation"] == "emboss" and float(np.dot(plane.n, bed)) > 0.95
                     and float(plane.offset) > bed_level - 0.05):
                 report.warnings.append({"code": "bed_face", "values": {}})
-            V2, T2, inlay, text_count = merge_artwork_into_face(V, T, N, plane, UV, W, local, obj["operation"], depth)
+            V2, T2, inlay, text_count = merge_artwork_into_face(
+                V, T, N, plane, UV, W, local, obj["operation"], depth,
+                separate=obj["operation"] == "emboss" and obj["separate"])
             V, T = V2, T2
             tri = V[T]
             N = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
@@ -401,7 +405,7 @@ def decorate_part(mesh, part, objects, line_width=0.42, registry=None, bed_norma
                                                               bed_normal)
     out = _mesh_data(V, T, part, getattr(mesh, "interface_error_mm", 0.0), N)
     label = {"base": "Base", "lid": "Lid"}.get(part, part)
-    out.inlays = [((o["name"] or o["text"].split("\n")[0])[:40] + " (" + label + " inlay)",
+    out.inlays = [((o["name"] or o["text"].split("\n")[0])[:40] + " (" + label + (" inlay)" if o["operation"] == "inlay" else " text)"),
                    _mesh_data(v, t, part), o) for o, v, t in inlays]
     out.overlays = [(o, _mesh_data(v, t, part)) for o, v, t in overlays]
     out.design_reports = [dict(r.as_dict(), part=part) for r in reports]

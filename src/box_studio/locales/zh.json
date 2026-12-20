@@ -785,6 +785,9 @@
     "msg::Holder group {n} overlaps holder group {m}.": "收纳组 {n} 与收纳组 {m} 重叠。",
     "msg::Holder group {n} crosses divider {k} of tray {t}; move the group or the divider.": "收纳组 {n} 与托盘 {t} 的隔板 {k} 交叉；请移动收纳组或隔板。",
     "msg::Holder group {n} reaches a standoff; move it.": "收纳组 {n} 碰到了支柱；请移动它。",
-    "msg::Holder group {n} crosses a box divider; move it.": "收纳组 {n} 与盒子隔板交叉；请移动它。"
+    "msg::Holder group {n} crosses a box divider; move it.": "收纳组 {n} 与盒子隔板交叉；请移动它。",
+    "ui:typography::Print in a second filament": "使用第二种耗材打印",
+    "ui:typography::The raised text exports as a second part (filament 2) of the same object.": "浮雕文字会作为同一对象的第二个零件 (耗材 2) 导出。",
+    "ui:typography::The raised text is merged into the part and prints in the same filament.": "浮雕文字与零件合并，使用同一种耗材打印。"
   }
 }
