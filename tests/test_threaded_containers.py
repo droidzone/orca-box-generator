@@ -50,6 +50,7 @@ from box_studio.threaded_fit import (  # noqa: E402
     matching_fit,
     save_fit,
 )
+from box_studio.threaded_org import scale_ticks, volume_profile  # noqa: E402
 from box_studio.threaded_schema import normalize_tc_params  # noqa: E402
 
 _CACHE: dict[str, tuple] = {}
@@ -502,6 +503,121 @@ class ThreadFitTests(unittest.TestCase):
             self.assertEqual(out[-1]["fits"][0]["radial_clearance"], 0.25)
             controller.handle_message({"type": "tc_init"}, out.append)
             self.assertEqual(len(out[-1]["fits"]), 1)
+
+
+ORG = {"org_trays": 2, "org_divider_walls": 4, "org_desiccant": True}
+
+
+class ThreadedOrganizationTests(unittest.TestCase):
+    def test_internal_parts_are_closed_and_pass_through_the_neck(self):
+        errors, warnings = validate_tc(ORG)
+        self.assertEqual((errors, warnings), ([], []))
+        lay = tc_layout(ORG)
+        items = collect_tc_meshes(ORG, "organization")
+        self.assertEqual([n for n, _ in items],
+                         ["Tray_01", "Tray_02", "Divider_Insert", "Desiccant_Cup", "Desiccant_Lid"])
+        for name, mesh in items:
+            with self.subTest(part=name):
+                report = tc_mesh_report(mesh)
+                self.assertTrue(report["manifold"], report)
+                self.assertGreater(report["volume_cm3"], 0)
+                self.assertAlmostEqual(mesh.bounds_mm["min"][2], 0.0, places=4)  # flat on the bed
+                v = np.asarray(mesh.vertices, dtype=float)
+                self.assertLessEqual(np.hypot(v[:, 0], v[:, 1]).max(), lay.r_neck_bore - 0.5 + 1e-4)
+        cup = dict(items)["Desiccant_Cup"]
+        self.assertEqual(tc_mesh_report(cup)["genus"], 12)  # one through-hole per air slot
+        summary = tc_summary(ORG)["organization"]
+        self.assertLessEqual(summary["stack_height_mm"], summary["inside_height_mm"])
+        # The print layout and the assembly carry the parts too, unmerged.
+        self.assertEqual(len(collect_tc_meshes(ORG, "container_and_lid")), 7)
+        self.assertEqual([n for n, _ in collect_tc_meshes(ORG, "lid")], ["Screw cap"])
+
+    def test_divider_star_and_stack_checks(self):
+        for walls in (2, 3, 5, 8):
+            with self.subTest(walls=walls):
+                params = {"org_divider_walls": walls}
+                self.assertEqual(validate_tc(params)[0], [])
+                mesh = dict(collect_tc_meshes(params, "organization"))["Divider_Insert"]
+                report = tc_mesh_report(mesh)
+                self.assertTrue(report["manifold"], report)
+                self.assertEqual(report["genus"], 0)
+        errors, _ = validate_tc({"org_trays": 6, "tray_height": 20})
+        self.assertIn("The internal parts are taller than the inside of the jar.", errors)
+        errors, _ = validate_tc({"org_desiccant": True, "desiccant_diameter": 60})
+        self.assertIn("The desiccant cup does not pass through the neck opening.", errors)
+        with self.assertRaises(ValueError):
+            collect_tc_meshes({}, "organization")
+
+    def test_pour_insert_lifts_the_seated_cap(self):
+        params = {"pour_insert": "pour_and_shaker"}
+        self.assertEqual(validate_tc(params)[0], [])
+        lay = tc_layout(params)
+        insert = dict(collect_tc_meshes(params, "organization"))["Pour_Insert"]
+        report = tc_mesh_report(insert)
+        self.assertTrue(report["manifold"], report)
+        self.assertGreater(report["genus"], 10)  # pour opening + shaker holes
+        plain = dict((m.part, m) for _, m in collect_tc_meshes({}, "assembly"))
+        lifted = dict((m.part, m) for _, m in collect_tc_meshes(params, "assembly"))
+        self.assertAlmostEqual(lifted["lid"].bounds_mm["max"][2] - plain["lid"].bounds_mm["max"][2], 1.2, places=4)
+        summary = tc_summary(params)
+        self.assertAlmostEqual(summary["motion"]["seat_turns"], 1.2 / lay.spec.lead, places=4)
+        # The lifted cap still clears the container thread.
+        gap = minimum_radial_gap(lay.male, lay.female, 1.2 / lay.spec.lead, n_theta=180, n_z=120)
+        self.assertGreaterEqual(gap, lay.spec.radial_clearance * 0.98)
+        errors, _ = validate_tc({**params, "seal_type": "o_ring", "neck_wall": 3})
+        self.assertIn("A pour insert cannot be used with a seal on the rim.", errors)
+
+    def test_measuring_scale_ticks_follow_the_cavity_volume(self):
+        params = {"scale_step_ml": 25}
+        lay = tc_layout(params)
+        ticks = scale_ticks(lay)
+        self.assertGreaterEqual(len(ticks), 4)
+        for z, ml, major in ticks:
+            self.assertAlmostEqual(float(volume_profile(lay, [z])[0]), ml, delta=0.05)
+        self.assertEqual([t[2] for t in ticks[:4]], [False, True, False, True])
+        self.assertAlmostEqual(float(volume_profile(lay, [lay.height])[0]), lay.cavity_volume_ml(), delta=0.05)
+        _, container, _ = build(params)
+        self.assertTrue(tc_mesh_report(container)["manifold"])
+        v, theta, r = polar(container.vertices)
+        z0 = ticks[0][0]
+        on_tick = (np.abs(v[:, 2] - z0) < 0.41) & (np.abs(theta + math.pi / 2) < 0.05)
+        self.assertAlmostEqual(r[on_tick].max(), lay.r_body + 0.5, delta=1e-3)
+
+
+class ThreadedCapTextTests(unittest.TestCase):
+    def test_engraved_text_cuts_into_every_cap_top(self):
+        for top in ("flat", "recessed", "domed"):
+            with self.subTest(top=top):
+                # A domed cap only has a small flat centre for text.
+                text, size = ("S", 5) if top == "domed" else ("SALT", 6)
+                params = {"lid_top": top, "cap_text": text, "cap_text_size": size}
+                errors, warnings = validate_tc(params)
+                self.assertEqual(errors, [])
+                self.assertNotIn("The cap text does not fit on the cap top.", warnings)
+                plain = dict(collect_tc_meshes({"lid_top": top}, "lid"))["Screw cap"]
+                cap = dict(collect_tc_meshes(params, "lid"))["Screw cap"]
+                report = tc_mesh_report(cap)
+                self.assertTrue(report["manifold"], report)
+                self.assertGreater(len(cap.triangles), len(plain.triangles))
+                self.assertLess(cap.volume_cm3, plain.volume_cm3)  # engraved: material removed
+                # The cap prints top-down, so the engraved top stays flat on the bed.
+                self.assertAlmostEqual(cap.bounds_mm["min"][2], 0.0, places=4)
+
+    def test_raised_text_warns_and_oversize_text_is_reported(self):
+        params = {"cap_text": "OIL", "cap_text_operation": "emboss", "cap_text_size": 6}
+        errors, warnings = validate_tc(params)
+        self.assertEqual(errors, [])
+        self.assertIn("Raised cap text sits on the print bed when the cap prints top-down; engrave it instead.", warnings)
+        plain = dict(collect_tc_meshes({}, "lid"))["Screw cap"]
+        cap = dict(collect_tc_meshes(params, "lid"))["Screw cap"]
+        self.assertTrue(tc_mesh_report(cap)["manifold"])
+        self.assertGreater(cap.volume_cm3, plain.volume_cm3)
+        big = {"cap_text": "FAR TOO LONG FOR THIS CAP", "cap_text_size": 20}
+        _, warnings = validate_tc(big)
+        self.assertIn("The cap text does not fit on the cap top.", warnings)
+        # The plain cap is still exported instead of a broken one.
+        cap = dict(collect_tc_meshes(big, "lid"))["Screw cap"]
+        self.assertEqual(len(cap.triangles), len(plain.triangles))
 
 
 class ThreadedExportTests(unittest.TestCase):

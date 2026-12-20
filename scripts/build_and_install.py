@@ -63,6 +63,7 @@ MODULE_ORDER: list[str] = [
     "threaded_seal.py",
     "threaded_geometry.py",
     "threaded_export.py",
+    "threaded_org.py",
     "threaded_fit.py",
     "presets_catalog.py",
     "preset_mesh_index.py",

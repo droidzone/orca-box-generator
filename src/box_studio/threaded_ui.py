@@ -72,6 +72,7 @@ _TC_HTML = r"""
       <div class="tc-card"><h3 data-tc-text="Thread">Thread</h3><div id="tc-thread-fields"></div></div>
       <div class="tc-card"><h3 data-tc-text="Screw cap">Screw cap</h3><div id="tc-lid-fields"></div></div>
       <div class="tc-card"><h3 data-tc-text="Seal">Seal</h3><div id="tc-seal-fields"></div></div>
+      <div class="tc-card"><h3 data-tc-text="Internal organization">Internal organization</h3><div id="tc-org-fields"></div></div>
       <div class="tc-card"><h3 data-tc-text="Print and export">Print and export</h3><div id="tc-export-fields"></div>
         <div class="tc-btns">
           <button class="btn btn-soft" data-tc-export="stl" data-tc-text="Export STL">Export STL</button>
@@ -118,6 +119,7 @@ _TC_HTML = r"""
       <div class="tc-card"><h3 data-tc-text="Checks">Checks</h3><ul class="tc-msgs" id="tc-msgs"></ul></div>
       <div class="tc-card"><h3 data-tc-text="Dimensions">Dimensions</h3><dl class="tc-facts" id="tc-dims"></dl></div>
       <div class="tc-card"><h3 data-tc-text="Thread data">Thread data</h3><dl class="tc-facts" id="tc-thread-facts"></dl></div>
+      <div class="tc-card" id="tc-org-card" hidden><h3 data-tc-text="Internal organization">Internal organization</h3><dl class="tc-facts" id="tc-org-facts"></dl></div>
       <div class="tc-card" id="tc-seal-card" hidden><h3 data-tc-text="Seal">Seal</h3><dl class="tc-facts" id="tc-seal-facts"></dl></div>
       <div class="tc-card"><h3 data-tc-text="Thread profile (axial section)">Thread profile (axial section)</h3>
         <canvas id="tc-profile"></canvas>
@@ -139,7 +141,7 @@ _TC_SCRIPT = r"""
   const M = (message) => (typeof localeMessage === "function" ? localeMessage(message) : String(message || ""));
   const clone = (x) => JSON.parse(JSON.stringify(x));
   let params = null, presets = [], userPresets = [], summary = null, initialized = false;
-  let fits = [], kit = [];
+  let fits = [], kit = [], fontFamilies = [];
   let requestId = 0, latest = 0, debounce = 0, meshes = [], view = "assembled", section = false;
   let turns = 0, playing = false, playDir = 1, lastFrame = 0, lastWarnings = [];
 
@@ -214,6 +216,14 @@ _TC_SCRIPT = r"""
       { key: "grip_profile", label: "Pattern profile", type: "select", options: [["round", "Rounded"], ["triangle", "Triangular"], ["square", "Square"]], show: (p) => p.lid_grip === "custom" },
       { key: "grip_angle", label: "Pattern angle", unit: "°", step: 5, show: (p) => p.lid_grip === "custom" },
       { key: "grip_width", label: "Pattern width share", step: 0.05, show: (p) => p.lid_grip === "custom" },
+      { key: "cap_text", label: "Cap text", type: "text" },
+      { key: "cap_text_font", label: "Font", type: "select", show: (p) => !!p.cap_text.trim(),
+        options: (p) => { const names = fontFamilies.length ? fontFamilies : ["Roboto"]; return (names.includes(p.cap_text_font) ? names : [p.cap_text_font, ...names]).map((n) => [n, n]); } },
+      { key: "cap_text_bold", label: "Bold", type: "toggle", show: (p) => !!p.cap_text.trim() },
+      { key: "cap_text_size", label: "Text height", unit: "mm", step: 0.5, show: (p) => !!p.cap_text.trim() },
+      { key: "cap_text_depth", label: "Text depth", unit: "mm", step: 0.1, show: (p) => !!p.cap_text.trim() },
+      { key: "cap_text_operation", label: "Text style", type: "select", options: [["engrave", "Engraved"], ["emboss", "Raised"]], show: (p) => !!p.cap_text.trim() },
+      { key: "cap_text_rotation", label: "Text rotation", unit: "°", step: 15, show: (p) => !!p.cap_text.trim() },
     ],
     seal: [
       { key: "seal_type", label: "Seal", type: "select", options: [["none", "No seal"], ["o_ring", "O-ring"], ["flat_gasket", "Printed flat gasket"]] },
@@ -223,11 +233,32 @@ _TC_SCRIPT = r"""
       { key: "seal_groove_width", label: "Groove width (0 = auto)", unit: "mm", step: 0.1, show: (p) => p.seal_type !== "none" },
       { key: "seal_groove_depth", label: "Groove depth (0 = auto)", unit: "mm", step: 0.1, show: (p) => p.seal_type !== "none" },
     ],
+    org: [
+      { key: "org_trays", label: "Stacking trays", step: 1, rerender: true },
+      { key: "tray_height", label: "Tray height", unit: "mm", step: 1, show: (p) => p.org_trays > 0 },
+      { key: "tray_wall", label: "Tray wall", unit: "mm", step: 0.1, show: (p) => p.org_trays > 0 },
+      { key: "tray_floor", label: "Tray floor", unit: "mm", step: 0.1, show: (p) => p.org_trays > 0 },
+      { key: "org_divider_walls", label: "Divider walls (0 = none)", step: 1, rerender: true },
+      { key: "divider_height", label: "Divider height", unit: "mm", step: 1, show: (p) => p.org_divider_walls >= 2 },
+      { key: "divider_thickness", label: "Divider thickness", unit: "mm", step: 0.1, show: (p) => p.org_divider_walls >= 2 },
+      { key: "org_desiccant", label: "Desiccant cup", type: "toggle" },
+      { key: "desiccant_diameter", label: "Desiccant cup diameter", unit: "mm", step: 1, show: (p) => p.org_desiccant },
+      { key: "desiccant_height", label: "Desiccant cup height", unit: "mm", step: 1, show: (p) => p.org_desiccant },
+      { key: "desiccant_slots", label: "Air slots", step: 1, show: (p) => p.org_desiccant },
+      { key: "org_clearance", label: "Clearance to the neck", unit: "mm", step: 0.1, show: (p) => p.org_trays > 0 || p.org_divider_walls >= 2 || p.org_desiccant },
+      { key: "pour_insert", label: "Pour insert", type: "select", options: [["none", "No insert"], ["pour", "Pour opening"], ["shaker", "Shaker holes"], ["pour_and_shaker", "Pour opening and shaker holes"]] },
+      { key: "pour_angle", label: "Pour opening angle", unit: "°", step: 5, show: (p) => p.pour_insert === "pour" || p.pour_insert === "pour_and_shaker" },
+      { key: "shaker_hole", label: "Shaker hole size", unit: "mm", step: 0.5, show: (p) => p.pour_insert === "shaker" || p.pour_insert === "pour_and_shaker" },
+      { key: "pour_insert_thickness", label: "Insert thickness", unit: "mm", step: 0.1, show: (p) => p.pour_insert !== "none" },
+      { key: "scale_step_ml", label: "Measuring scale step (ml, 0 = none)", step: 10, rerender: true },
+      { key: "scale_major_every", label: "Long tick every", step: 1, show: (p) => p.scale_step_ml > 0 },
+    ],
     export: [
       { key: "quality", label: "Quality", type: "select", options: [["standard", "Standard"], ["fine", "Fine"]] },
-      { key: "export_target", label: "Export", type: "select", options: [["container_and_lid", "Container and cap (print layout)"], ["container", "Container only"], ["lid", "Cap only"], ["assembly", "Positioned assembly (3MF)"]] },
+      { key: "export_target", label: "Export", type: "select", options: [["container_and_lid", "Container and cap (print layout)"], ["container", "Container only"], ["lid", "Cap only"], ["assembly", "Positioned assembly (3MF)"], ["organization", "Internal parts only"]] },
     ],
   };
+  const INTEGER_KEYS = new Set(["starts", "polygon_sides", "grip_count", "org_trays", "org_divider_walls", "desiccant_slots", "scale_major_every"]);
   const THREAD_KEYS = new Set(FIELDS.thread.map((f) => f.key));
   const getValue = (key) => (THREAD_KEYS.has(key) ? params.thread[key] : params[key]);
   function setValue(key, value) {
@@ -246,14 +277,25 @@ _TC_SCRIPT = r"""
         span.textContent = T(f.label) + (f.unit ? " (" + f.unit + ")" : "");
         row.appendChild(span);
         let input;
-        if (f.type === "select") {
+        if (f.type === "select" || f.type === "toggle") {
           input = document.createElement("select");
-          for (const [value, text] of f.options) {
+          let options = f.type === "toggle" ? [["0", "No"], ["1", "Yes"]] : f.options;
+          if (typeof options === "function") options = options(params);
+          for (const [value, text] of options) {
             const o = document.createElement("option");
             o.value = value; o.textContent = T(text);
             input.appendChild(o);
           }
-          input.value = getValue(f.key);
+          input.value = f.type === "toggle" ? (getValue(f.key) ? "1" : "0") : getValue(f.key);
+          input.addEventListener("change", () => {
+            setValue(f.key, f.type === "toggle" ? input.value === "1" : input.value);
+            renderFields(); schedule();
+          });
+        } else if (f.type === "text") {
+          input = document.createElement("input");
+          input.type = "text";
+          input.maxLength = 120;
+          input.value = String(getValue(f.key) ?? "");
           input.addEventListener("change", () => { setValue(f.key, input.value); renderFields(); schedule(); });
         } else {
           input = document.createElement("input");
@@ -263,7 +305,8 @@ _TC_SCRIPT = r"""
           input.addEventListener("change", () => {
             const v = Number(input.value);
             if (!Number.isFinite(v)) return;
-            setValue(f.key, ["starts", "polygon_sides", "grip_count"].includes(f.key) ? Math.round(v) : v);
+            setValue(f.key, INTEGER_KEYS.has(f.key) ? Math.round(v) : v);
+            if (f.rerender) renderFields();
             schedule();
           });
         }
@@ -345,6 +388,19 @@ _TC_SCRIPT = r"""
     fact(th, "Helix angle", t.helix_angle_deg.toFixed(2) + "°");
     fact(th, "Effective engagement", mm(s.effective_engagement_mm) + " (" + s.engaged_turns.toFixed(1) + " " + T("turns") + ")");
     fact(th, "Turns to close", s.closing_turns.toFixed(2));
+    const org = s.organization, orgFacts = $("tc-org-facts");
+    orgFacts.textContent = "";
+    $("tc-org-card").hidden = !(org && (org.parts.length || org.scale.length));
+    if (org) {
+      if (org.parts.length) {
+        fact(orgFacts, "Parts", org.parts.join(", "));
+        fact(orgFacts, "Largest part through the neck", mm(org.insert_max_diameter_mm));
+        fact(orgFacts, "Stack height / inside height", org.stack_height_mm.toFixed(1) + " / " + mm(org.inside_height_mm));
+      }
+      if (org.scale.length) {
+        fact(orgFacts, "Measuring scale", org.scale.filter((x) => x.major).map((x) => x.ml + " ml").join(", ") || (org.scale[0].ml + " ml"));
+      }
+    }
     const seal = s.seal, sealFacts = $("tc-seal-facts");
     sealFacts.textContent = "";
     $("tc-seal-card").hidden = !seal;
@@ -484,6 +540,7 @@ _TC_SCRIPT = r"""
     lid: [[0.95, 0.6, 0.25], [0.75, 0.4, 0.1]],
     container: [[0.25, 0.62, 0.95], [0.1, 0.4, 0.75]],
     gasket: [[0.2, 0.2, 0.22], [0.45, 0.45, 0.5]],
+    org: [[0.55, 0.8, 0.45], [0.3, 0.55, 0.25]],
     o_ring: [[0.2, 0.2, 0.22], [0.45, 0.45, 0.5]],
   };
   // A seal in the cap ceiling turns and lifts with the cap.
@@ -518,7 +575,7 @@ _TC_SCRIPT = r"""
       const model = modelMatrix(m.part);
       gl.uniformMatrix4fv(gl.getUniformLocation(program, "uModel"), false, model);
       gl.uniformMatrix4fv(gl.getUniformLocation(program, "uMvp"), false, vp);
-      const colors = PART_COLORS[m.part] || PART_COLORS.container;
+      const colors = PART_COLORS[m.part] || (m.part === "container" ? PART_COLORS.container : PART_COLORS.org);
       gl.uniform3fv(gl.getUniformLocation(program, "uColor"), colors[0]);
       gl.uniform3fv(gl.getUniformLocation(program, "uCut"), colors[1]);
       gl.bindVertexArray(m.vao);
@@ -681,6 +738,7 @@ _TC_SCRIPT = r"""
     if (m.type === "tc_init_state") {
       params = clone(m.params); presets = m.presets || []; userPresets = m.user_presets || [];
       fits = m.fits || [];
+      fontFamilies = (m.font_families || []).slice(0, 400);
       if (!$("tc-fit-printer").value) $("tc-fit-printer").value = m.printer_name || "";
       if (!$("tc-fit-material").value) $("tc-fit-material").value = m.filament_name || "";
       renderFields(); renderPresets(); renderFits(); requestPreview();

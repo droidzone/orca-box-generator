@@ -215,6 +215,16 @@ def validate_tc(raw: dict[str, Any] | None) -> tuple[list[str], list[str]]:
     errors_seal, warnings_seal = _validate_seal(lay)
     errors += errors_seal
     warnings += warnings_seal
+    from .threaded_org import validate_org  # late import: threaded_org builds on this module
+
+    errors_org, warnings_org = validate_org(lay)
+    errors += errors_org
+    warnings += warnings_org
+    if p["cap_text"].strip():
+        if p["cap_text_operation"] == "emboss":
+            warnings.append("Raised cap text sits on the print bed when the cap prints top-down; engrave it instead.")
+        if not errors:
+            warnings += cap_text_reports(lay)
     if errors:
         return errors, warnings
     # Interference along the whole closing travel (analytic surfaces).
@@ -426,7 +436,12 @@ def _chord_error(radius: float, n: int) -> float:
 
 def container_mesh(lay: TcLayout) -> MeshData:
     n, density = _resolution(lay)
+    from .threaded_org import scale_rings, scale_theta_samples  # late import
+
     theta = angular_grid(lay.outline, n, 16 if lay.p["quality"] == "fine" else 10)
+    extra_theta = scale_theta_samples(lay)
+    if len(extra_theta):
+        theta = np.unique(np.round(np.concatenate((theta, extra_theta)), 12))
     b = _RevolvedMesh(theta)
     s = lay.spec
     ch = min(EDGE_CHAMFER, lay.bottom * 0.4, lay.p["wall_thickness"] * 0.4)
@@ -434,10 +449,15 @@ def container_mesh(lay: TcLayout) -> MeshData:
     c0 = b.point(0.0)
     r0 = b.ring(lay.outline.offset(ch).polar_radius(theta), 0.0)
     r1 = b.ring(outer, ch)
-    r2 = b.ring(outer, lay.z_shoulder)
     b.fan(c0, r0, outward=True)
     b.join(r0, r1)
-    b.join(r1, r2)
+    prev = r1
+    for z, bump in scale_rings(lay, theta):  # measuring-scale ticks on the wall
+        ring = b.ring(outer + bump, z)
+        b.join(prev, ring)
+        prev = ring
+    r2 = b.ring(outer, lay.z_shoulder)
+    b.join(prev, r2)
     runout = lay.male.runout
     extra = [lay.male.z_start + runout * f for f in (0.0, 0.25, 0.5, 0.75, 1.0)]
     extra += [lay.height - s.lead_in * f for f in (0.25, 0.5, 0.75, 1.0)]
@@ -574,6 +594,75 @@ def seal_mesh(lay: TcLayout) -> MeshData:
     return b.mesh(part, _chord_error(g.r_outer, n))
 
 
+def cap_text_object(p: dict[str, Any]) -> dict[str, Any]:
+    """The cap text as a Typography Studio design object on the cap top (+Z face)."""
+    from .typography import normalize_design_objects  # late import
+
+    return normalize_design_objects([{
+        "id": "cap_text", "name": "Cap text", "text": p["cap_text"], "font_family": p["cap_text_font"],
+        "bold": p["cap_text_bold"], "size": p["cap_text_size"], "depth": p["cap_text_depth"],
+        "operation": p["cap_text_operation"], "rotation": p["cap_text_rotation"], "part": "lid",
+        "normal": [0.0, 0.0, 1.0], "u": 0.0, "v": 0.0,
+    }])[0]
+
+
+def cap_text_reports(lay: TcLayout) -> list[str]:
+    """English problems with the cap text (empty when it fits)."""
+    if not lay.p["cap_text"].strip():
+        return []
+    if not _cap_text_fits(lay):
+        return ["The cap text does not fit on the cap top."]
+    from .typography import apply_design_objects  # late import
+
+    *_, reports, _ = apply_design_objects(lid_mesh(lay), "lid", [cap_text_object(lay.p)])
+    return [] if all(r.ok for r in reports) else ["The cap text does not fit on the cap top."]
+
+
+def cap_text_radius(lay: TcLayout) -> float:
+    """Radius of the flat area of the cap top that can carry text."""
+    p = lay.p
+    edge = lay.r_cap - min(EDGE_CHAMFER, p["lid_wall"] * 0.4)
+    if p["lid_top"] == "recessed":
+        return edge - p["recess_margin"] - 0.5
+    if p["lid_top"] == "domed":
+        return 0.35 * edge - 0.3
+    return edge - 0.8
+
+
+def _cap_text_fits(lay: TcLayout) -> bool:
+    """Quick bound check before the (slower) face merge."""
+    from .typography import ArtworkError, layout_text  # late import
+
+    try:
+        layout = layout_text(cap_text_object(lay.p))
+    except ArtworkError:
+        return False
+    if not layout.loops:
+        return False
+    pts = np.concatenate([np.asarray(loop, dtype=float) for loop in layout.loops])
+    return float(np.hypot(pts[:, 0], pts[:, 1]).max()) <= cap_text_radius(lay)
+
+
+def _with_cap_text(mesh: MeshData, p: dict[str, Any]) -> MeshData:
+    if not _cap_text_fits(tc_layout(p)):
+        return mesh  # reported by validate_tc; the plain cap stays printable
+    from .typography import apply_design_objects  # late import
+
+    V, T, _, _, reports, _ = apply_design_objects(mesh, "lid", [cap_text_object(p)])
+    if not all(r.ok for r in reports):
+        return mesh  # reported by validate_tc; the plain cap stays printable
+    v = np.asarray(V, dtype=np.float32)
+    tri = np.asarray(T, dtype=np.int32)
+    pts = v[tri].astype(float)
+    normals = np.cross(pts[:, 1] - pts[:, 0], pts[:, 2] - pts[:, 0])
+    normals /= np.maximum(np.linalg.norm(normals, axis=1), 1e-30)[:, None]
+    volume = float(np.sum(pts[:, 0] * np.cross(pts[:, 1], pts[:, 2])) / 6 / 1000)
+    lo, hi = v.min(axis=0), v.max(axis=0)
+    return MeshData(v, tri, normals.astype(np.float32),
+                    {"min": lo.tolist(), "max": hi.tolist(), "size": (hi - lo).tolist()},
+                    volume, "lid", mesh.interface_error_mm)
+
+
 def generate_tc_part(raw: dict[str, Any] | None, part: str, print_orientation: bool = False) -> MeshData:
     errors, _ = validate_tc(raw)
     if errors:
@@ -583,11 +672,37 @@ def generate_tc_part(raw: dict[str, Any] | None, part: str, print_orientation: b
         mesh = container_mesh(lay)
     elif part == "lid":
         mesh = lid_mesh(lay)
+        if lay.p["cap_text"].strip():
+            mesh = _with_cap_text(mesh, lay.p)
     elif part in ("gasket", "o_ring") and lay.seal is not None:
         mesh = seal_mesh(lay)
+    elif part in _org_parts(lay.p):
+        from .threaded_org import org_mesh  # late import
+
+        mesh = org_mesh(lay, part)
     else:
         raise ValueError("Unknown threaded container part.")
     return orient_tc_for_print(mesh, part) if print_orientation else mesh
+
+
+def _org_parts(p: dict[str, Any]) -> list[str]:
+    from .threaded_org import org_part_ids  # late import
+
+    return org_part_ids(p)
+
+
+def part_name(part: str) -> str:
+    if part in PART_NAMES:
+        return PART_NAMES[part]
+    from .threaded_org import org_part_name  # late import
+
+    return org_part_name(part)
+
+
+def _flipped_for_print(part: str) -> bool:
+    from .threaded_org import org_print_flip  # late import
+
+    return part == "lid" or org_print_flip(part)
 
 
 def orient_tc_for_print(mesh: MeshData, part: str) -> MeshData:
@@ -596,7 +711,7 @@ def orient_tc_for_print(mesh: MeshData, part: str) -> MeshData:
     A mirror (z -> -z) would reverse the thread hand, so it is never used.
     """
     v = mesh.vertices.astype(float).copy()
-    if part == "lid":
+    if _flipped_for_print(part):
         v[:, 1] *= -1
         v[:, 2] *= -1
     v[:, 2] -= v[:, 2].min()
@@ -610,26 +725,63 @@ def orient_tc_for_print(mesh: MeshData, part: str) -> MeshData:
                     mesh.volume_cm3, mesh.part, mesh.interface_error_mm)
 
 
+def _screwed(mesh: MeshData, angle_deg: float, lift: float) -> MeshData:
+    """The mesh turned about +Z and lifted (a screw motion of a cap)."""
+    a = math.radians(angle_deg)
+    c, s_ = math.cos(a), math.sin(a)
+    v = mesh.vertices.astype(float)
+    out = np.column_stack((c * v[:, 0] - s_ * v[:, 1], s_ * v[:, 0] + c * v[:, 1], v[:, 2] + lift)).astype(np.float32)
+    n = mesh.face_normals.astype(float)
+    nrm = np.column_stack((c * n[:, 0] - s_ * n[:, 1], s_ * n[:, 0] + c * n[:, 1], n[:, 2])).astype(np.float32)
+    lo, hi = out.min(axis=0), out.max(axis=0)
+    return MeshData(out, mesh.triangles.copy(), nrm,
+                    {"min": lo.tolist(), "max": hi.tolist(), "size": (hi - lo).tolist()},
+                    mesh.volume_cm3, mesh.part, mesh.interface_error_mm)
+
+
+def seat_turns(lay: TcLayout) -> float:
+    """Turns the cap stays short of the rim because a pour insert sits on it."""
+    from .threaded_org import seat_lift  # late import
+
+    return seat_lift(lay) / lay.spec.lead
+
+
+TARGET_PARTS = {
+    "container_and_lid": ("container", "lid"),
+    "assembly": ("container", "lid"),
+    "container": ("container",),
+    "lid": ("lid",),
+    "organization": (),
+}
+
+
 def collect_tc_meshes(raw: dict[str, Any] | None, target: str | None = None,
                       assembled: bool = False, mesh_factory=None) -> list[tuple[str, MeshData]]:
     """Named parts for preview (assembled) or printing (each in its print pose)."""
     p = normalize_tc_params(raw)
     target = target or p["export_target"]
     make = mesh_factory or generate_tc_part
-    parts = {
-        "container_and_lid": ("container", "lid"),
-        "assembly": ("container", "lid"),
-        "container": ("container",),
-        "lid": ("lid",),
-    }.get(target)
+    parts = TARGET_PARTS.get(target)
     if parts is None:
         raise ValueError("Unknown threaded export target.")
     if p["seal_type"] == "flat_gasket" and target in ("container_and_lid", "assembly"):
         parts += ("gasket",)  # printed separately, usually in a flexible material
     elif p["seal_type"] == "o_ring" and assembled:
         parts += ("o_ring",)  # bought part: shown in the preview, never exported
+    if target in ("container_and_lid", "assembly", "organization"):
+        parts += tuple(_org_parts(p))
+    if not parts:
+        raise ValueError("This design has no internal parts to export.")
     print_pose = not assembled and target != "assembly"
-    return [(PART_NAMES[part], make(p, part, print_pose)) for part in parts]
+    items = [(part_name(part), make(p, part, print_pose)) for part in parts]
+    if not print_pose:
+        lay = tc_layout(p)
+        turns = seat_turns(lay)
+        if turns > 0:
+            angle, lift = screw_transform(lay.spec, turns)
+            moving = {"lid"} | ({"gasket", "o_ring"} if lay.seal is not None and lay.seal.position == "rim" else set())
+            items = [(name, _screwed(m, angle, lift) if m.part in moving else m) for name, m in items]
+    return items
 
 
 def tc_mesh_report(mesh: MeshData) -> dict[str, Any]:
@@ -643,6 +795,19 @@ def _outline_size(outline: Outline) -> tuple[float, float]:
     r = outline.polar_radius(theta)
     x, y = r * np.cos(theta), r * np.sin(theta)
     return float(x.max() - x.min()), float(y.max() - y.min())
+
+
+def _org_summary(lay: TcLayout) -> dict[str, Any]:
+    from .threaded_org import insert_radius, org_part_ids, org_part_name, scale_ticks, stack_plan  # late import
+
+    plan = stack_plan(lay)
+    return {
+        "parts": [org_part_name(x) for x in org_part_ids(lay.p)],
+        "insert_max_diameter_mm": round(2 * insert_radius(lay), 3),
+        "stack_height_mm": round(max((z + h for _, z, h in plan), default=lay.bottom) - lay.bottom, 3),
+        "inside_height_mm": round(lay.height - lay.bottom, 3),
+        "scale": [{"ml": ml, "z_mm": round(z, 2), "major": major} for z, ml, major in scale_ticks(lay)],
+    }
 
 
 def tc_summary(raw: dict[str, Any] | None) -> dict[str, Any]:
@@ -669,11 +834,13 @@ def tc_summary(raw: dict[str, Any] | None) -> dict[str, Any]:
         "closing_turns": round(lay.closing_turns, 3),
         "closure": "mechanical",  # never "watertight" without a recorded test
         "seal": lay.seal.summary() if lay.seal is not None else None,
+        "organization": _org_summary(lay),
         "motion": {
             "axis": [0.0, 0.0, 1.0],
             "unscrew_deg_per_turn": angle_per_turn,
             "lift_mm_per_turn": lift_per_turn,
-            "turns_to_release": round(lay.closing_turns + 0.1, 3),
+            "turns_to_release": round(lay.closing_turns - seat_turns(lay) + 0.1, 3),
+            "seat_turns": round(seat_turns(lay), 4),
         },
         "profiles": {
             "male": describe_profile(s, "male"),

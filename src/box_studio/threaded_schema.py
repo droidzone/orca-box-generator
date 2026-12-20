@@ -18,10 +18,11 @@ BODY_SHAPES = ("round", "rounded_square", "rectangle", "polygon")
 LID_TOPS = ("flat", "domed", "recessed")
 LID_GRIPS = ("smooth", "straight_knurl", "diamond_knurl", "vertical_ribs", "horizontal_grooves", "custom")
 GRIP_PROFILES = ("triangle", "round", "square")
-EXPORT_TARGETS = ("container_and_lid", "container", "lid", "assembly")
+EXPORT_TARGETS = ("container_and_lid", "container", "lid", "assembly", "organization")
 SIZE_MODES = ("outer", "inner")
 SEAL_TYPES = ("none", "o_ring", "flat_gasket")
 SEAL_POSITIONS = ("rim", "shoulder")
+POUR_INSERTS = ("none", "pour", "shaker", "pour_and_shaker")
 
 DEFAULT_THREAD: dict[str, Any] = {
     "profile": "fdm_round",
@@ -81,6 +82,35 @@ TC_DEFAULTS: dict[str, Any] = {
     "seal_groove_width": 0.0,  # 0 = automatic
     "seal_groove_depth": 0.0,  # 0 = from the target compression
     "seal_compression": 25.0,  # percent, used for the automatic depth
+    # Internal organization: separate parts that pass through the neck.
+    "org_clearance": 0.5,  # radial play to the neck opening and between nested parts
+    "org_trays": 0,
+    "tray_height": 15.0,
+    "tray_wall": 1.2,
+    "tray_floor": 1.2,
+    "org_divider_walls": 0,  # 0 = none, 2..8 walls in a star
+    "divider_height": 30.0,
+    "divider_thickness": 1.2,
+    "org_desiccant": False,
+    "desiccant_diameter": 24.0,
+    "desiccant_height": 14.0,
+    "desiccant_wall": 1.2,
+    "desiccant_slots": 12,
+    "desiccant_lid_thickness": 1.2,
+    "desiccant_lid_plug": 2.5,
+    "pour_insert": "none",
+    "pour_insert_thickness": 1.2,
+    "pour_angle": 60.0,
+    "shaker_hole": 2.5,
+    "scale_step_ml": 0.0,  # 0 = no measuring scale
+    "cap_text": "",  # text on the cap top (Typography Studio), empty = none
+    "cap_text_size": 8.0,
+    "cap_text_depth": 0.6,
+    "cap_text_operation": "engrave",  # the cap prints top-down: engraved text suits the bed face
+    "cap_text_font": "Roboto",
+    "cap_text_bold": False,
+    "cap_text_rotation": 0.0,
+    "scale_major_every": 2,
     "thread": DEFAULT_THREAD,
     "quality": "standard",
     "export_target": "container_and_lid",
@@ -107,6 +137,24 @@ _LIMITS = {
     "seal_groove_width": (0.0, 12.0),
     "seal_groove_depth": (0.0, 6.0),
     "seal_compression": (5.0, 45.0),
+    "org_clearance": (0.1, 3.0),
+    "tray_height": (4.0, 200.0),
+    "tray_wall": (0.6, 5.0),
+    "tray_floor": (0.6, 5.0),
+    "divider_height": (3.0, 250.0),
+    "divider_thickness": (0.6, 5.0),
+    "desiccant_diameter": (8.0, 200.0),
+    "desiccant_height": (5.0, 150.0),
+    "desiccant_wall": (0.8, 4.0),
+    "desiccant_lid_thickness": (0.8, 4.0),
+    "desiccant_lid_plug": (1.0, 6.0),
+    "pour_insert_thickness": (0.8, 3.0),
+    "pour_angle": (20.0, 120.0),
+    "shaker_hole": (1.0, 6.0),
+    "scale_step_ml": (0.0, 5000.0),
+    "cap_text_size": (2.0, 100.0),
+    "cap_text_depth": (0.2, 3.0),
+    "cap_text_rotation": (-360.0, 360.0),
     "wall_thickness": (0.8, 10.0),
     "bottom_thickness": (0.8, 10.0),
     "neck_wall": (0.8, 10.0),
@@ -171,7 +219,9 @@ def normalize_tc_params(raw: dict[str, Any] | None = None) -> dict[str, Any]:
     thread["hand"] = thread["hand"] if thread["hand"] in HANDS else "right"
     p["thread"] = thread
     p["body_shape"] = p["body_shape"] if p["body_shape"] in BODY_SHAPES else "round"
-    for key, lo, hi, default in (("polygon_sides", 5, 12, 6), ("grip_count", 0, 400, 0)):
+    for key, lo, hi, default in (("polygon_sides", 5, 12, 6), ("grip_count", 0, 400, 0), ("org_trays", 0, 8, 0),
+                                 ("org_divider_walls", 0, 8, 0), ("desiccant_slots", 3, 36, 12),
+                                 ("scale_major_every", 1, 10, 2)):
         try:
             value = int(float(p[key]))
         except (TypeError, ValueError):
@@ -184,6 +234,14 @@ def normalize_tc_params(raw: dict[str, Any] | None = None) -> dict[str, Any]:
     p["lid_grip"] = p["lid_grip"] if p["lid_grip"] in LID_GRIPS else "smooth"
     p["seal_type"] = p["seal_type"] if p["seal_type"] in SEAL_TYPES else "none"
     p["seal_position"] = p["seal_position"] if p["seal_position"] in SEAL_POSITIONS else "rim"
+    p["pour_insert"] = p["pour_insert"] if p["pour_insert"] in POUR_INSERTS else "none"
+    p["org_desiccant"] = p["org_desiccant"] is True or p["org_desiccant"] == 1
+    p["cap_text"] = "\n".join(str(p["cap_text"]).replace("\r", "").split("\n")[:4])[:120]
+    p["cap_text_operation"] = "emboss" if p["cap_text_operation"] == "emboss" else "engrave"
+    p["cap_text_font"] = str(p["cap_text_font"])[:120] or "Roboto"
+    p["cap_text_bold"] = p["cap_text_bold"] is True or p["cap_text_bold"] == 1
+    if p["org_divider_walls"] == 1:
+        p["org_divider_walls"] = 2
     p["quality"] = "fine" if p["quality"] == "fine" else "standard"
     p["export_target"] = (
         p["export_target"] if p["export_target"] in EXPORT_TARGETS else "container_and_lid"

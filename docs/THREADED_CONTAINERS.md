@@ -94,6 +94,48 @@ would reverse the thread hand, so it is never used.
   entry. The printer and material fields start from OrcaSlicer's current
   presets. *Apply* sets the profile and both clearances.
 
+## Internal organization (`threaded_org.py`)
+
+Separate printed parts that go into the jar, following the Internal
+Organization module's rules: each is its own named part (`Tray_01`,
+`Divider_Insert`, `Desiccant_Cup`, `Desiccant_Lid`, `Pour_Insert`), a closed
+shell, never merged with the container. The box module's rectangular trays
+don't apply to a round cavity, so these are round, and everything that goes in
+must pass through the neck: the neck opening minus the clearance (default
+0.5 mm) sets the largest size.
+
+* **Stacking trays** (0–8): round cups with a centre lifting post; each rests on
+  the rim of the one below.
+* **Divider insert**: a star of 2–8 walls (2 = one wall across). It stands in the
+  top tray when there are trays, otherwise on the jar floor.
+* **Desiccant cup**: a cup with vertical air slots and a press-fit lid
+  (plug 0.1 mm under the cup bore).
+* **Pour insert**: a disk clamped between the rim and the cap, with a locating
+  ring in the neck, and a pour opening, shaker holes, or both. The cap then seats
+  one insert thickness higher (screwed, not just lifted); the check keeps at
+  least two pitches of engagement and refuses a rim seal together with it.
+* **Measuring scale**: raised ticks (0.5 mm, 0.8 mm tall) at the front of the
+  container wall at equal volume steps, long ticks every *n* steps. Heights come
+  from the cavity volume profile (body, ruled cone and neck), so the ticks are
+  right for square and polygon bodies too. There are no printed numbers yet.
+* Checks: the opening is large enough, the stack fits the inside height, walls
+  and floors at least 0.8 mm, room for the divider hub, desiccant cup size.
+* Export: the print layout and the assembly include the parts; the export
+  target **Internal parts only** exports just them. Lids and pour inserts print
+  flat side down.
+
+## Cap text
+
+The cap top can carry a line of text, made by the Typography Studio engine
+(same fonts, including downloaded ones). Settings: text, font, bold, size,
+depth, rotation and style (**engraved** or **raised**).
+
+* Engraved is the default: the cap prints top-down, so engraved text keeps the
+  top flat on the bed. Raised text gives a warning for that reason.
+* The text must fit the flat part of the top: inside the edge chamfer on a flat
+  cap, inside the recess on a recessed cap, and on the small flat centre of a
+  domed cap. Text that does not fit is reported and the plain cap is exported.
+
 ## Validation
 
 Thread depth, pitch-to-diameter, lead steepness, starts, clearances,
@@ -126,5 +168,4 @@ with zoom.
 Phase 2 (done): square, rectangular and polygon bodies with a round threaded
 neck, domed and recessed tops, knurled/ribbed/grooved grips. Phase 3 (done): O-ring and
 gasket grooves, thread-fit calibration kit and saved clearances per
-printer/material/profile/orientation. Phase 4: internal organization (shared
-with the Internal Organization module), cap text, OrcaSlicer import check.
+printer/material/profile/orientation. Phase 4: internal organization (done), cap text (done), OrcaSlicer import check.

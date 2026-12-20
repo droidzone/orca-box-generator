@@ -196,6 +196,15 @@ class ThreadedDesigner:
         except ValueError:
             return []
 
+    @staticmethod
+    def _font_families() -> list[str]:
+        try:
+            from .typography import font_registry  # late import: fonts load on first use
+
+            return sorted({f["family"] for f in font_registry().families()}, key=str.lower)
+        except Exception:  # the cap text still works with the bundled font
+            return ["Roboto"]
+
     def init_state(self) -> dict[str, Any]:
         try:
             user = load_tc_user_presets(_store_path(self.controller))
@@ -208,6 +217,7 @@ class ThreadedDesigner:
         return {"type": "tc_init_state", "params": copy.deepcopy(self.params),
                 "defaults": copy.deepcopy(TC_DEFAULTS), "presets": TC_BUILTIN_PRESETS,
                 "user_presets": user, "fits": self._fits(),
+                "font_families": self._font_families(),
                 "printer_name": str(host.get("printer_name") or ""),
                 "filament_name": str(host.get("filament_name") or "")}
 
