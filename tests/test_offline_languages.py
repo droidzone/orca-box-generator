@@ -50,7 +50,10 @@ class OfflineLanguageTests(unittest.TestCase):
         reference = json.loads((ROOT / "tests/fixtures/1.4.0-translation-digests.json").read_text(encoding="utf-8"))
         for code in reference["catalogs"]:
             catalog = TRANSLATIONS[code]  # New partial catalogs use English fallback.
-            for text in [*dictionary.values(), *labels, "Parameters", "Export"]:
+            # tr(key) looks up the contextual "ui:<key>::<English>" entry first.
+            for key, text in dictionary.items():
+                self.assertTrue(text in catalog or f"ui:{key}::{text}" in catalog, (code, key, text))
+            for text in [*labels, "Parameters", "Export"]:
                 self.assertIn(text, catalog, (code, text))
 
     def test_language_persists_syncs_without_preview_and_preserves_legacy_geometry_key(self):
