@@ -758,6 +758,22 @@ input[type="range"].orca-slider::-webkit-slider-thumb:hover {
 }
 
 /* Texture Accordion Layer Cards */
+.drawer-subhead {
+  margin: 8px 0 2px;
+  font-size: 11px;
+  font-weight: 600;
+  opacity: 0.75;
+  text-transform: uppercase;
+}
+#drawer-report {
+  white-space: pre-line;
+}
+.ctrl-row.drawer-num {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
 .tex-card {
   background: var(--bg-panel);
   border: 1px solid var(--border-subtle);
@@ -2270,6 +2286,44 @@ body[data-mode="dock"][data-dock-tab="print"] #card-textures {
                 </div>
               </div>
             </div>
+            <div id="card-drawers" class="studio-card">
+              <div class="card-head">
+                <span class="card-title" data-drawer-text="section">Internal organization</span>
+              </div>
+              <div class="tex-card expanded" id="drawer-system-card">
+                <div class="tex-head">
+                  <span class="tex-title-wrap" data-drawer-text="title">Drawer System</span>
+                  <label class="toggle-switch"><input id="drawer_enabled" type="checkbox" data-drawer="enabled" /><span class="toggle-track"></span></label>
+                </div>
+                <div class="tex-body">
+                  <p class="helper-note" data-drawer-text="intro"></p>
+                  <div id="drawer-controls">
+                    <div class="drawer-subhead" data-drawer-text="layoutHead"></div>
+                    <label class="ctrl-row"><span class="ctrl-label" data-drawer-text="mount"></span><select class="vp-select box-select" data-drawer="mount"><option value="standalone" data-drawer-text="opt_standalone"></option></select></label>
+                    <div class="drawer-subhead" data-drawer-text="mechanismHead"></div>
+                    <label class="ctrl-row"><span class="ctrl-label" data-drawer-text="mechanism"></span><select class="vp-select box-select" data-drawer="mechanism"><option value="side_rails" data-drawer-text="opt_side_rails"></option></select></label>
+                    <label class="ctrl-row"><span class="ctrl-label" data-drawer-text="clearance_profile"></span><select class="vp-select box-select" data-drawer="clearance_profile"><option value="pla" data-drawer-text="opt_pla"></option><option value="petg" data-drawer-text="opt_petg"></option><option value="abs" data-drawer-text="opt_abs"></option><option value="custom" data-drawer-text="opt_custom"></option></select></label>
+                    <label class="ctrl-row drawer-num"><span class="ctrl-label" data-drawer-text="running_clearance"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="running_clearance" type="number" min="0.1" max="1" step="0.05" /><span class="ctrl-unit">mm</span></span></label>
+                    <label class="ctrl-row drawer-num"><span class="ctrl-label" data-drawer-text="rail_engagement"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="rail_engagement" type="number" min="0.8" max="4" step="0.1" /><span class="ctrl-unit">mm</span></span></label>
+                    <label class="ctrl-row drawer-num"><span class="ctrl-label" data-drawer-text="rail_height"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="rail_height" type="number" min="3" max="16" step="0.5" /><span class="ctrl-unit">mm</span></span></label>
+                    <div class="drawer-subhead" data-drawer-text="geometryHead"></div>
+                    <label class="ctrl-row drawer-num"><span class="ctrl-label" data-drawer-text="wall_thickness"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="wall_thickness" type="number" min="0.8" max="6" step="0.1" /><span class="ctrl-unit">mm</span></span></label>
+                    <label class="ctrl-row drawer-num"><span class="ctrl-label" data-drawer-text="floor_thickness"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="floor_thickness" type="number" min="0.6" max="6" step="0.1" /><span class="ctrl-unit">mm</span></span></label>
+                    <label class="ctrl-row drawer-num"><span class="ctrl-label" data-drawer-text="corner_radius"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="corner_radius" type="number" min="0" max="15" step="0.5" /><span class="ctrl-unit">mm</span></span></label>
+                    <label class="ctrl-row drawer-num"><span class="ctrl-label" data-drawer-text="front_thickness"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="front_thickness" type="number" min="2" max="12" step="0.5" /><span class="ctrl-unit">mm</span></span></label>
+                    <div class="drawer-subhead" data-drawer-text="stopsHead"></div>
+                    <label class="ctrl-row"><span class="ctrl-label" data-drawer-text="front_stop"></span><select class="vp-select box-select" data-drawer="front_stop"><option value="removable" data-drawer-text="opt_removable"></option><option value="none" data-drawer-text="opt_none"></option></select></label>
+                    <label class="ctrl-row drawer-num"><span class="ctrl-label" data-drawer-text="max_travel"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="max_travel" type="number" min="0" max="400" step="1" /><span class="ctrl-unit">mm</span></span></label>
+                    <div class="drawer-subhead" data-drawer-text="handleHead"></div>
+                    <label class="ctrl-row"><span class="ctrl-label" data-drawer-text="handle"></span><select class="vp-select box-select" data-drawer="handle"><option value="recessed" data-drawer-text="opt_recessed"></option><option value="notch" data-drawer-text="opt_notch"></option><option value="none" data-drawer-text="opt_none"></option></select></label>
+                    <label class="ctrl-row drawer-num"><span class="ctrl-label" data-drawer-text="handle_width"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="handle_width" type="number" min="8" max="200" step="1" /><span class="ctrl-unit">mm</span></span></label>
+                    <label class="ctrl-row drawer-num"><span class="ctrl-label" data-drawer-text="handle_height"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="handle_height" type="number" min="4" max="60" step="1" /><span class="ctrl-unit">mm</span></span></label>
+                    <label class="ctrl-row drawer-num"><span class="ctrl-label" data-drawer-text="handle_depth"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="handle_depth" type="number" min="1" max="8" step="0.5" /><span class="ctrl-unit">mm</span></span></label>
+                    <p id="drawer-report" class="helper-note" aria-live="polite"></p>
+                  </div>
+                </div>
+              </div>
+            </div>
             <div id="card-envelope" class="studio-card">
               <div class="card-head">
                 <span class="card-title" data-i18n="connections">Encaixes & alças</span>
@@ -2987,8 +3041,8 @@ function localeMessageLine(line, catalog) {
   }
   return line;
 }
-function localeFormat(english, portuguese, values) {
-  return localeText(english, portuguese).replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? "{" + key + "}"));
+function localeFormat(english, portuguese, values, context = null) {
+  return localeText(english, portuguese, null, context).replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? "{" + key + "}"));
 }
 (() => {
   "use strict";
@@ -3492,6 +3546,7 @@ function localeFormat(english, portuguese, values) {
       .querySelectorAll("[data-pt]")
       .forEach((e) => (e.textContent = localeText(e.dataset.en, e.dataset.pt)));
     if (typeof dividerTexts === "function") dividerTexts();
+    if (typeof drawerTexts === "function") drawerTexts();
     updatePreviewText();
     updateClearanceLabels();
     updateOpeningCaption();
@@ -3644,6 +3699,7 @@ function localeFormat(english, portuguese, values) {
     $("dividers_x").value = p.dividers_x.join(", ");
     $("dividers_y").value = p.dividers_y.join(", ");
     if (typeof renderDividerControls === "function") renderDividerControls();
+    if (typeof renderDrawerControls === "function") renderDrawerControls();
     $("target").value = p.export_target;
     document
       .querySelectorAll(".rugged")
@@ -4022,6 +4078,135 @@ function localeFormat(english, portuguese, values) {
     sync();
     requestPreview();
   };
+  // ---- Drawer System (Internal organization): parametric sliding drawers ----
+  const DRAWER_DEFAULTS = {
+    enabled: false, mount: "standalone", mechanism: "side_rails", rows: 1, columns: 1,
+    wall_thickness: 1.6, floor_thickness: 1.2, corner_radius: 2, front_thickness: 5,
+    clearance_profile: "pla", running_clearance: 0.3, rail_engagement: 1.6, rail_height: 5,
+    max_travel: 0, front_stop: "removable", handle: "recessed",
+    handle_width: 32, handle_height: 12, handle_depth: 3,
+  };
+  const DRAWER_PROFILE_CLEARANCE = { pla: 0.3, petg: 0.4, abs: 0.35 };
+  const DRAWER_TEXT = {
+    section: ["Internal organization", "Organização interna"],
+    title: ["Drawer System", "Sistema de gavetas"],
+    intro: [
+      "Turns the box into a drawer cabinet with a sliding drawer on captive 45° rails, a rear stop, removable stop keys and an integrated finger pull. Use the opening slider to slide the drawer.",
+      "Transforma a caixa num gaveteiro com uma gaveta deslizante em trilhos cativos a 45°, batente traseiro, chaves de batente removíveis e puxador embutido. Use o controle de abertura para deslizar a gaveta.",
+    ],
+    layoutHead: ["Drawer layout", "Disposição das gavetas"],
+    mount: ["Arrangement", "Arranjo"],
+    opt_standalone: ["Single drawer module", "Módulo de uma gaveta"],
+    mechanismHead: ["Sliding mechanism", "Mecanismo deslizante"],
+    mechanism: ["Rail type", "Tipo de trilho"],
+    opt_side_rails: ["Captive side rails (45°)", "Trilhos laterais cativos (45°)"],
+    clearance_profile: ["Clearance profile", "Perfil de folga"],
+    opt_pla: ["PLA (0.30 mm)", "PLA (0,30 mm)"],
+    opt_petg: ["PETG (0.40 mm)", "PETG (0,40 mm)"],
+    opt_abs: ["ABS/ASA (0.35 mm)", "ABS/ASA (0,35 mm)"],
+    opt_custom: ["Custom", "Personalizado"],
+    running_clearance: ["Running clearance", "Folga de deslizamento"],
+    rail_engagement: ["Rail engagement", "Engate do trilho"],
+    rail_height: ["Rail height", "Altura do trilho"],
+    geometryHead: ["Drawer geometry", "Geometria da gaveta"],
+    wall_thickness: ["Drawer wall", "Parede da gaveta"],
+    floor_thickness: ["Drawer floor", "Fundo da gaveta"],
+    corner_radius: ["Corner radius", "Raio dos cantos"],
+    front_thickness: ["Front panel thickness", "Espessura da frente"],
+    stopsHead: ["Stops and retention", "Batentes e retenção"],
+    front_stop: ["Front stop", "Batente frontal"],
+    opt_removable: ["Removable stop keys", "Chaves de batente removíveis"],
+    opt_none: ["None", "Nenhum"],
+    max_travel: ["Maximum opening (0 = auto)", "Abertura máxima (0 = auto)"],
+    handleHead: ["Handle", "Puxador"],
+    handle: ["Handle type", "Tipo de puxador"],
+    opt_recessed: ["Integrated recessed finger pull", "Puxador embutido rebaixado"],
+    opt_notch: ["Finger notch", "Entalhe para o dedo"],
+    handle_width: ["Handle width", "Largura do puxador"],
+    handle_height: ["Handle height", "Altura do puxador"],
+    handle_depth: ["Handle depth", "Profundidade do puxador"],
+    report: [
+      "Travel {travel} mm · {engaged} mm of rail still engaged when open\nPlay {play} mm · drawer inside {inner} mm",
+      "Curso {travel} mm · {engaged} mm de trilho engatado quando aberta\nFolga {play} mm · interior da gaveta {inner} mm",
+    ],
+    limited: [
+      "The maximum opening was limited to {limit} mm so the rails stay engaged.",
+      "A abertura máxima foi limitada a {limit} mm para manter os trilhos engatados.",
+    ],
+    keysNote: [
+      "To take the drawer out: open it, push both stop keys up from underneath and lift them out.",
+      "Para retirar a gaveta: abra-a, empurre as duas chaves de batente para cima por baixo e retire-as.",
+    ],
+  };
+  const drawerText = (key) =>
+    localeText(DRAWER_TEXT[key][0], DRAWER_TEXT[key][1], lang, "ui:drawers");
+  function drawerSystem() {
+    return Object.assign({}, DRAWER_DEFAULTS, p.drawer_system || {});
+  }
+  function drawerTexts() {
+    document
+      .querySelectorAll("[data-drawer-text]")
+      .forEach((e) => (e.textContent = drawerText(e.dataset.drawerText)));
+    renderDrawerControls();
+  }
+  function renderDrawerControls() {
+    const ds = drawerSystem();
+    document.querySelectorAll("[data-drawer]").forEach((e) => {
+      const value = ds[e.dataset.drawer];
+      if (e.type === "checkbox") e.checked = value === true;
+      else e.value = value;
+    });
+    $("drawer-controls").hidden = !ds.enabled;
+    $("drawer-system-card").classList.toggle("enabled", ds.enabled);
+    const custom = document.querySelector('[data-drawer="running_clearance"]');
+    if (custom) custom.disabled = ds.clearance_profile !== "custom";
+    for (const key of ["handle_width", "handle_height", "handle_depth"]) {
+      const row = document.querySelector('[data-drawer="' + key + '"]')?.closest(".ctrl-row");
+      if (row) row.hidden = ds.handle === "none" || (key === "handle_depth" && ds.handle !== "recessed");
+    }
+    const travelRow = document.querySelector('[data-drawer="max_travel"]')?.closest(".ctrl-row");
+    if (travelRow) travelRow.hidden = ds.front_stop !== "removable";
+    renderDrawerReport();
+  }
+  function renderDrawerReport() {
+    const report = INITIAL.drawer_report;
+    const target = $("drawer-report");
+    if (!target) return;
+    if (!drawerSystem().enabled || !report) {
+      target.textContent = "";
+      return;
+    }
+    const lines = [
+      localeFormat(DRAWER_TEXT.report[0], DRAWER_TEXT.report[1], {
+        travel: report.travel,
+        engaged: report.engaged_at_full_travel,
+        play: report.lateral_play,
+        inner: report.drawer_inner.map((v) => Math.round(v * 10) / 10).join(" × "),
+      }, "ui:drawers"),
+    ];
+    if (report.travel_limited)
+      lines.push(localeFormat(DRAWER_TEXT.limited[0], DRAWER_TEXT.limited[1], { limit: report.travel_limit }, "ui:drawers"));
+    if (drawerSystem().front_stop === "removable") lines.push(drawerText("keysNote"));
+    target.textContent = lines.join("\n");
+  }
+  function changeDrawer(key, value) {
+    snapshot();
+    const ds = drawerSystem();
+    ds[key] = value;
+    if (key === "clearance_profile" && DRAWER_PROFILE_CLEARANCE[value])
+      ds.running_clearance = DRAWER_PROFILE_CLEARANCE[value];
+    p.drawer_system = ds;
+    sync();
+    requestPreview();
+  }
+  document.querySelectorAll("[data-drawer]").forEach((e) =>
+    e.addEventListener("change", () => {
+      const key = e.dataset.drawer;
+      if (e.type === "checkbox") changeDrawer(key, e.checked);
+      else if (e.type === "number") changeDrawer(key, Number(e.value));
+      else changeDrawer(key, e.value);
+    }),
+  );
   // ---- Dividers: compartment steppers, chips and the pencil tool ----
   const DIVIDER_TEXT = {
     draw: ["Draw", "Desenhar"],
@@ -4568,6 +4753,9 @@ function localeFormat(english, portuguese, values) {
       INITIAL.hinge = m.hinge;
       INITIAL.print_bounds = m.print_bounds || null;
       INITIAL.latch_motion = m.latch_motion || null;
+      INITIAL.drawer_motion = m.drawer_motion || null;
+      INITIAL.drawer_report = m.drawer_report || null;
+      if (typeof renderDrawerReport === "function") renderDrawerReport();
       INITIAL.preview_mode = m.preview_mode || "assembly";
       if (!m.geometry_key || m.geometry_key !== meshRevisionKey) {
         loadMeshes(m.meshes, false);
@@ -5110,6 +5298,14 @@ function localeFormat(english, portuguese, values) {
     const shape = typeof meshParams === "undefined" ? p : meshParams;
     const frame = translateM(...(offset || [0, 0, 0]));
     if (INITIAL.preview_mode === "calibration") return frame;
+    if (INITIAL.drawer_motion) {
+      // Drawer module: the opening slider slides each drawer along its rails
+      // up to its real mechanical travel; the cabinet and stop keys stay put.
+      const info = INITIAL.drawer_motion[part];
+      if (!info) return frame;
+      const travel = Math.max(0, Math.min(1, opening)) * info.travel;
+      return mult(frame, translateM(info.axis[0] * travel, info.axis[1] * travel, info.axis[2] * travel));
+    }
     if (shape.style === "snap_latch")
       return mult(
         frame,

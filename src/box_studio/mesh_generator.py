@@ -2123,7 +2123,15 @@ def generate_box_mesh(
     print_orientation: bool = False,
 ) -> MeshData:
     p = normalize_params(raw)
-    if p["style"] == "rugged_box":
+    if part.startswith("drawer_"):
+        from .drawer_geometry import generate_drawer_part
+        from .drawer_system import validate_drawer_system
+
+        errors = validate_drawer_system(p)
+        if errors:
+            raise ValueError("\n".join(errors))
+        mesh = generate_drawer_part(p, part)
+    elif p["style"] == "rugged_box":
         errors = validate_params(p)
         if errors:
             raise ValueError("\n".join(errors))
@@ -2141,7 +2149,11 @@ def orient_mesh_for_print(mesh: MeshData, raw: dict[str, Any], part: str) -> Mes
     p = normalize_params(raw)
     verts = mesh.vertices.copy()
     triangles = mesh.triangles.copy()
-    if p["style"] == "rugged_box" and part.startswith("clip_"):
+    if part.startswith("drawer_"):
+        from .drawer_geometry import orient_drawer_part
+
+        verts, triangles = orient_drawer_part(verts, triangles, part)
+    elif p["style"] == "rugged_box" and part.startswith("clip_"):
         # Lay the latch's broad XZ face on the bed (original Y thickness is Z).
         verts[:, 0] *= -1
         verts = verts[:, [0, 2, 1]]
@@ -2291,6 +2303,17 @@ def collect_target_meshes(
     p = normalize_params(raw)
     generate = mesh_factory or generate_box_mesh
     target = target or p["export_target"]
+    from .drawer_system import active_drawer_parts, drawer_system_active
+
+    if drawer_system_active(p):
+        # Standalone drawer module: cabinet, drawer (front and pull included)
+        # and stop keys, whatever box export target was selected.
+        if target == "fit_test_kit":
+            raise ValueError("Fit kit unavailable for this mechanism; export the actual base, lid and latches.")
+        return [
+            (name, generate(p, part, not assembled))
+            for part, name in active_drawer_parts(p)
+        ]
     if p["style"] == "clamshell_pip":
         if target not in ("base_and_lid", "full_suite"):
             raise ValueError(
