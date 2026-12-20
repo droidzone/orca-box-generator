@@ -244,6 +244,12 @@ class UiTests(unittest.TestCase):
             missing = [k for k in keys if "ui:typography::" + k not in translations]
             self.assertFalse(missing, (pack.name, missing[:5]))
 
+    def test_typing_text_does_not_rebuild_until_editing_ends(self):
+        start = self.script.index("    area.oninput = () => {")
+        handler = self.script[start:self.script.index("    };", start)]
+        self.assertNotIn("requestPreview", handler)
+        self.assertIn("area.onblur = applyText", self.script)
+
     @unittest.skipUnless(shutil.which("node"), "Node.js required for face basis")
     def test_js_face_basis_matches_python(self):
         start = self.script.index("  function typoBasis(n) {")
