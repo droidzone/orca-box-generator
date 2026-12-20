@@ -11,6 +11,7 @@ from .drawer_system import drawer_layout, drawer_system_active
 from .drawer_system import mechanical_report as drawer_mechanical_report
 from .mesh_generator import (
     collect_target_meshes,
+    combine_meshes,
     topology_report,
     hinge_geometry,
     orient_mesh_for_print,
@@ -106,7 +107,7 @@ def _build_fallback_orca_module() -> types.ModuleType:
             return self._stored_config
 
         def get_config_version(self) -> str:
-            return "1.4.8"
+            return "1.4.10"
 
         def save_config(self, config: str) -> bool:
             self._stored_config = str(config or "{}")
@@ -1355,13 +1356,13 @@ class BoxStudioController:
             "mode": mode,
             "lang": ctx["lang"],
             "theme": ctx["theme"],
-            "version": "1.4.8",
+            "version": "1.4.10",
         }
 
     @staticmethod
     def _geometry_key(p):
         """Presentation preferences do not change a manufacturing surface."""
-        from .drawer_system import geometry_params as drawer_geometry_params
+        from .drawer_system import drawer_geometry_params
 
         return json.dumps(
             {
@@ -1532,10 +1533,12 @@ class BoxStudioController:
         if drawer_system_active(p):
             drawer_layout_info = drawer_layout(p)
             drawer_motion = {
-                "drawer_01_body": {
+                f"drawer_{item['index']:02d}_body": {
+                    "index": item["index"],
                     "axis": [0.0, -1.0, 0.0],
-                    "travel": round(drawer_layout_info["stop"]["travel"], 3),
+                    "travel": round(item["stop"]["travel"], 3),
                 }
+                for item in drawer_layout_info["drawers"]
             }
             drawer_report = drawer_mechanical_report(p)
         calibration = target == "fit_test_kit"
@@ -1810,16 +1813,22 @@ class BoxStudioController:
                     "A part exceeds the printer height."
                 )
             paths = []
+            text_parts = False
             if fmt == "3mf":
                 path = folder / (stem + ".3mf")
                 write_orca_3mf(path, items, params=p, host_config=host_config)
                 paths = [str(path)]
             else:
-                # Inlays are separate STL files in the same coordinates, so
-                # loading them together keeps them aligned with their part.
-                flat = [(name, mesh) for name, mesh in items]
-                for _, mesh in items:
-                    flat.extend((inlay_name, inlay) for inlay_name, inlay, _ in getattr(mesh, "inlays", []))
+                # STL has no parts: text solids (raised text, inlays) go into
+                # their part's own file, so it never loads as a separate
+                # object. A second filament needs the 3MF export.
+                flat = []
+                for name, mesh in items:
+                    extra = [inlay for _, inlay, _ in getattr(mesh, "inlays", None) or []]
+                    if extra:
+                        text_parts = True
+                        mesh = combine_meshes([mesh] + extra, mesh.part)
+                    flat.append((name, mesh))
                 for name, mesh in flat:
                     path = folder / (
                         stem + "_" + _slugify_filename(name, "peca") + ".stl"
@@ -1850,6 +1859,8 @@ class BoxStudioController:
                 text = "Import request sent to Plater."
             else:
                 text = "Files exported."
+            if text_parts:
+                text += "\nSTL has no parts: text is merged into its part. Export 3MF to print it in a second filament."
             send_fn(
                 {
                     "type": "action_result",

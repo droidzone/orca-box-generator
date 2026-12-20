@@ -102,7 +102,7 @@ class MergeTests(unittest.TestCase):
     def test_emboss_engrave_and_inlay_stay_closed(self):
         volumes = {}
         for op in ("emboss", "engrave", "inlay"):
-            V, T, _N, inlays, reports, _overlays = self.merge(operation=op)
+            V, T, _N, inlays, reports, _overlays = self.merge(operation=op, separate=False)
             self.assertTrue(reports[0].ok, (op, reports[0].code))
             self.assertTrue(mesh_is_closed(T, len(V)), op)
             volumes[op] = mesh_volume_cm3(V, T) - self.base_volume
@@ -113,6 +113,18 @@ class MergeTests(unittest.TestCase):
                 self.assertAlmostEqual(mesh_volume_cm3(iV, iT), -volumes[op], places=4)
         self.assertGreater(volumes["emboss"], 0)
         self.assertLess(volumes["engrave"], 0)
+
+    def test_separate_emboss_leaves_the_body_and_adds_a_part(self):
+        V, T, _N, inlays, reports, _overlays = self.merge(operation="emboss", depth=1.0)
+        self.assertTrue(reports[0].ok, reports[0].code)
+        self.assertEqual(len(T), len(self.mesh.triangles))
+        self.assertAlmostEqual(mesh_volume_cm3(V, T), self.base_volume, places=6)
+        self.assertEqual(len(inlays), 1)
+        iV, iT = inlays[0][1], inlays[0][2]
+        self.assertTrue(mesh_is_closed(iT, len(iV)))
+        self.assertGreater(mesh_volume_cm3(iV, iT), 0)
+        self.assertGreaterEqual(float(-iV[:, 1].min()), 25 - 1e-6)  # stands on the front face (y = -25)
+        self.assertAlmostEqual(float(-iV[:, 1].min()), 26.0, places=4)
 
     def test_text_off_the_face_is_reported_not_raised(self):
         V, T, _N, _inl, reports, _ov = self.merge(u=300)
@@ -204,8 +216,8 @@ class ControllerTests(unittest.TestCase):
         self.assertTrue(result["ok"], result.get("message"))
         reports = {r["id"]: r for r in result["design_reports"]}
         self.assertTrue(reports["t1"]["ok"] and reports["t2"]["ok"])
-        roles = {m.get("role") for m in result["meshes"]}
-        self.assertTrue({"text_overlay", "inlay"} <= roles)
+        roles = [m.get("role") for m in result["meshes"]]
+        self.assertEqual(roles.count("inlay"), 2)  # separate raised text + inlay
 
     def test_3mf_export_puts_inlay_on_second_filament(self):
         out = self.run_message({"type": "export_file", "params": self.params(), "format": "3mf"})
@@ -215,7 +227,16 @@ class ControllerTests(unittest.TestCase):
             model = z.read("3D/3dmodel.model").decode()
             settings = z.read("Metadata/model_settings.config").decode()
         self.assertIn("<components>", model)
+        self.assertGreaterEqual(model.count("<components>"), 2)  # base raised text + lid inlay
         self.assertRegex(settings, r'key="extruder" value="2"')
+
+    def test_stl_export_keeps_text_inside_its_part_file(self):
+        out = self.run_message({"type": "export_file", "params": self.params(), "format": "stl"})
+        result = out[-1]
+        self.assertTrue(result["ok"], result.get("message"))
+        names = [Path(x).name for x in result["paths"]]
+        self.assertFalse([n for n in names if "inlay" in n or "text" in n], names)
+        self.assertIn("Export 3MF to print it in a second filament.", result["message"])
 
     def test_font_import_rejects_non_font_files(self):
         out = []

@@ -30,6 +30,7 @@ MECHANISMS = ("side_rails",)
 FRONT_STOPS = ("removable", "none")
 HANDLES = ("recessed", "notch", "none")
 MOUNTS = ("standalone",)
+
 CLEARANCE_PROFILES = {"pla": 0.30, "petg": 0.40, "abs": 0.35, "custom": None}
 
 DEFAULT_DRAWER_SYSTEM: dict[str, Any] = {
@@ -38,6 +39,9 @@ DEFAULT_DRAWER_SYSTEM: dict[str, Any] = {
     "mechanism": "side_rails",
     "rows": 1,
     "columns": 1,
+    "layout": [],  # rows top to bottom: {"height": weight, "columns": [weights]}
+    "compartments_x": 1,
+    "compartments_y": 1,
     "wall_thickness": 1.6,
     "floor_thickness": 1.2,
     "corner_radius": 2.0,
@@ -67,6 +71,11 @@ FRONT_GAP = 0.4  # front panel to cabinet face when closed
 REAR_GAP = 1.0  # drawer back to cabinet back wall when closed
 FLOOR_GAP = 0.5  # drawer underside to cabinet floor (rails carry the drawer)
 MIN_ENGAGED_FRACTION = 0.30  # rail length still engaged at full travel
+CHANNEL_FLARE = 0.5  # 45-degree entry flare at the channel mouths
+PANEL_MARGIN = 0.6  # front panel edge to frame edge (and half the gap between fronts)
+MAX_ROWS = 6
+MAX_COLUMNS = 6
+MAX_DRAWERS = 16
 
 
 def _number(value: Any, default: float, lo: float, hi: float) -> float:
@@ -107,12 +116,54 @@ def normalize_drawer_system(raw: Any) -> dict[str, Any]:
         ("handle_depth", 1.0, 8.0),
     ):
         d[key] = round(_number(source.get(key, d[key]), DEFAULT_DRAWER_SYSTEM[key], lo, hi), 3)
-    for key in ("rows", "columns"):
-        d[key] = int(_number(source.get(key, d[key]), 1, 1, 1))  # phase 1: one drawer
+    for key, hi in (("rows", MAX_ROWS), ("columns", MAX_COLUMNS),
+                    ("compartments_x", 6), ("compartments_y", 6)):
+        d[key] = int(_number(source.get(key, d[key]), 1, 1, hi))
+    d["layout"] = normalize_layout(d, source)
+    d["rows"] = len(d["layout"])
+    d["columns"] = max(len(r["columns"]) for r in d["layout"])
     preset = CLEARANCE_PROFILES[d["clearance_profile"]]
     if preset is not None:
         d["running_clearance"] = preset
     return d
+
+
+def _weights(values: Any, count: int) -> list[float]:
+    out = []
+    for v in (values if isinstance(values, list) else [])[:count]:
+        out.append(round(_number(v, 1.0, 0.2, 10.0), 3))
+    return out + [1.0] * (count - len(out))
+
+
+def normalize_layout(d: dict[str, Any], source: dict[str, Any]) -> list[dict[str, Any]]:
+    """Rows top to bottom; each row has a height weight and column width weights.
+
+    An explicit ``layout`` (the arrangement editor) wins; otherwise a regular
+    ``rows`` x ``columns`` grid is generated. At most MAX_DRAWERS drawers.
+    """
+    raw = source.get("layout")
+    rows: list[dict[str, Any]] = []
+    if isinstance(raw, list) and raw:
+        for item in raw[:MAX_ROWS]:
+            if not isinstance(item, dict):
+                continue
+            cols = item.get("columns")
+            n = len(cols) if isinstance(cols, list) and cols else 1
+            n = max(1, min(MAX_COLUMNS, n))
+            rows.append({"height": round(_number(item.get("height"), 1.0, 0.2, 10.0), 3),
+                         "columns": _weights(cols, n)})
+    if not rows:
+        rows = [{"height": 1.0, "columns": [1.0] * d["columns"]} for _ in range(d["rows"])]
+    total = 0
+    kept = []
+    for row in rows:
+        room = MAX_DRAWERS - total
+        if room <= 0:
+            break
+        row["columns"] = row["columns"][:room]
+        total += len(row["columns"])
+        kept.append(row)
+    return kept
 
 
 def drawer_system_active(p: dict[str, Any]) -> bool:
@@ -120,7 +171,7 @@ def drawer_system_active(p: dict[str, Any]) -> bool:
     return isinstance(ds, dict) and ds.get("enabled") is True
 
 
-def geometry_params(p: dict[str, Any]) -> dict[str, Any]:
+def drawer_geometry_params(p: dict[str, Any]) -> dict[str, Any]:
     """Params with an inactive drawer section removed (stable geometry keys).
 
     Old presets and designs with the drawer system switched off must keep the
@@ -131,46 +182,21 @@ def geometry_params(p: dict[str, Any]) -> dict[str, Any]:
     return p
 
 
-def drawer_layout(p: dict[str, Any]) -> dict[str, Any]:
-    """All derived dimensions of the cabinet, drawer, rails, stops and handle.
-
-    ``p`` is a normalized box parameter dict with an (active) drawer_system.
-    The cabinet's outer size is the box size; walls grow where the rail
-    channels and key pockets need material.
-    """
-    ds = normalize_drawer_system(p.get("drawer_system"))
-    W, D, H = p["width_x"], p["depth_y"], p["height_z"]
-    c = ds["running_clearance"]
-    e = ds["rail_engagement"]
-    rh = ds["rail_height"]
-    retained = ds["front_stop"] == "removable"
-
-    side = max(p["wall_thickness"], e + MIN_FEATURE)
-    back = p["wall_thickness"]
-    floor = p["floor_thickness"]
-    top = max(p["wall_thickness"], KEY_LEDGE + 2.0 if retained else 0.0)
-    radius = min(p["corner_radius"], side + back, W / 4, D / 4)
-
-    ceiling = H - top
-    inner_x = W / 2 - side  # cabinet inner side faces at +-inner_x
-    front_y = -D / 2
-    back_y = D / 2 - back
-    headroom = LUG_HEIGHT + max(0.6, c + 0.3) if retained else max(1.0, 2 * c)
-
-    # Drawer body (closed position).
+def _drawer_in_bay(ds, cab, bay, c, e, rh, retained):
+    """One drawer in one bay. X is local to the bay centre; Y and Z absolute."""
+    inner_x, floor_z, ceiling = bay["half"], bay["floor"], bay["ceiling"]
+    front_y, back_y = cab["front_y"], cab["back_y"]
+    headroom = cab["headroom"]
     body_half = inner_x - c
-    wt = ds["wall_thickness"]
-    df = ds["floor_thickness"]
-    tf = ds["front_thickness"]
-    z_bottom = floor + FLOOR_GAP
+    wt, df, tf = ds["wall_thickness"], ds["floor_thickness"], ds["front_thickness"]
+    z_bottom = floor_z + FLOOR_GAP
     z_rim = ceiling - headroom
     y_panel_back = front_y - FRONT_GAP
     y_panel_front = y_panel_back - tf
     y_rear = back_y - REAR_GAP
-    body_radius = min(ds["corner_radius"], body_half * 0.45, (y_rear - y_panel_back) * 0.45)
+    body_radius = max(0.0, min(ds["corner_radius"], body_half * 0.45, (y_rear - y_panel_back) * 0.45))
     depth = y_rear - y_panel_back
 
-    # Rails: centred on the drawer side height.
     z_rail = (z_bottom + z_rim) / 2
     rail_rear = y_rear - max(body_radius, 0.5)
     rail_front = y_panel_back - tf / 2  # buried in the front panel
@@ -178,19 +204,19 @@ def drawer_layout(p: dict[str, Any]) -> dict[str, Any]:
     # that end face is the rear travel stop.
     channel_end = rail_rear
 
-    # Front panel overlays the cabinet frame, leaving a margin at the edges.
-    margin = 0.6
-    panel_half = min(W / 2 - margin, inner_x + max(0.0, side - margin))
+    # Front panel overlays the frame around the bay, leaving a margin so
+    # neighbouring fronts never touch.
+    margin = PANEL_MARGIN
+    left = inner_x + max(0.0, bay["frame_left"] - margin)
+    right = inner_x + max(0.0, bay["frame_right"] - margin)
     panel_z0 = z_bottom
-    panel_z1 = min(H - margin, ceiling + max(0.0, top - margin))
-    panel_radius = min(max(radius - margin, 0.8), 3.0)
+    panel_z1 = min(cab["height"] - margin, ceiling + max(0.0, bay["frame_top"] - margin))
+    panel_radius = min(max(cab["radius"] - margin, 0.8), 3.0) if bay["outer_corner"] else 0.8
 
-    # Removable stop keys over the drawer side walls.
     key_x = body_half - (wt + LUG_INWARD) / 2
     key_rear = front_y + KEY_DEPTH
     key_bottom = z_rim + 0.5
     lug_top = ceiling - max(0.6, c + 0.3)
-    lug_bottom = z_rim
     max_travel_geometric = (y_rear - LUG_LENGTH - 0.5) - key_rear
     auto_travel = round(depth * 0.70, 1)
     # Keep at least MIN_ENGAGED_FRACTION of the rail inside its channel.
@@ -200,42 +226,36 @@ def drawer_layout(p: dict[str, Any]) -> dict[str, Any]:
     travel = min(requested, travel_limit) if retained else depth
     lug_front = key_rear + travel
 
-    # Handle (recessed pull) centred near the top of the panel.
+    panel_half = min(left, right)
     hw = min(ds["handle_width"], 2 * panel_half - 8)
     hh = min(ds["handle_height"], (panel_z1 - panel_z0) * 0.6)
     handle_top = panel_z1 - max(3.0, (panel_z1 - panel_z0) * 0.18)
+    nx, ny = ds["compartments_x"], ds["compartments_y"]
+    inner_w = 2 * (body_half - wt)
+    inner_d = y_rear - y_panel_back - wt
+    dividers_x = [-inner_w / 2 + k * inner_w / nx for k in range(1, nx)]
+    dividers_y = [y_panel_back + k * inner_d / ny for k in range(1, ny)]
     return {
-        "drawer_system": ds,
-        "clearance": c,
-        "engagement": e,
-        "rail_height": rh,
-        "retained": retained,
-        "cabinet": {
-            "width": W, "depth": D, "height": H,
-            "side": side, "back": back, "floor": floor, "top": top,
-            "radius": radius, "ceiling": ceiling, "inner_x": inner_x,
-            "front_y": front_y, "back_y": back_y, "headroom": headroom,
-        },
         "drawer": {
             "half_width": body_half, "wall": wt, "floor": df,
             "radius": body_radius, "z_bottom": z_bottom, "z_rim": z_rim,
             "y_rear": y_rear, "y_panel_back": y_panel_back,
             "y_panel_front": y_panel_front, "depth": depth,
-            "inner_width": 2 * (body_half - wt),
-            "inner_depth": y_rear - y_panel_back - wt,
+            "inner_width": inner_w, "inner_depth": inner_d,
             "inner_height": z_rim - z_bottom - df,
+            "dividers_x": dividers_x, "dividers_y": dividers_y,
         },
         "rail": {
             "z_center": z_rail, "rear": rail_rear, "front": rail_front,
             "channel_end": channel_end,
         },
         "panel": {
-            "half_width": panel_half, "z0": panel_z0, "z1": panel_z1,
-            "radius": panel_radius, "thickness": tf,
+            "left": left, "right": right, "half_width": panel_half,
+            "z0": panel_z0, "z1": panel_z1, "radius": panel_radius, "thickness": tf,
         },
         "stop": {
             "key_x": key_x, "key_rear": key_rear, "key_bottom": key_bottom,
-            "lug_front": lug_front, "lug_top": lug_top, "lug_bottom": lug_bottom,
+            "lug_front": lug_front, "lug_top": lug_top, "lug_bottom": z_rim,
             "travel": travel, "travel_limit": travel_limit,
             "requested_travel": requested,
         },
@@ -246,22 +266,111 @@ def drawer_layout(p: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def drawer_part_names() -> list[tuple[str, str]]:
-    """(part id, export name) in export order. Integrated geometry (front
-    panel, finger pull, rails) belongs to the body and is not repeated."""
-    return [
-        ("drawer_cabinet", "Drawer_Cabinet"),
-        ("drawer_01_body", "Drawer_01_Body"),
-        ("drawer_01_stop", "Drawer_01_Stop"),
-    ]
+def drawer_layout(p: dict[str, Any]) -> dict[str, Any]:
+    """All derived dimensions of the cabinet and of every drawer.
+
+    ``p`` is a normalized box parameter dict with a drawer_system. The
+    cabinet's outer size is the box size; rows are separated by shelves and
+    columns by partitions thick enough for a rail channel on each side.
+    Per-drawer dimensions use X local to the drawer's bay centre
+    (``x_center``). The first drawer's sections are repeated at the top level.
+    """
+    ds = normalize_drawer_system(p.get("drawer_system"))
+    W, D, H = p["width_x"], p["depth_y"], p["height_z"]
+    c = ds["running_clearance"]
+    e = ds["rail_engagement"]
+    rh = ds["rail_height"]
+    retained = ds["front_stop"] == "removable"
+    flare = min(CHANNEL_FLARE, e / 2)
+
+    side = max(p["wall_thickness"], e + flare + MIN_FEATURE)
+    partition = 2 * (e + flare) + MIN_FEATURE
+    back = p["wall_thickness"]
+    floor = p["floor_thickness"]
+    top = max(p["wall_thickness"], KEY_LEDGE + 2.0 if retained else 0.0)
+    shelf = top
+    radius = min(p["corner_radius"], side + back, W / 4, D / 4)
+    headroom = LUG_HEIGHT + max(0.6, c + 0.3) if retained else max(1.0, 2 * c)
+    cab = {
+        "width": W, "depth": D, "height": H,
+        "side": side, "back": back, "floor": floor, "top": top,
+        "shelf": shelf, "partition": partition, "flare": flare,
+        "radius": radius, "front_y": -D / 2, "back_y": D / 2 - back,
+        "headroom": headroom,
+    }
+    rows = ds["layout"]
+    usable_h = H - floor - top - shelf * (len(rows) - 1)
+    weight_h = sum(r["height"] for r in rows)
+    drawers = []
+    z_top = H - top
+    for ri, row in enumerate(rows):
+        height = usable_h * row["height"] / weight_h
+        ceiling = z_top
+        floor_z = ceiling - height
+        z_top = floor_z - shelf
+        cols = row["columns"]
+        usable_w = W - 2 * side - partition * (len(cols) - 1)
+        weight_w = sum(cols)
+        x = -W / 2 + side
+        for ci, wgt in enumerate(cols):
+            width = usable_w * wgt / weight_w
+            bay = {
+                "row": ri, "column": ci,
+                "x0": x, "x1": x + width, "half": width / 2,
+                "floor": floor_z, "ceiling": ceiling,
+                "frame_left": side if ci == 0 else partition / 2,
+                "frame_right": side if ci == len(cols) - 1 else partition / 2,
+                "frame_top": top if ri == 0 else shelf,
+                "outer_corner": (ri == 0 or ri == len(rows) - 1) and (ci == 0 or ci == len(cols) - 1),
+            }
+            item = _drawer_in_bay(ds, cab, bay, c, e, rh, retained)
+            item.update(index=len(drawers) + 1, x_center=x + width / 2, bay=bay)
+            drawers.append(item)
+            x += width + partition
+    first = drawers[0]
+    # Single-drawer aliases (bay faces of the first drawer).
+    cab["inner_x"] = first["bay"]["half"]
+    cab["ceiling"] = first["bay"]["ceiling"]
+    return {
+        "drawer_system": ds,
+        "clearance": c,
+        "engagement": e,
+        "rail_height": rh,
+        "retained": retained,
+        "cabinet": cab,
+        "drawers": drawers,
+        **{k: first[k] for k in ("drawer", "rail", "panel", "stop", "handle")},
+    }
+
+
+def part_id(index: int, kind: str) -> str:
+    return f"drawer_{index:02d}_{kind}"
+
+
+def parse_part(part: str) -> tuple[int, str] | None:
+    """'drawer_03_body' -> (3, 'body'); None for the cabinet or bad names."""
+    pieces = part.split("_")
+    if len(pieces) == 3 and pieces[0] == "drawer" and pieces[1].isdigit():
+        return int(pieces[1]), pieces[2]
+    return None
 
 
 def active_drawer_parts(p: dict[str, Any]) -> list[tuple[str, str]]:
+    """(part id, export name) in export order. Integrated geometry (front
+    panel, finger pull, rails, compartments) belongs to the body and is not
+    repeated as separate parts."""
     ds = normalize_drawer_system(p.get("drawer_system"))
-    return [
-        item for item in drawer_part_names()
-        if item[0] != "drawer_01_stop" or ds["front_stop"] == "removable"
-    ]
+    count = sum(len(r["columns"]) for r in ds["layout"])
+    items = [("drawer_cabinet", "Drawer_Cabinet")]
+    for n in range(1, count + 1):
+        items.append((part_id(n, "body"), f"Drawer_{n:02d}_Body"))
+        if ds["front_stop"] == "removable":
+            items.append((part_id(n, "stop"), f"Drawer_{n:02d}_Stop"))
+    return items
+
+
+def _msg(text: str, index: int) -> str:
+    return text.replace("{index}", str(index))
 
 
 def validate_drawer_system(p: dict[str, Any]) -> list[str]:
@@ -269,46 +378,54 @@ def validate_drawer_system(p: dict[str, Any]) -> list[str]:
     if not drawer_system_active(p):
         return []
     L = drawer_layout(p)
-    cab, dr, st, hd, panel = L["cabinet"], L["drawer"], L["stop"], L["handle"], L["panel"]
     c, e, rh = L["clearance"], L["engagement"], L["rail_height"]
+    ds = L["drawer_system"]
     errors: list[str] = []
-    side_height = dr["z_rim"] - dr["z_bottom"]
-    if dr["inner_width"] < 10:
-        errors.append("Drawer: the cabinet is too narrow for a drawer; increase the width.")
-    if dr["inner_depth"] < 20:
-        errors.append("Drawer: the cabinet is too shallow for a drawer; increase the depth.")
-    if dr["inner_height"] < 5:
-        errors.append("Drawer: the cabinet is too low for a drawer; increase the height.")
     if rh < 2 * e + 1.0:
-        errors.append("Drawer: the rail height must be at least twice the engagement plus 1 mm.")
-    if side_height < rh + 2.0:
-        errors.append("Drawer: the drawer sides are too low for the rails; reduce the rail height or increase the box height.")
+        errors.append(_msg("Drawer {index}: the rail height must be at least twice the engagement plus 1 mm.", 1))
     if c < 0.15:
-        errors.append("Drawer: running clearance below 0.15 mm will bind on most FDM printers.")
+        errors.append(_msg("Drawer {index}: running clearance below 0.15 mm will bind on most FDM printers.", 1))
     if e < 2 * c + 0.4:
-        errors.append("Drawer: rail engagement is too small for the running clearance; the drawer could jump the rails.")
-    if dr["wall"] < 1.0 or dr["floor"] < 0.8:
-        errors.append("Drawer: use at least 1.0 mm drawer walls and a 0.8 mm drawer floor.")
-    if hd["type"] == "recessed" and hd["depth"] > panel["thickness"] - MIN_FEATURE:
-        errors.append("Drawer: the finger pull is deeper than the front panel allows; make the front thicker or the pull shallower.")
-    if hd["type"] != "none" and (hd["width"] < 8 or hd["height"] < 4):
-        errors.append("Drawer: the front panel is too small for the finger pull.")
-    if L["retained"]:
-        if st["travel"] < 10:
-            errors.append("Drawer: the drawer is too short for the travel stop; increase the depth.")
-        if st["key_x"] - KEY_FRONT_WIDTH / 2 - KEY_DOVETAIL < -cab["inner_x"] + 1 or st["key_x"] < KEY_FRONT_WIDTH:
-            errors.append("Drawer: the cabinet is too narrow for the stop keys.")
+        errors.append(_msg("Drawer {index}: rail engagement is too small for the running clearance; the drawer could jump the rails.", 1))
+    if ds["wall_thickness"] < 1.0 or ds["floor_thickness"] < 0.8:
+        errors.append(_msg("Drawer {index}: use at least 1.0 mm drawer walls and a 0.8 mm drawer floor.", 1))
+    if ds["handle"] == "recessed" and ds["handle_depth"] > ds["front_thickness"] - MIN_FEATURE:
+        errors.append(_msg("Drawer {index}: the finger pull is deeper than the front panel allows; make the front thicker or the pull shallower.", 1))
+    for item in L["drawers"]:
+        n = item["index"]
+        dr, st, hd = item["drawer"], item["stop"], item["handle"]
+        side_height = dr["z_rim"] - dr["z_bottom"]
+        if dr["inner_width"] < 10:
+            errors.append(_msg("Drawer {index}: the cabinet is too narrow for a drawer; increase the width.", n))
+        if dr["inner_depth"] < 20:
+            errors.append(_msg("Drawer {index}: the cabinet is too shallow for a drawer; increase the depth.", n))
+        if dr["inner_height"] < 5:
+            errors.append(_msg("Drawer {index}: the cabinet is too low for a drawer; increase the height.", n))
+        if side_height < rh + 2.0:
+            errors.append(_msg("Drawer {index}: the drawer sides are too low for the rails; reduce the rail height or increase the box height.", n))
+        if hd["type"] != "none" and (hd["width"] < 8 or hd["height"] < 4):
+            errors.append(_msg("Drawer {index}: the front panel is too small for the finger pull.", n))
+        compartment = min(dr["inner_width"] / ds["compartments_x"], dr["inner_depth"] / ds["compartments_y"])
+        if compartment < 8:
+            errors.append(_msg("Drawer {index}: the compartments are too small; use fewer dividers.", n))
+        if L["retained"]:
+            if st["travel"] < 10:
+                errors.append(_msg("Drawer {index}: the drawer is too short for the travel stop; increase the depth.", n))
+            if st["key_x"] < KEY_FRONT_WIDTH + KEY_DOVETAIL:
+                errors.append(_msg("Drawer {index}: the cabinet is too narrow for the stop keys.", n))
     return errors
 
 
-def mechanical_report(p: dict[str, Any]) -> dict[str, Any]:
+def mechanical_report(p: dict[str, Any], index: int = 1) -> dict[str, Any]:
     """Numbers the UI shows and tests check: clearances, engagement, travel."""
     L = drawer_layout(p)
     c, e = L["clearance"], L["engagement"]
-    dr, st = L["drawer"], L["stop"]
-    engaged_closed = L["rail"]["rear"] - L["cabinet"]["front_y"]
+    item = L["drawers"][max(0, min(index, len(L["drawers"])) - 1)]
+    dr, st = item["drawer"], item["stop"]
+    engaged_closed = item["rail"]["rear"] - L["cabinet"]["front_y"]
     engaged_open = engaged_closed - st["travel"]
     return {
+        "drawers": len(L["drawers"]),
         "running_clearance": c,
         "vertical_play": round(c * math.sqrt(2), 3),
         "lateral_play": round(c * math.sqrt(2), 3),
