@@ -16,6 +16,7 @@ import re
 import zipfile
 
 from .schema import normalize_params
+from .internal_trays import geometry_params
 from .mesh_generator import MeshData, np
 from .preset_mesh_index import PRESET_MESH_SOURCE_HASH, PRESET_MESH_INDEX
 
@@ -28,7 +29,7 @@ _PRESET_SOURCE_CHECK = None
 
 
 def preset_parameter_key(raw):
-    p = normalize_params(raw)
+    p = geometry_params(normalize_params(raw))
     return json.dumps({k: v for k, v in p.items() if k not in (
         "name", "lang", "theme", "export_target", "auto_configure_slicer"
     )}, sort_keys=True)

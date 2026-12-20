@@ -5,6 +5,8 @@ import copy
 import math
 from typing import Any
 
+from .internal_trays import normalize_internal_organization, validate_internal_organization
+
 SCHEMA_VERSION = 2
 VALID_STYLES = (
     "lip_snap",
@@ -229,6 +231,10 @@ def normalize_params(raw: dict[str, Any] | None = None) -> dict[str, Any]:
                 "height": _number(item.get("height"), defaults["height"], 2, 150),
             }
         )
+    # Internal Organization is optional: designs without it keep their exact keys.
+    organization = normalize_internal_organization(source.get("internal_organization"))
+    if organization is not None:
+        p["internal_organization"] = organization
     return p
 
 
@@ -502,4 +508,5 @@ def validate_params(p: dict[str, Any]) -> list[str]:
         errors.append(
             "The TPU channel needs a press-fit, screwed or hinged lid."
         )
+    errors.extend(validate_internal_organization(p))
     return list(dict.fromkeys(errors))
