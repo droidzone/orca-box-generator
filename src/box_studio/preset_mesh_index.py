@@ -1,6 +1,6 @@
 """Generated lossless standard-box index; rebuild with scripts/build_preset_meshes.py."""
 
-PRESET_MESH_SOURCE_HASH = '395666c4321226f1209726f00472ae41f1ae7773a3a680071c12f51387839fb3'
+PRESET_MESH_SOURCE_HASH = '1ce8aba25b98f4886bacaa1891bc06fce72df301be67d10fdd565085457a3771'
 
 PRESET_MESH_INDEX = {'6583187fbd7d60ffdec8dcf3f39e8b725e3c5b21edbd7a65d07167548cf02e16': {'id': 'screw_corner_standard',
                                                                       'parts': {'base': {'file': 'screw_corner_standard-base.npz',

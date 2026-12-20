@@ -9,6 +9,7 @@ from .schema import normalize_params
 from .locale_catalog import TRANSLATIONS, LANGUAGE_NAMES, SUPPORTED_LANGUAGES, LANGUAGE_METADATA, normalize_language
 from .presets_catalog import BUILTIN_PRESETS
 from .internal_trays import TRAY_DEFAULTS, DIVIDER_DEFAULTS
+from .stationery import HOLDER_DEFAULTS, HOLDER_PRESETS
 
 _BOX_HTML = r"""<!doctype html>
 <html lang="__INITIAL_LANG__" dir="__INITIAL_DIR__" data-theme="__INITIAL_THEME__">
@@ -4110,6 +4111,63 @@ function localeFormat(english, portuguese, values) {
     exploded: ["Exploded view", "Vista explodida"],
     lift: ["Lift trays", "Erguer bandejas"],
     liftOut: ["Lift out", "Retirar"],
+    holders: ["Pen & stationery holders", "Porta-canetas e papelaria"],
+    parentTray: ["In the selected tray", "Na bandeja selecionada"],
+    parentBox: ["On the box floor", "No fundo da caixa"],
+    group: ["Group", "Grupo"],
+    addGroup: ["+ Holder group", "+ Grupo de suportes"],
+    type: ["Holder type", "Tipo de suporte"],
+    round: ["Round sockets", "Furos redondos"],
+    channel: ["Lying channels", "Canais deitados"],
+    slot: ["Slots", "Ranhuras"],
+    clip: ["Snap clips", "Presilhas de encaixe"],
+    preset: ["Preset", "Predefinição"],
+    pencil: ["Pencils", "Lápis"],
+    ballpoint: ["Ballpoint pens", "Canetas esferográficas"],
+    gel: ["Gel pens", "Canetas de gel"],
+    highlighter: ["Highlighters", "Marca-textos"],
+    marker: ["Markers", "Marcadores"],
+    paintbrush: ["Paintbrushes", "Pincéis"],
+    custom: ["Custom", "Personalizado"],
+    count: ["Count", "Quantidade"],
+    diameter: ["Item diameter", "Diâmetro do item"],
+    diameters: ["Diameters per holder", "Diâmetros por suporte"],
+    slotWidth: ["Slot width", "Largura da ranhura"],
+    holeDepth: ["Hole depth", "Profundidade do furo"],
+    channelLength: ["Channel length", "Comprimento do canal"],
+    itemLength: ["Item length", "Comprimento do item"],
+    spacing: ["Spacing", "Espaçamento"],
+    chamfer: ["Entry chamfer", "Chanfro de entrada"],
+    taper: ["Tapered opening", "Abertura cônica"],
+    bottom: ["Bottom thickness", "Espessura do fundo do suporte"],
+    bottomShape: ["Hole bottom", "Fundo do furo"],
+    bottom_flat: ["Flat", "Plano"],
+    bottom_round: ["Rounded", "Arredondado"],
+    bottom_cone: ["Pointed", "Pontiagudo"],
+    retention: ["Retention clearance", "Folga de retenção"],
+    layout: ["Layout", "Disposição"],
+    row: ["Linear array", "Fileira"],
+    grid: ["Grid", "Grade"],
+    rows: ["Rows", "Fileiras"],
+    items: ["Custom positions (u, v, diameter; …)", "Posições personalizadas (u, v, diâmetro; …)"],
+    rotation: ["Rotation", "Rotação"],
+    posX: ["Position X", "Posição X"],
+    posY: ["Position Y", "Posição Y"],
+    holderHeight: ["Holder height", "Altura do suporte"],
+    insert: ["Removable insert (separate part)", "Inserto removível (peça separada)"],
+    align: ["Align", "Alinhar"],
+    alignLeft: ["Left", "Esquerda"],
+    alignCenterX: ["Center X", "Centro X"],
+    alignRight: ["Right", "Direita"],
+    alignFront: ["Front", "Frente"],
+    alignCenterY: ["Center Y", "Centro Y"],
+    alignBack: ["Back", "Fundo"],
+    distribute: ["Distribute", "Distribuir"],
+    showHolders: ["Holders", "Suportes de canetas"],
+    holderHelp: [
+      "A holder group is one parametric block of holders that follows its tray. Pick a preset, then edit any value; list several diameters to mix pen sizes in one row. With ✎ Draw on, drag a group across the floor to move it and tap it to select it.",
+      "Um grupo de suportes é um bloco paramétrico que acompanha a sua bandeja. Escolha uma predefinição e ajuste qualquer valor; informe vários diâmetros para misturar canetas numa fileira. Com ✎ Desenhar ativo, arraste um grupo sobre o fundo para movê-lo e toque nele para selecioná-lo.",
+    ],
     help: [
       "Each tray's perimeter flange rests on supports welded to the box's inner walls, so the tray hangs above the floor and lifts straight out. Leave a field empty for automatic sizing. While trays are on, ✎ Draw adds dividers to the selected tray: drag across its floor, tap a divider to remove it.",
       "A aba perimetral de cada bandeja apoia-se em suportes soldados às paredes internas, então a bandeja fica suspensa acima do fundo e sai na vertical. Deixe um campo vazio para dimensionamento automático. Com bandejas ativas, ✎ Desenhar adiciona divisórias à bandeja selecionada: arraste sobre o fundo dela e toque numa divisória para removê-la.",
@@ -4119,13 +4177,14 @@ function localeFormat(english, portuguese, values) {
     localeText(TRAY_TEXT[key][0], TRAY_TEXT[key][1], lang, "ui:trays");
   const TRAY_DEFAULTS = INITIAL.tray_defaults || {};
   const DIVIDER_DEFAULTS = INITIAL.tray_divider_defaults || {};
-  const trayView = { box: true, trays: true, supports: true, dividers: true, exploded: false, lift: 0 };
+  const trayView = { box: true, trays: true, supports: true, dividers: true, holders: true, exploded: false, lift: 0 };
   let traySelected = 0,
     trayLiftAnimation = null;
   function organization() {
     if (!p.internal_organization || typeof p.internal_organization !== "object")
       p.internal_organization = { enabled: false, trays: [] };
     if (!Array.isArray(p.internal_organization.trays)) p.internal_organization.trays = [];
+    if (!Array.isArray(p.internal_organization.floor_holders)) p.internal_organization.floor_holders = [];
     return p.internal_organization;
   }
   function traysActive(shape = p) {
@@ -4146,6 +4205,114 @@ function localeFormat(english, portuguese, values) {
   function trayValue(tray, key) {
     return tray[key] === undefined ? TRAY_DEFAULTS[key] : tray[key];
   }
+  const HOLDER_DEFAULTS = INITIAL.holder_defaults || {};
+  const HOLDER_PRESETS = INITIAL.holder_presets || {};
+  let holderParent = "tray",
+    holderSelected = 0;
+  function holderList(create = true) {
+    const org = organization();
+    if (holderParent === "box") {
+      if (!Array.isArray(org.floor_holders)) {
+        if (!create) return [];
+        org.floor_holders = [];
+      }
+      return org.floor_holders;
+    }
+    const tray = selectedTray();
+    if (!tray) return [];
+    if (!Array.isArray(tray.holders)) {
+      if (!create) return [];
+      tray.holders = [];
+    }
+    return tray.holders;
+  }
+  function holderOwner() {
+    return holderParent === "box" ? "box" : "tray_" + (traySelected + 1);
+  }
+  // Groups are numbered across the design (trays first, then the box floor),
+  // exactly like the validation messages.
+  function holderNumberOffset() {
+    const trays = organization().trays;
+    const upto = holderParent === "box" ? trays.length : traySelected;
+    let n = 0;
+    for (let i = 0; i < upto; i++) n += Array.isArray(trays[i].holders) ? trays[i].holders.length : 0;
+    return n;
+  }
+  function holderInfo(owner, index) {
+    return (INITIAL.holders || []).find((h) => h.parent === owner && h.index === index) || null;
+  }
+  function holderValue(group, key) {
+    return group[key] === undefined ? HOLDER_DEFAULTS[key] : group[key];
+  }
+  function changeHolder(mutate) {
+    changeOrganization(() => {
+      const list = holderList();
+      const group = list[holderSelected];
+      if (group) mutate(group, list);
+    });
+  }
+  function alignHolder(edge) {
+    const info = holderInfo(holderOwner(), holderSelected);
+    if (!info) return;
+    const margin = info.insert ? 0.6 : 0;
+    changeHolder((g) => {
+      const x = holderValue(g, "x"), y = holderValue(g, "y");
+      const shift = {
+        left: [-info.hx + margin - info.x0, 0],
+        centerX: [-(info.x0 + info.x1) / 2, 0],
+        right: [info.hx - margin - info.x1, 0],
+        front: [0, -info.hy + margin - info.y0],
+        centerY: [0, -(info.y0 + info.y1) / 2],
+        back: [0, info.hy - margin - info.y1],
+      }[edge];
+      g.x = Math.round((x + shift[0]) * 10) / 10;
+      g.y = Math.round((y + shift[1]) * 10) / 10;
+    });
+  }
+  function distributeHolders() {
+    const owner = holderOwner();
+    const infos = (INITIAL.holders || []).filter((h) => h.parent === owner).sort((a, b) => a.x0 - b.x0);
+    if (infos.length < 2) return;
+    const hx = infos[0].hx;
+    const margin = infos.some((h) => h.insert) ? 0.6 : 0;
+    const widths = infos.reduce((sum, h) => sum + (h.x1 - h.x0), 0);
+    const gap = (2 * hx - 2 * margin - widths) / (infos.length + 1);
+    if (gap <= 0) return;
+    changeOrganization(() => {
+      const list = holderList();
+      let cursor = -hx + margin + gap;
+      for (const h of infos) {
+        const g = list[h.index];
+        if (!g) continue;
+        const shift = cursor - h.x0;
+        g.x = Math.round((holderValue(g, "x") + shift) * 10) / 10;
+        cursor += h.x1 - h.x0 + gap;
+      }
+    });
+  }
+  function holderHit(owner, point) {
+    return (INITIAL.holders || []).find(
+      (h) => h.parent === owner && point.x >= h.x0 && point.x <= h.x1 && point.y >= h.y0 && point.y <= h.y1,
+    ) || null;
+  }
+  // ✎ Draw on a holder group: a tap selects it, a drag moves it (0.5 mm steps).
+  function holderStroke(stroke, owner) {
+    const hit = holderHit(owner, stroke.start);
+    if (!hit) return false;
+    const dx = stroke.cur.x - stroke.start.x,
+      dy = stroke.cur.y - stroke.start.y;
+    holderParent = owner === "box" ? "box" : "tray";
+    holderSelected = hit.index;
+    if (Math.hypot(dx, dy) < 4) {
+      renderOrganization();
+      return true;
+    }
+    changeHolder((g) => {
+      g.x = Math.round((holderValue(g, "x") + dx) * 2) / 2;
+      g.y = Math.round((holderValue(g, "y") + dy) * 2) / 2;
+    });
+    return true;
+  }
   function orgElement(tag, props = {}, children = []) {
     const e = document.createElement(tag);
     for (const [k, v] of Object.entries(props)) {
@@ -4156,7 +4323,7 @@ function localeFormat(english, portuguese, values) {
     for (const child of children) e.append(child);
     return e;
   }
-  function orgNumber(label, value, onSet, { auto = false, step = 0.1, min = null, max = null } = {}) {
+  function orgNumber(label, value, onSet, { auto = false, step = 0.1, min = null, max = null, unit = "mm" } = {}) {
     const input = orgElement("input", {
       className: "ctrl-num org-num",
       type: "number",
@@ -4177,7 +4344,7 @@ function localeFormat(english, portuguese, values) {
       orgElement("span", { className: "ctrl-label", textContent: label }),
       orgElement("span", { className: "ctrl-val-wrap" }, [
         input,
-        orgElement("span", { className: "ctrl-unit", textContent: "mm" }),
+        orgElement("span", { className: "ctrl-unit", textContent: unit }),
       ]),
     ]);
   }
@@ -4186,11 +4353,11 @@ function localeFormat(english, portuguese, values) {
     input.addEventListener("change", () => onSet(input.checked));
     return orgElement("label", { className: "org-check" }, [input, orgElement("span", { textContent: label })]);
   }
-  function orgSelect(label, value, options, onSet) {
+  function orgSelect(label, value, options, onSet, labelOf = (option) => trayText(option)) {
     const select = orgElement("select", { className: "vp-select box-select org-select" });
     for (const option of options)
-      select.append(orgElement("option", { value: option, textContent: trayText(option) }));
-    select.value = value;
+      select.append(orgElement("option", { value: String(option), textContent: labelOf(option) }));
+    select.value = String(value);
     select.addEventListener("change", () => onSet(select.value));
     return orgElement("label", { className: "ctrl-row org-row" }, [
       orgElement("span", { className: "ctrl-label", textContent: label }),
@@ -4314,9 +4481,10 @@ function localeFormat(english, portuguese, values) {
         body.append(box);
       });
     }
+    renderHolders(body);
     body.append(orgElement("div", { className: "org-subhead", textContent: trayText("view") }));
     const viewRow = orgElement("div", { className: "org-view" });
-    for (const [key, text] of [["box", "showBox"], ["trays", "showTrays"], ["supports", "showSupports"], ["dividers", "showDividers"], ["exploded", "exploded"]])
+    for (const [key, text] of [["box", "showBox"], ["trays", "showTrays"], ["supports", "showSupports"], ["dividers", "showDividers"], ["holders", "showHolders"], ["exploded", "exploded"]])
       viewRow.append(orgCheck(trayText(text), trayView[key], (x) => { trayView[key] = x; render(); }));
     body.append(viewRow);
     const lift = orgElement("input", { className: "orca-slider", type: "range", min: "0", max: "100", value: String(trayView.lift), id: "org-lift" });
@@ -4329,6 +4497,155 @@ function localeFormat(english, portuguese, values) {
       lift,
     ]));
     body.append(orgElement("p", { className: "helper-note", textContent: trayText("help") }));
+  }
+  function renderHolders(body) {
+    const org = organization();
+    if (holderParent === "tray" && !org.trays.length) holderParent = "box";
+    body.append(orgElement("div", { className: "org-subhead", textContent: trayText("holders") }));
+    const parents = orgElement("div", { className: "divider-chips org-holder-parents" });
+    for (const [key, text] of [["tray", "parentTray"], ["box", "parentBox"]]) {
+      const chip = orgElement("button", {
+        type: "button",
+        className: "divider-chip" + (holderParent === key ? " active" : ""),
+        textContent: key === "tray" ? trayText(text) + " (" + trayText("tray") + " " + (traySelected + 1) + ")" : trayText(text),
+        disabled: key === "tray" && !org.trays.length,
+      });
+      chip.dataset.holderParent = key;
+      chip.onclick = () => { holderParent = key; holderSelected = 0; renderOrganization(); };
+      parents.append(chip);
+    }
+    body.append(parents);
+    const list = holderList(false);
+    holderSelected = Math.max(0, Math.min(holderSelected, list.length - 1));
+    const offset = holderNumberOffset();
+    const chips = orgElement("div", { className: "divider-chips org-holders" });
+    list.forEach((_, index) => {
+      const chip = orgElement("button", {
+        type: "button",
+        className: "divider-chip" + (index === holderSelected ? " active" : ""),
+        textContent: trayText("group") + " " + (offset + index + 1),
+      });
+      chip.onclick = () => { holderSelected = index; renderOrganization(); };
+      chips.append(chip);
+    });
+    body.append(chips);
+    body.append(orgElement("div", { className: "divider-actions" }, [
+      orgElement("button", {
+        type: "button", className: "btn btn-soft", id: "org-add-holder", textContent: trayText("addGroup"),
+        disabled: list.length >= 8,
+        onclick: () => changeOrganization(() => {
+          const l = holderList();
+          const group = { ...clone(HOLDER_DEFAULTS), diameters: [], items: [], insert: holderParent === "box" };
+          // Start beside the existing groups rather than on top of them.
+          const others = (INITIAL.holders || []).filter((h) => h.parent === holderOwner());
+          if (others.length) {
+            const d = group.diameter + 2 * group.retention;
+            const half = (group.count * d + (group.count - 1) * group.spacing + 2 * group.wall) / 2 + 1;
+            const right = Math.max(...others.map((h) => h.x1)) + half;
+            const left = Math.min(...others.map((h) => h.x0)) - half;
+            if (right + half - 1 <= others[0].hx) group.x = Math.round(right * 2) / 2;
+            else if (left - half + 1 >= -others[0].hx) group.x = Math.round(left * 2) / 2;
+          }
+          l.push(group);
+          holderSelected = l.length - 1;
+        }),
+      }),
+      orgElement("button", {
+        type: "button", className: "btn btn-soft", id: "org-duplicate-holder", textContent: trayText("duplicate"),
+        disabled: !list.length || list.length >= 8,
+        onclick: () => changeOrganization(() => {
+          const l = holderList();
+          const copy = clone(l[holderSelected]);
+          copy.y = (Number(copy.y) || 0) + 15;
+          l.splice(holderSelected + 1, 0, copy);
+          holderSelected += 1;
+        }),
+      }),
+      orgElement("button", {
+        type: "button", className: "btn btn-soft", id: "org-delete-holder", textContent: trayText("remove"),
+        disabled: !list.length,
+        onclick: () => changeOrganization(() => holderList().splice(holderSelected, 1)),
+      }),
+    ]));
+    const group = list[holderSelected];
+    if (group) {
+      const v = (key) => holderValue(group, key);
+      const set = (key, value) => changeHolder((g) => { g[key] = value; });
+      const type = v("type");
+      body.append(
+        orgSelect(trayText("type"), type, ["round", "channel", "slot", "clip"], (x) => set("type", x)),
+        orgSelect(trayText("preset"), v("preset") || "custom", [...Object.keys(HOLDER_PRESETS), "custom"], (x) =>
+          changeHolder((g) => {
+            g.preset = x;
+            Object.assign(g, HOLDER_PRESETS[x] || {});
+            if (HOLDER_PRESETS[x]) g.diameters = [];
+          })),
+        orgSelect(trayText("layout"), v("layout"), ["row", "grid", "custom"], (x) => set("layout", x)),
+      );
+      const diameters = orgElement("input", {
+        className: "ctrl-num org-num org-diameters", type: "text",
+        value: (v("diameters") || []).join(", "), placeholder: String(v("diameter")),
+      });
+      diameters.addEventListener("change", () => {
+        const values = diameters.value.split(/[,;\s]+/).map(Number).filter((x) => Number.isFinite(x) && x > 0);
+        changeHolder((g) => { g.diameters = values; g.preset = "custom"; });
+      });
+      const numbers = [];
+      if (!(v("diameters") || []).length) numbers.push(["count", "count", 1, "", false]);
+      numbers.push(["diameter", "diameter", 0.1, "mm", false]);
+      if (type === "slot") numbers.push(["width", "slotWidth", 0.1, "mm", false]);
+      if (type === "round" || type === "slot") numbers.push(["depth", "holeDepth", 0.1, "mm", false]);
+      if (type === "channel" || type === "clip") numbers.push(["length", "channelLength", 0.1, "mm", true]);
+      numbers.push(["item_length", "itemLength", 1, "mm", true], ["wall", "wall", 0.1, "mm", false], ["spacing", "spacing", 0.1, "mm", false],
+        ["corner_radius", "corner_radius", 0.1, "mm", false]);
+      if (type === "round" || type === "slot") numbers.push(["chamfer", "chamfer", 0.1, "mm", false]);
+      if (type === "round") numbers.push(["taper", "taper", 0.1, "mm", false]);
+      numbers.push(["bottom", "bottom", 0.1, "mm", false], ["retention", "retention", 0.05, "mm", false]);
+      if (v("layout") === "grid") numbers.push(["rows", "rows", 1, "", false]);
+      numbers.push(["x", "posX", 0.5, "mm", false], ["y", "posY", 0.5, "mm", false], ["height", "holderHeight", 0.1, "mm", true]);
+      for (const [key, text, step, unit, auto] of numbers) {
+        body.append(orgNumber(trayText(text), v(key), (x) => changeHolder((g) => {
+          g[key] = x;
+          if (["diameter", "item_length"].includes(key)) g.preset = "custom";
+        }), { auto, step, unit }));
+        if (key === "diameter")
+          body.append(orgElement("label", { className: "ctrl-row org-row" }, [
+            orgElement("span", { className: "ctrl-label", textContent: trayText("diameters") }),
+            diameters,
+          ]));
+      }
+      if (v("layout") === "custom") {
+        const items = orgElement("input", {
+          className: "ctrl-num org-num org-items", type: "text",
+          value: (v("items") || []).map((it) => [it.u, it.v, it.diameter].join(" ")).join("; "),
+        });
+        items.addEventListener("change", () => {
+          const parsed = items.value.split(";").map((chunk) => chunk.trim().split(/[,\s]+/).map(Number))
+            .filter((t) => t.length >= 2 && t.every(Number.isFinite))
+            .map(([u, w, d]) => ({ u, v: w, diameter: d || v("diameter") }));
+          changeHolder((g) => { g.items = parsed; });
+        });
+        body.append(orgElement("label", { className: "ctrl-row org-row" }, [
+          orgElement("span", { className: "ctrl-label", textContent: trayText("items") }), items,
+        ]));
+      }
+      if (type === "round")
+        body.append(orgSelect(trayText("bottomShape"), v("bottom_shape"), ["flat", "round", "cone"], (x) => set("bottom_shape", x),
+          (x) => trayText("bottom_" + x)));
+      body.append(orgSelect(trayText("rotation"), v("rotation"), [0, 90, 180, 270], (x) => set("rotation", Number(x)), (x) => x + "°"));
+      const insert = orgCheck(trayText("insert"), holderParent === "box" || v("insert"), (x) => set("insert", x));
+      if (holderParent === "box") insert.querySelector("input").disabled = true;
+      body.append(insert);
+      const align = orgElement("div", { className: "divider-actions org-align" });
+      for (const [edge, text] of [["left", "alignLeft"], ["centerX", "alignCenterX"], ["right", "alignRight"],
+        ["front", "alignFront"], ["centerY", "alignCenterY"], ["back", "alignBack"]])
+        align.append(orgElement("button", { type: "button", className: "btn btn-soft", textContent: trayText(text),
+          onclick: () => alignHolder(edge) }));
+      align.append(orgElement("button", { type: "button", className: "btn btn-soft", id: "org-distribute", textContent: trayText("distribute"),
+        disabled: list.length < 2, onclick: () => distributeHolders() }));
+      body.append(orgElement("div", { className: "ctrl-label", textContent: trayText("align") }), align);
+    }
+    body.append(orgElement("p", { className: "helper-note", textContent: trayText("holderHelp") }));
   }
   function prepareTrayLift() {
     // A tray can only leave once the lid is out of the way.
@@ -4357,6 +4674,7 @@ function localeFormat(english, portuguese, values) {
   }
   function trayCategory(part) {
     if (part === "supports") return "supports";
+    if (part.startsWith("box_insert_") || part.includes("_insert_")) return "holders";
     if (part.startsWith("tray_")) return part.includes("_divider_") ? "dividers" : "trays";
     return "box";
   }
@@ -4374,13 +4692,13 @@ function localeFormat(english, portuguese, values) {
     if (trayView.exploded) {
       const count = (INITIAL.trays || []).length || 1;
       z += (count - index) * (shape.height_z * 0.55 + 10);
-      if (part.includes("_divider_")) z += shape.height_z * 0.3 + 6;
+      if (part.includes("_divider_") || part.includes("_insert_")) z += shape.height_z * 0.3 + 6;
     }
     return z;
   }
   function lidExplodeZ(part) {
     if (!trayView.exploded || !traysActive(typeof meshParams === "undefined" ? p : meshParams)) return 0;
-    if (part.startsWith("tray_") || part === "base" || part === "supports") return 0;
+    if (part.startsWith("tray_") || part.startsWith("box_insert_") || part === "base" || part === "supports") return 0;
     const shape = typeof meshParams === "undefined" ? p : meshParams;
     const count = (INITIAL.trays || []).length || 1;
     return (count + 1) * (shape.height_z * 0.55 + 10) + shape.height_z * 0.4;
@@ -4392,7 +4710,7 @@ function localeFormat(english, portuguese, values) {
     }),
   );
   function trayPencilInfo() {
-    if (!traysActive(shapeParams())) return null;
+    if (!traysActive(shapeParams()) || holderParent === "box") return null;
     const info = (INITIAL.trays || [])[traySelected];
     return info ? { ...info, part: "tray_" + (traySelected + 1) } : null;
   }
@@ -4406,6 +4724,7 @@ function localeFormat(english, portuguese, values) {
   function trayStroke(stroke, info) {
     const tray = selectedTray();
     if (!tray) return;
+    if (holderStroke(stroke, info.part)) return;
     const dx = stroke.cur.x - stroke.start.x,
       dy = stroke.cur.y - stroke.start.y;
     const list = Array.isArray(tray.dividers) ? tray.dividers : [];
@@ -4652,6 +4971,7 @@ function localeFormat(english, portuguese, values) {
   function commitStroke(stroke) {
     const tray = (typeof organizationReady !== "undefined" && organizationReady) ? trayPencilInfo() : null;
     if (tray) return trayStroke(stroke, tray);
+    if ((typeof organizationReady !== "undefined" && organizationReady) && holderStroke(stroke, "box")) return;
     const line = strokeLine(stroke);
     if (!line) return;
     const values = p[line.key] || [];
@@ -4955,6 +5275,7 @@ function localeFormat(english, portuguese, values) {
     if (m.type === "preview_result") {
       if (m.request_id && m.request_id !== latest) return;
       if (!m.ok) {
+        if (Array.isArray(m.holders)) INITIAL.holders = m.holders;
         status(localeMessage(m.message, lang), true);
         return;
       }
@@ -4992,6 +5313,7 @@ function localeFormat(english, portuguese, values) {
       INITIAL.latch_motion = m.latch_motion || null;
       INITIAL.preview_mode = m.preview_mode || "assembly";
       INITIAL.trays = m.trays || [];
+      INITIAL.holders = m.holders || [];
       if (!m.geometry_key || m.geometry_key !== meshRevisionKey) {
         loadMeshes(m.meshes, false);
         meshRevisionKey = m.geometry_key || null;
@@ -5942,7 +6264,7 @@ function localeFormat(english, portuguese, values) {
         uniformLocation(program, "u_baseColor"),
         m.part === "supports"
           ? [1.0, 0.7, 0.18]
-          : m.part === "lid" || m.part.startsWith("tray_")
+          : m.part === "lid" || m.part.startsWith("tray_") || m.part.startsWith("box_insert_")
             ? mat.saucer
             : mat.base,
       );
@@ -6760,6 +7082,8 @@ def get_studio_html(
     ctx["params"] = normalize_params(ctx.get("params"))
     ctx.setdefault("presets", BUILTIN_PRESETS)
     ctx["tray_defaults"] = TRAY_DEFAULTS
+    ctx["holder_defaults"] = HOLDER_DEFAULTS
+    ctx["holder_presets"] = HOLDER_PRESETS
     ctx["tray_divider_defaults"] = DIVIDER_DEFAULTS
     ctx["mode"] = "dock" if str(mode).strip().lower() == "dock" else "page"
     lang = normalize_language(ctx.get("lang") or ctx["params"].get("lang", "pt"))

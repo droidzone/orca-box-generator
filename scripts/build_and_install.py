@@ -42,6 +42,7 @@ MAX_REVIEWABLE_SOURCE_BYTES = 8 * 1024 * 1024
 MODULE_ORDER: list[str] = [
     "language_packs.py",
     "locale_catalog.py",
+    "stationery.py",
     "internal_trays.py",
     "schema.py",
     "mesh_generator.py",
@@ -50,6 +51,7 @@ MODULE_ORDER: list[str] = [
     "rugged_front_geometry.py",
     "rugged_front_mesh.py",
     "tray_weld.py",
+    "holder_geometry.py",
     "tray_geometry.py",
     "exporters.py",
     "cad_export.py",
