@@ -33,6 +33,7 @@ from .studio_ui import get_studio_html
 from .locale_catalog import normalize_language, translate_text
 from .linux_ipc import send_linux_plater_request
 from .preset_mesh_cache import load_standard_preset_mesh
+from .threaded_controller import ThreadedDesigner
 
 
 
@@ -1029,6 +1030,13 @@ class BoxStudioController:
         self._language_revision = 0
         self._language_request_ids = OrderedDict()
 
+    def threaded_designer(self):
+        with self._lock:
+            designer = getattr(self, "_threaded_designer", None)
+            if designer is None:
+                designer = self._threaded_designer = ThreadedDesigner(self)
+            return designer
+
     def current_params(self):
         with self._lock:
             return copy.deepcopy(self._current_params)
@@ -1681,6 +1689,14 @@ class BoxStudioController:
                 raise ValueError("Invalid plugin message.")
             self._subscriptions[default_mode] = send_fn
             action = msg.get("type", "")
+            if isinstance(action, str) and action.startswith("tc_"):
+                # Threaded Container Designer: separate state, tc_* replies only.
+                try:
+                    self.threaded_designer().handle(msg, send_fn)
+                except Exception as exc:
+                    send_fn({"type": "tc_action_result", "ok": False, "action": action,
+                             "message": str(exc)})
+                return
             if action == "set_language":
                 with self._lock:
                     client_id = str(msg.get("language_client_id", ""))[:80]
