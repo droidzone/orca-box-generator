@@ -20,6 +20,8 @@ LID_GRIPS = ("smooth", "straight_knurl", "diamond_knurl", "vertical_ribs", "hori
 GRIP_PROFILES = ("triangle", "round", "square")
 EXPORT_TARGETS = ("container_and_lid", "container", "lid", "assembly")
 SIZE_MODES = ("outer", "inner")
+SEAL_TYPES = ("none", "o_ring", "flat_gasket")
+SEAL_POSITIONS = ("rim", "shoulder")
 
 DEFAULT_THREAD: dict[str, Any] = {
     "profile": "fdm_round",
@@ -73,6 +75,12 @@ TC_DEFAULTS: dict[str, Any] = {
     "grip_profile": "round",
     "grip_relief": "raised",
     "grip_width": 0.5,
+    "seal_type": "none",
+    "seal_position": "rim",  # rim: face seal in the cap ceiling; shoulder: groove in the container shoulder
+    "seal_size": 1.5,  # O-ring cord or gasket thickness
+    "seal_groove_width": 0.0,  # 0 = automatic
+    "seal_groove_depth": 0.0,  # 0 = from the target compression
+    "seal_compression": 25.0,  # percent, used for the automatic depth
     "thread": DEFAULT_THREAD,
     "quality": "standard",
     "export_target": "container_and_lid",
@@ -95,6 +103,10 @@ _LIMITS = {
     "grip_depth": (0.0, 3.0),
     "grip_angle": (-60.0, 60.0),
     "grip_width": (0.1, 1.0),
+    "seal_size": (0.5, 6.0),
+    "seal_groove_width": (0.0, 12.0),
+    "seal_groove_depth": (0.0, 6.0),
+    "seal_compression": (5.0, 45.0),
     "wall_thickness": (0.8, 10.0),
     "bottom_thickness": (0.8, 10.0),
     "neck_wall": (0.8, 10.0),
@@ -170,6 +182,8 @@ def normalize_tc_params(raw: dict[str, Any] | None = None) -> dict[str, Any]:
     p["size_mode"] = p["size_mode"] if p["size_mode"] in SIZE_MODES else "outer"
     p["lid_top"] = p["lid_top"] if p["lid_top"] in LID_TOPS else "flat"
     p["lid_grip"] = p["lid_grip"] if p["lid_grip"] in LID_GRIPS else "smooth"
+    p["seal_type"] = p["seal_type"] if p["seal_type"] in SEAL_TYPES else "none"
+    p["seal_position"] = p["seal_position"] if p["seal_position"] in SEAL_POSITIONS else "rim"
     p["quality"] = "fine" if p["quality"] == "fine" else "standard"
     p["export_target"] = (
         p["export_target"] if p["export_target"] in EXPORT_TARGETS else "container_and_lid"

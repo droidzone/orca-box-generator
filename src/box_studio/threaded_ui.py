@@ -26,6 +26,13 @@ _TC_HTML = r"""
 #tc-root .tc-col.right{border-right:0;border-left:1px solid var(--border-subtle)}
 #tc-root .tc-card{background:var(--bg-card);border:1px solid var(--border-subtle);border-radius:8px;padding:8px 10px;margin-bottom:10px}
 #tc-root .tc-card h3{margin:0 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--text-muted)}
+#tc-root .tc-hint{margin:0 0 6px;font-size:11px;color:var(--text-muted);line-height:1.35}
+#tc-root .tc-card h4{margin:10px 0 4px;font-size:11px;color:var(--text-muted);font-weight:600}
+#tc-root ul.tc-list{list-style:none;margin:4px 0 0;padding:0;font-size:11px}
+#tc-root ul.tc-list li{display:flex;align-items:center;gap:4px;padding:3px 0;border-top:1px solid var(--border-strong)}
+#tc-root ul.tc-list li span{flex:1;min-width:0;overflow-wrap:anywhere}
+#tc-root ul.tc-list li.on span{color:var(--accent,#2bb3a3)}
+#tc-root ul.tc-list li .btn{padding:2px 6px;font-size:11px}
 #tc-root label.tc-row{display:grid;grid-template-columns:1fr 112px;align-items:center;gap:6px;margin:4px 0}
 #tc-root label.tc-row input,#tc-root label.tc-row select{width:100%;box-sizing:border-box;background:var(--bg-input);color:var(--text-main);border:1px solid var(--border-strong);border-radius:5px;padding:3px 5px;font:inherit}
 #tc-root .tc-unit{color:var(--text-dim)}
@@ -64,12 +71,29 @@ _TC_HTML = r"""
       <div class="tc-card"><h3 data-tc-text="Container">Container</h3><div id="tc-body-fields"></div></div>
       <div class="tc-card"><h3 data-tc-text="Thread">Thread</h3><div id="tc-thread-fields"></div></div>
       <div class="tc-card"><h3 data-tc-text="Screw cap">Screw cap</h3><div id="tc-lid-fields"></div></div>
+      <div class="tc-card"><h3 data-tc-text="Seal">Seal</h3><div id="tc-seal-fields"></div></div>
       <div class="tc-card"><h3 data-tc-text="Print and export">Print and export</h3><div id="tc-export-fields"></div>
         <div class="tc-btns">
           <button class="btn btn-soft" data-tc-export="stl" data-tc-text="Export STL">Export STL</button>
           <button class="btn btn-soft" data-tc-export="3mf" data-tc-text="Export 3MF">Export 3MF</button>
           <button class="btn btn-accent" id="tc-plater" data-tc-text="Send to OrcaSlicer">Send to OrcaSlicer</button>
         </div>
+      </div>
+      <div class="tc-card"><h3 data-tc-text="Thread fit">Thread fit</h3>
+        <p class="tc-hint" data-tc-text="Print the stub and the caps. Find the cap that turns smoothly without wobbling, count its grooves and use its clearance.">Print the stub and the caps. Find the cap that turns smoothly without wobbling, count its grooves and use its clearance.</p>
+        <label class="tc-row"><span data-tc-text="Test caps">Test caps</span><input type="number" id="tc-kit-steps" min="3" max="8" step="1" value="5" /></label>
+        <label class="tc-row"><span data-tc-text="Clearance step (mm)">Clearance step (mm)</span><input type="number" id="tc-kit-step" min="0.02" max="0.2" step="0.01" value="0.05" /></label>
+        <div class="tc-btns">
+          <button class="btn btn-soft" id="tc-kit-export" data-tc-text="Export fit test kit">Export fit test kit</button>
+          <button class="btn btn-soft" id="tc-kit-plater" data-tc-text="Send kit to OrcaSlicer">Send kit to OrcaSlicer</button>
+        </div>
+        <ul class="tc-list" id="tc-kit-list"></ul>
+        <h4 data-tc-text="Saved fits">Saved fits</h4>
+        <label class="tc-row"><span data-tc-text="Printer">Printer</span><input id="tc-fit-printer" maxlength="120" /></label>
+        <label class="tc-row"><span data-tc-text="Material">Material</span><input id="tc-fit-material" maxlength="120" /></label>
+        <label class="tc-row"><span data-tc-text="Print orientation">Print orientation</span><select id="tc-fit-orientation"><option value="upright" data-tc-text="Upright (axis vertical)">Upright (axis vertical)</option><option value="on_side" data-tc-text="On its side (axis horizontal)">On its side (axis horizontal)</option></select></label>
+        <div class="tc-btns"><button class="btn btn-soft" id="tc-fit-save" data-tc-text="Save current clearances">Save current clearances</button></div>
+        <ul class="tc-list" id="tc-fit-list"></ul>
       </div>
     </div>
     <div class="tc-view">
@@ -94,6 +118,7 @@ _TC_HTML = r"""
       <div class="tc-card"><h3 data-tc-text="Checks">Checks</h3><ul class="tc-msgs" id="tc-msgs"></ul></div>
       <div class="tc-card"><h3 data-tc-text="Dimensions">Dimensions</h3><dl class="tc-facts" id="tc-dims"></dl></div>
       <div class="tc-card"><h3 data-tc-text="Thread data">Thread data</h3><dl class="tc-facts" id="tc-thread-facts"></dl></div>
+      <div class="tc-card" id="tc-seal-card" hidden><h3 data-tc-text="Seal">Seal</h3><dl class="tc-facts" id="tc-seal-facts"></dl></div>
       <div class="tc-card"><h3 data-tc-text="Thread profile (axial section)">Thread profile (axial section)</h3>
         <canvas id="tc-profile"></canvas>
         <label class="tc-row"><span data-tc-text="Profile zoom">Profile zoom</span><input type="range" id="tc-profile-zoom" min="1" max="8" step="0.5" value="1" /></label>
@@ -114,6 +139,7 @@ _TC_SCRIPT = r"""
   const M = (message) => (typeof localeMessage === "function" ? localeMessage(message) : String(message || ""));
   const clone = (x) => JSON.parse(JSON.stringify(x));
   let params = null, presets = [], userPresets = [], summary = null, initialized = false;
+  let fits = [], kit = [];
   let requestId = 0, latest = 0, debounce = 0, meshes = [], view = "assembled", section = false;
   let turns = 0, playing = false, playDir = 1, lastFrame = 0, lastWarnings = [];
 
@@ -188,6 +214,14 @@ _TC_SCRIPT = r"""
       { key: "grip_profile", label: "Pattern profile", type: "select", options: [["round", "Rounded"], ["triangle", "Triangular"], ["square", "Square"]], show: (p) => p.lid_grip === "custom" },
       { key: "grip_angle", label: "Pattern angle", unit: "°", step: 5, show: (p) => p.lid_grip === "custom" },
       { key: "grip_width", label: "Pattern width share", step: 0.05, show: (p) => p.lid_grip === "custom" },
+    ],
+    seal: [
+      { key: "seal_type", label: "Seal", type: "select", options: [["none", "No seal"], ["o_ring", "O-ring"], ["flat_gasket", "Printed flat gasket"]] },
+      { key: "seal_position", label: "Seal position", type: "select", options: [["rim", "Cap ceiling, on the rim"], ["shoulder", "Container shoulder, under the cap"]], show: (p) => p.seal_type !== "none" },
+      { key: "seal_size", label: "O-ring cord or gasket thickness", unit: "mm", step: 0.1, show: (p) => p.seal_type !== "none" },
+      { key: "seal_compression", label: "Target compression", unit: "%", step: 1, show: (p) => p.seal_type !== "none" },
+      { key: "seal_groove_width", label: "Groove width (0 = auto)", unit: "mm", step: 0.1, show: (p) => p.seal_type !== "none" },
+      { key: "seal_groove_depth", label: "Groove depth (0 = auto)", unit: "mm", step: 0.1, show: (p) => p.seal_type !== "none" },
     ],
     export: [
       { key: "quality", label: "Quality", type: "select", options: [["standard", "Standard"], ["fine", "Fine"]] },
@@ -282,7 +316,9 @@ _TC_SCRIPT = r"""
     }
     if (!m.summary) return;
     const s = (summary = m.summary);
-    $("tc-closure").textContent = T("Mechanically closed. Not tested for watertightness; test before trusting it with liquids.");
+    $("tc-closure").textContent = s.seal
+      ? T("Closed with a seal. Not verified watertight; test before trusting it with liquids.")
+      : T("Mechanically closed. Not tested for watertightness; test before trusting it with liquids.");
     const dims = $("tc-dims"); dims.textContent = "";
     const size = (v) => v[0].toFixed(1) + " × " + v[1].toFixed(1) + " mm";
     if (s.body_shape === "round") {
@@ -309,6 +345,20 @@ _TC_SCRIPT = r"""
     fact(th, "Helix angle", t.helix_angle_deg.toFixed(2) + "°");
     fact(th, "Effective engagement", mm(s.effective_engagement_mm) + " (" + s.engaged_turns.toFixed(1) + " " + T("turns") + ")");
     fact(th, "Turns to close", s.closing_turns.toFixed(2));
+    const seal = s.seal, sealFacts = $("tc-seal-facts");
+    sealFacts.textContent = "";
+    $("tc-seal-card").hidden = !seal;
+    if (seal) {
+      fact(sealFacts, "Groove diameter (inner / outer)", seal.groove_inner_diameter_mm.toFixed(2) + " / " + seal.groove_outer_diameter_mm.toFixed(2));
+      fact(sealFacts, "Groove width × depth", seal.groove_width_mm.toFixed(2) + " × " + mm(seal.groove_depth_mm));
+      fact(sealFacts, "Compression when closed", seal.compression_pct.toFixed(0) + " %");
+      fact(sealFacts, "Groove fill when closed", seal.fill_pct.toFixed(0) + " %");
+      if (seal.type === "o_ring") {
+        fact(sealFacts, "O-ring to fit (ID × cord)", seal.o_ring_inner_diameter_mm.toFixed(1) + " × " + seal.size_mm.toFixed(2) + " mm");
+      } else {
+        fact(sealFacts, "Gasket (ID / OD × thickness)", seal.gasket_inner_diameter_mm.toFixed(2) + " / " + seal.gasket_outer_diameter_mm.toFixed(2) + " × " + mm(seal.gasket_thickness_mm));
+      }
+    }
     drawProfile();
   }
   function drawProfile() {
@@ -430,8 +480,16 @@ _TC_SCRIPT = r"""
     return [(mo.unscrew_deg_per_turn * t * Math.PI) / 180, mo.lift_mm_per_turn * t + extra];
   }
   window.__tcLidPose = () => lidPose();
+  const PART_COLORS = {
+    lid: [[0.95, 0.6, 0.25], [0.75, 0.4, 0.1]],
+    container: [[0.25, 0.62, 0.95], [0.1, 0.4, 0.75]],
+    gasket: [[0.2, 0.2, 0.22], [0.45, 0.45, 0.5]],
+    o_ring: [[0.2, 0.2, 0.22], [0.45, 0.45, 0.5]],
+  };
+  // A seal in the cap ceiling turns and lifts with the cap.
+  const movesWithCap = (part) => part === "lid" || ((part === "gasket" || part === "o_ring") && summary?.seal?.position === "rim");
   function modelMatrix(part) {
-    if (part !== "lid") return new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
+    if (!movesWithCap(part)) return new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]);
     const [a, lift] = lidPose(), c = Math.cos(a), s = Math.sin(a);
     return new Float32Array([c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, lift, 1]);
   }
@@ -460,8 +518,9 @@ _TC_SCRIPT = r"""
       const model = modelMatrix(m.part);
       gl.uniformMatrix4fv(gl.getUniformLocation(program, "uModel"), false, model);
       gl.uniformMatrix4fv(gl.getUniformLocation(program, "uMvp"), false, vp);
-      gl.uniform3fv(gl.getUniformLocation(program, "uColor"), m.part === "lid" ? [0.95, 0.6, 0.25] : [0.25, 0.62, 0.95]);
-      gl.uniform3fv(gl.getUniformLocation(program, "uCut"), m.part === "lid" ? [0.75, 0.4, 0.1] : [0.1, 0.4, 0.75]);
+      const colors = PART_COLORS[m.part] || PART_COLORS.container;
+      gl.uniform3fv(gl.getUniformLocation(program, "uColor"), colors[0]);
+      gl.uniform3fv(gl.getUniformLocation(program, "uCut"), colors[1]);
       gl.bindVertexArray(m.vao);
       gl.drawElements(gl.TRIANGLES, m.count, gl.UNSIGNED_INT, 0);
     }
@@ -556,6 +615,19 @@ _TC_SCRIPT = r"""
     status(T("Sending to OrcaSlicer…"));
     send({ type: "tc_send_to_plater", params, export_target: params.export_target === "assembly" ? "assembly" : params.export_target });
   });
+  const kitRequest = (toPlater) => {
+    if (!params) return;
+    status(T("Exporting…"));
+    send({ type: "tc_fit_kit", params, steps: Number($("tc-kit-steps").value) || 5,
+           step: Number($("tc-kit-step").value) || 0.05, send_to_plater: toPlater });
+  };
+  $("tc-kit-export").addEventListener("click", () => kitRequest(false));
+  $("tc-kit-plater").addEventListener("click", () => kitRequest(true));
+  $("tc-fit-save").addEventListener("click", () => {
+    if (!params) return;
+    send({ type: "tc_save_fit", params, printer: $("tc-fit-printer").value, material: $("tc-fit-material").value,
+           orientation: $("tc-fit-orientation").value });
+  });
   $("tc-save").addEventListener("click", () => {
     const name = $("tc-save-name").value.trim() || params.name;
     params.name = name;
@@ -568,12 +640,53 @@ _TC_SCRIPT = r"""
     if (root.classList.contains("open")) { translateStatic(); renderFields(); renderPresets(); if (summary) renderInfo({ summary, errors: [], warnings: lastWarnings }); }
   }).observe(document.documentElement, { attributes: true, attributeFilter: ["lang"] });
 
+  function useClearance(radial, axial) {
+    params.thread.radial_clearance = radial;
+    if (axial !== undefined) params.thread.axial_clearance = axial;
+    renderFields(); requestPreview(); renderFits();
+  }
+  function listItem(host, text, buttons) {
+    const li = document.createElement("li");
+    const span = document.createElement("span"); span.textContent = text; li.appendChild(span);
+    for (const [label, fn] of buttons) {
+      const b = document.createElement("button"); b.className = "btn btn-soft"; b.textContent = T(label);
+      b.addEventListener("click", fn); li.appendChild(b);
+    }
+    host.appendChild(li);
+    return li;
+  }
+  function renderKit() {
+    const host = $("tc-kit-list"); host.textContent = "";
+    for (const k of kit) {
+      const text = T("Grooves") + " " + k.grooves + ": " + k.radial_clearance.toFixed(2) + " mm";
+      listItem(host, text, [["Use", () => useClearance(k.radial_clearance)]]);
+    }
+  }
+  const ORIENTATION_LABELS = { upright: "Upright (axis vertical)", on_side: "On its side (axis horizontal)" };
+  const PROFILE_LABELS = { fdm_round: "Rounded FDM", iso_metric: "Metric ISO", trapezoidal: "Trapezoidal", buttress: "Buttress", square: "Square", custom: "Custom" };
+  function renderFits() {
+    const host = $("tc-fit-list"); host.textContent = "";
+    if (!params) return;
+    for (const f of fits) {
+      const text = f.printer + " · " + f.material + " · " + T(PROFILE_LABELS[f.profile] || f.profile) + " · " + T(ORIENTATION_LABELS[f.orientation] || f.orientation)
+        + ": " + f.radial_clearance.toFixed(2) + " / " + f.axial_clearance.toFixed(2) + " mm";
+      const li = listItem(host, text, [
+        ["Apply", () => { params.thread.profile = f.profile; useClearance(f.radial_clearance, f.axial_clearance); }],
+        ["Delete", () => send({ type: "tc_delete_fit", fit_id: f.id })],
+      ]);
+      li.classList.toggle("on", f.profile === params.thread.profile);
+    }
+  }
   function receive(m) {
     if (m.type === "tc_init_state") {
       params = clone(m.params); presets = m.presets || []; userPresets = m.user_presets || [];
-      renderFields(); renderPresets(); requestPreview();
+      fits = m.fits || [];
+      if (!$("tc-fit-printer").value) $("tc-fit-printer").value = m.printer_name || "";
+      if (!$("tc-fit-material").value) $("tc-fit-material").value = m.filament_name || "";
+      renderFields(); renderPresets(); renderFits(); requestPreview();
       return;
     }
+    if (m.type === "tc_fits_result") { fits = m.fits || []; renderFits(); status(T("Saved fits updated.")); return; }
     if (m.type === "tc_presets_result") { userPresets = m.user_presets || []; renderPresets(); status(T("Design saved.")); return; }
     if (m.type === "tc_preview_result") {
       if (m.request_id && m.request_id !== latest) return;
@@ -592,6 +705,7 @@ _TC_SCRIPT = r"""
       return;
     }
     if (m.type === "tc_action_result") {
+      if (m.ok && m.kit) { kit = m.kit; renderKit(); }
       status(m.ok ? M(m.message) + (m.paths?.length ? " " + m.paths.join(", ") : "") : M(m.message), !m.ok);
     }
   }

@@ -54,6 +54,46 @@ would reverse the thread hand, so it is never used.
   clean. Cut patterns must leave at least 1 mm of cap wall; removing more than
   40% of the wall is a warning.
 
+## Seals (`threaded_seal.py`)
+
+* Seal types: none, a bought O-ring (shown in the preview, never exported) or a
+  printed flat gasket (exported as its own part, to print in a flexible
+  material).
+* Positions: **rim**, a face seal in a groove cut up into the cap ceiling and
+  pressed by the container rim; **shoulder**, a groove cut down into the
+  container shoulder and pressed by the cap skirt across the gap under the cap.
+* Parameters: O-ring cord or gasket thickness, target compression (default
+  25%), groove width and depth (0 = automatic). Automatic depth gives the target
+  compression; automatic O-ring width is 1.35 × cord. A printed gasket is made
+  narrower than its groove (0.3 mm fit gap, and at most 90% fill when squeezed,
+  because a flexible gasket keeps its volume and spreads).
+* Checks: compression (error at ≤5% or ≥50%, warning outside 10–40%), groove
+  fill when closed (error over 100%, warning over 90%), O-ring wider than its
+  groove, groove wider than the rim or cap wall, at least 0.8 mm of cap top above
+  a rim groove (recess included), and for a shoulder groove at least 0.8 mm to
+  the thread, the outer wall and the cavity (checked against the cavity at its
+  widest angle).
+* The summary gives the groove diameters, width × depth, compression, fill, the
+  O-ring to fit (inner diameter × cord) or the gasket's ID/OD × thickness.
+* A sealed design is reported as **closed with a seal, not verified
+  watertight**. The numbers follow common static-seal practice; they are not a
+  leak test.
+
+## Thread fit (`threaded_fit.py`)
+
+* **Fit test kit**: one short stub with the design's thread and 3–8 short caps
+  whose radial clearance steps around the current value (default 5 caps,
+  0.05 mm steps). The male thread does not depend on the radial clearance, so
+  one stub tests every cap. Cap *n* carries *n* horizontal grooves, so the
+  caps can be told apart after printing. The kit is one print-layout 3MF
+  (`Fit stub`, `Fit cap 1 (0.15 mm)`, ...), exported or sent to OrcaSlicer.
+  The axial clearance stays as designed.
+* **Saved fits**: the current radial and axial clearances saved per printer,
+  material, thread profile and print orientation (upright or on its side) in
+  `presets/thread_fits.json`. Saving again for the same four keys replaces the
+  entry. The printer and material fields start from OrcaSlicer's current
+  presets. *Apply* sets the profile and both clearances.
+
 ## Validation
 
 Thread depth, pitch-to-diameter, lead steepness, starts, clearances,
@@ -84,7 +124,7 @@ with zoom.
 ## Roadmap
 
 Phase 2 (done): square, rectangular and polygon bodies with a round threaded
-neck, domed and recessed tops, knurled/ribbed/grooved grips. Phase 3: O-ring and
+neck, domed and recessed tops, knurled/ribbed/grooved grips. Phase 3 (done): O-ring and
 gasket grooves, thread-fit calibration kit and saved clearances per
 printer/material/profile/orientation. Phase 4: internal organization (shared
 with the Internal Organization module), cap text, OrcaSlicer import check.

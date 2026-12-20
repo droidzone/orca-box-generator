@@ -30,6 +30,7 @@ from .threaded_geometry import (
     tc_summary,
     validate_tc,
 )
+from .threaded_fit import delete_fit, fit_kit_designs, fits_path, load_fits, save_fit
 from .threaded_schema import TC_DEFAULTS, normalize_tc_params
 
 
@@ -186,14 +187,29 @@ class ThreadedDesigner:
         }
 
     # Messages ----------------------------------------------------------------------
+    def _fits_path(self) -> Path:
+        return fits_path(self.controller.get_presets_dir())
+
+    def _fits(self) -> list[dict[str, Any]]:
+        try:
+            return load_fits(self._fits_path())
+        except ValueError:
+            return []
+
     def init_state(self) -> dict[str, Any]:
         try:
             user = load_tc_user_presets(_store_path(self.controller))
         except ValueError:
             user = []
+        try:
+            host = self.controller.read_full_host_config_snapshot()
+        except Exception:  # the page still works without host details
+            host = {}
         return {"type": "tc_init_state", "params": copy.deepcopy(self.params),
                 "defaults": copy.deepcopy(TC_DEFAULTS), "presets": TC_BUILTIN_PRESETS,
-                "user_presets": user}
+                "user_presets": user, "fits": self._fits(),
+                "printer_name": str(host.get("printer_name") or ""),
+                "filament_name": str(host.get("filament_name") or "")}
 
     def handle(self, msg: dict[str, Any], send_fn: Callable[[dict], Any]) -> None:
         action = msg.get("type", "")
@@ -225,6 +241,20 @@ class ThreadedDesigner:
             host_config = self.controller.read_full_host_config_snapshot()
             self._spawn(lambda: self.export(p, msg, host_config, send_fn), "OrcaBoxStudio-TcExport")
             return
+        if action == "tc_fit_kit":
+            host_config = self.controller.read_full_host_config_snapshot()
+            self._spawn(lambda: self.export_fit_kit(p, msg, host_config, send_fn), "OrcaBoxStudio-TcFitKit")
+            return
+        if action in ("tc_save_fit", "tc_delete_fit"):
+            fpath = self._fits_path()
+            if action == "tc_save_fit":
+                save_fit(fpath, printer=str(msg.get("printer", "")), material=str(msg.get("material", "")),
+                         orientation=str(msg.get("orientation", "upright")), thread=p["thread"],
+                         note=str(msg.get("note", "")))
+            else:
+                delete_fit(fpath, str(msg.get("fit_id", "")))
+            send_fn({"type": "tc_fits_result", "ok": True, "fits": load_fits(fpath)})
+            return
         path = _store_path(self.controller)
         if action == "tc_save_preset":
             save_tc_user_preset(path, msg.get("name") or p["name"], p, msg.get("preset_id"))
@@ -233,6 +263,37 @@ class ThreadedDesigner:
         else:
             raise ValueError("Unknown threaded designer message.")
         send_fn({"type": "tc_presets_result", "ok": True, "user_presets": load_tc_user_presets(path)})
+
+    def export_fit_kit(self, p, msg, host_config, send_fn):
+        """One stub and stepped caps in one print-layout 3MF (or sent to the plater)."""
+        from . import plugin_main as host  # late import: plugin_main imports this module
+
+        action = msg["type"]
+        try:
+            stub, caps = fit_kit_designs(p, int(msg.get("steps", 5)), float(msg.get("step", 0.05)))
+            items = [("Fit stub", orient_tc_for_print(self._part(stub, "container"), "container"))]
+            kit = []
+            for index, (radial, cap) in enumerate(caps, start=1):
+                name = f"Fit cap {index} ({radial:.2f} mm)"
+                items.append((name, orient_tc_for_print(self._part(cap, "lid"), "lid")))
+                kit.append({"index": index, "grooves": index, "radial_clearance": radial})
+            folder = self.controller.get_export_dir()
+            path = folder / ("thread_fit_kit_" + str(time.time_ns()) + ".3mf")
+            write_orca_3mf(path, items, params={"name": "Thread fit kit"}, host_config=host_config)
+            paths = [str(path)]
+            integrity = verify_tc_export(paths, [name for name, _ in items])
+            if msg.get("send_to_plater"):
+                ok, info, _ = host._dispatch_files_to_plater(paths)
+                if not ok:
+                    raise RuntimeError(info + "\nFiles remain in the plugin export folder.")
+                text = "Import request sent to Plater."
+            else:
+                text = "Files exported."
+            send_fn({"type": "tc_action_result", "action": action, "ok": True, "paths": paths,
+                     "message": text, "integrity": integrity, "kit": kit})
+        except Exception as exc:
+            send_fn({"type": "tc_action_result", "action": action, "ok": False, "paths": [],
+                     "message": str(exc)})
 
     def _spawn(self, fn, name):
         worker = threading.Thread(target=fn, name=name, daemon=True)

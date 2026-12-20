@@ -41,6 +41,15 @@ from box_studio.threaded_geometry import (  # noqa: E402
     tc_summary,
     validate_tc,
 )
+from box_studio.threaded_fit import (  # noqa: E402
+    delete_fit,
+    fit_kit_designs,
+    fits_path,
+    kit_clearances,
+    load_fits,
+    matching_fit,
+    save_fit,
+)
 from box_studio.threaded_schema import normalize_tc_params  # noqa: E402
 
 _CACHE: dict[str, tuple] = {}
@@ -363,6 +372,136 @@ class ThreadedShapeAndGripTests(unittest.TestCase):
         # Neck vertices stay on a circle-based thread (no square corners leak in).
         self.assertLess(r[neck].max() - r[neck & (np.abs(v[:, 2] - lay.height + 3) < 2)].max(), 1e-3)
         self.assertLess(r[neck].max(), lay.outline.inradius)
+
+
+RIM_ORING = {"seal_type": "o_ring", "seal_position": "rim", "neck_wall": 3}
+SHOULDER_GASKET = {"seal_type": "flat_gasket", "seal_position": "shoulder", "lid_wall": 4, "seal_size": 2.0,
+                   "shoulder_gap": 0.6}
+
+
+class ThreadedSealTests(unittest.TestCase):
+    def test_rim_o_ring_groove_is_cut_into_the_cap_ceiling(self):
+        errors, warnings = validate_tc(RIM_ORING)
+        self.assertEqual((errors, warnings), ([], []))
+        lay, container, lid = build(RIM_ORING)
+        g = lay.seal
+        self.assertAlmostEqual(g.compression, 0.25, places=6)
+        self.assertAlmostEqual(g.depth, 1.5 * 0.75, places=6)
+        self.assertLess(g.fill, 0.9)
+        # The groove sits over the rim, so the rim presses the O-ring.
+        self.assertGreaterEqual(g.r_inner, lay.r_neck_bore - 1e-9)
+        self.assertLessEqual(g.r_outer, lay.r_root + 1e-9)
+        report = tc_mesh_report(lid)
+        self.assertTrue(report["manifold"], report)
+        v, _, r = polar(lid.vertices)
+        roof = np.abs(v[:, 2] - (lay.height + g.depth)) < 1e-4
+        self.assertAlmostEqual(r[roof].min(), g.r_inner, delta=1e-3)
+        self.assertAlmostEqual(r[roof].max(), g.r_outer, delta=1e-3)
+        # The container is unchanged by a rim seal.
+        self.assertEqual(len(container.vertices), len(build({"neck_wall": 3})[1].vertices))
+        summary = tc_summary(RIM_ORING)
+        self.assertEqual(summary["closure"], "mechanical")
+        self.assertEqual(summary["seal"]["o_ring_inner_diameter_mm"], round(2 * g.r_inner, 2))
+
+    def test_shoulder_gasket_is_a_separate_printed_part(self):
+        errors, _ = validate_tc(SHOULDER_GASKET)
+        self.assertEqual(errors, [])
+        lay, container, _ = build(SHOULDER_GASKET)
+        g = lay.seal
+        self.assertAlmostEqual(g.compression, 0.25, places=6)
+        self.assertAlmostEqual(g.depth, 2.0 * 0.75 - 0.6, places=6)
+        self.assertLessEqual(g.fill, 0.9 + 1e-9)  # room for the squeezed gasket to spread
+        self.assertTrue(tc_mesh_report(container)["manifold"])
+        v, _, r = polar(container.vertices)
+        floor = np.abs(v[:, 2] - (lay.z_shoulder - g.depth)) < 1e-4
+        self.assertAlmostEqual(r[floor].min(), g.r_inner, delta=1e-3)
+        names = [name for name, _ in collect_tc_meshes(SHOULDER_GASKET, "container_and_lid")]
+        self.assertEqual(names, ["Container", "Screw cap", "Gasket"])
+        gasket = dict(collect_tc_meshes(SHOULDER_GASKET, "container_and_lid"))["Gasket"]
+        report = tc_mesh_report(gasket)
+        self.assertTrue(report["manifold"], report)
+        self.assertAlmostEqual(gasket.bounds_mm["min"][2], 0.0, places=5)
+        self.assertAlmostEqual(gasket.bounds_mm["size"][2], 2.0, places=4)
+        self.assertEqual([n for n, _ in collect_tc_meshes(SHOULDER_GASKET, "lid")], ["Screw cap"])
+
+    def test_o_ring_is_previewed_but_never_exported(self):
+        preview = [m.part for _, m in collect_tc_meshes(RIM_ORING, "container_and_lid", assembled=True)]
+        self.assertEqual(preview, ["container", "lid", "o_ring"])
+        printed = [m.part for _, m in collect_tc_meshes(RIM_ORING, "container_and_lid")]
+        self.assertEqual(printed, ["container", "lid"])
+        assembly = [m.part for _, m in collect_tc_meshes(RIM_ORING, "assembly")]
+        self.assertEqual(assembly, ["container", "lid"])
+
+    def test_seal_validation(self):
+        _, warnings = validate_tc({"seal_type": "o_ring"})
+        self.assertIn("The seal groove is wider than the container rim; increase the neck wall.", warnings)
+        errors, _ = validate_tc({**RIM_ORING, "seal_groove_depth": 1.45})
+        self.assertIn("The seal is barely compressed; reduce the groove depth or use a thicker seal.", errors)
+        errors, _ = validate_tc({**RIM_ORING, "seal_groove_depth": 0.6})
+        self.assertIn("The seal is compressed by more than half; deepen the groove.", errors)
+        errors, _ = validate_tc({**RIM_ORING, "seal_groove_width": 1.4})
+        self.assertIn("The groove is narrower than the O-ring.", errors)
+        errors, _ = validate_tc({**RIM_ORING, "lid_top": "recessed"})
+        self.assertIn("The seal groove leaves less than 0.8 mm of cap top.", errors)
+        errors, _ = validate_tc({**SHOULDER_GASKET, "lid_wall": 2.0})
+        self.assertIn("The seal groove is too close to the container's outer wall.", errors)
+        errors, _ = validate_tc({**SHOULDER_GASKET, "seal_size": 0.6})
+        self.assertTrue(any("too thin" in e for e in errors), errors)
+        errors, _ = validate_tc({**SHOULDER_GASKET, "seal_groove_depth": 4.6, "seal_size": 6.0})
+        self.assertIn("The seal groove is too close to the cavity; reduce its depth or the thread size.", errors)
+
+
+class ThreadFitTests(unittest.TestCase):
+    def test_fit_kit_steps_only_the_cap_clearance(self):
+        stub, caps = fit_kit_designs({}, steps=5, step=0.05)
+        self.assertEqual([c for c, _ in caps], [0.15, 0.2, 0.25, 0.3, 0.35])
+        stub_lay = tc_layout(stub)
+        self.assertEqual(validate_tc(stub)[0], [])
+        for index, (radial, cap) in enumerate(caps, start=1):
+            with self.subTest(radial=radial):
+                cap_lay = tc_layout(cap)
+                # Same male thread for every cap; each cap is told apart by its groove count.
+                self.assertEqual(cap_lay.spec.major_diameter, stub_lay.spec.major_diameter)
+                self.assertEqual(grip_pattern(cap_lay).count, index)
+                gap = minimum_radial_gap(stub_lay.male, cap_lay.female, 0.0, n_theta=180, n_z=120)
+                self.assertAlmostEqual(gap, radial, delta=0.01)
+        self.assertEqual(kit_clearances(0.05, 5, 0.05), [0.05, 0.1, 0.15, 0.2, 0.25])
+
+    def test_saved_fits_round_trip(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = fits_path(Path(folder))
+            thread = {"profile": "iso_metric", "radial_clearance": 0.2, "axial_clearance": 0.15}
+            save_fit(path, printer="Bambu P1S", material="PETG", orientation="upright", thread=thread)
+            save_fit(path, printer="Bambu P1S", material="PETG", orientation="upright",
+                     thread={**thread, "radial_clearance": 0.3})
+            save_fit(path, printer="Bambu P1S", material="PETG", orientation="on_side", thread=thread)
+            fits = load_fits(path)
+            self.assertEqual(len(fits), 2)
+            found = matching_fit(fits, "bambu p1s", "petg", "iso_metric", "upright")
+            self.assertEqual(found["radial_clearance"], 0.3)
+            self.assertIsNone(matching_fit(fits, "Bambu P1S", "PLA", "iso_metric"))
+            delete_fit(path, found["id"])
+            self.assertEqual(len(load_fits(path)), 1)
+            with self.assertRaises(ValueError):
+                save_fit(path, printer="", material="PLA", orientation="upright", thread=thread)
+
+    def test_fit_kit_and_fits_over_the_bridge(self):
+        controller = bridge.BoxStudioController()
+        out = []
+        with tempfile.TemporaryDirectory() as folder, patch.object(bridge, "_resolve_storage_dir", return_value=Path(folder)):
+            controller.handle_message({"type": "tc_fit_kit", "params": {}, "steps": 3, "step": 0.1}, out.append)
+            controller._last_worker.join(180)
+            result = out[-1]
+            self.assertTrue(result["ok"], result)
+            self.assertEqual([k["radial_clearance"] for k in result["kit"]], [0.15, 0.25, 0.35])
+            names = [o["name"] for o in read_3mf_objects(result["paths"][0]) if "vertices" in o]
+            self.assertEqual(names, ["Fit stub", "Fit cap 1 (0.15 mm)", "Fit cap 2 (0.25 mm)", "Fit cap 3 (0.35 mm)"])
+            controller.handle_message({"type": "tc_save_fit", "params": {}, "printer": "P", "material": "PLA",
+                                       "orientation": "upright"}, out.append)
+            self.assertEqual(out[-1]["type"], "tc_fits_result")
+            self.assertEqual(out[-1]["fits"][0]["radial_clearance"], 0.25)
+            controller.handle_message({"type": "tc_init"}, out.append)
+            self.assertEqual(len(out[-1]["fits"]), 1)
 
 
 class ThreadedExportTests(unittest.TestCase):

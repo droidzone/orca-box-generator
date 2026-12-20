@@ -32,8 +32,9 @@ from .thread_engine import (
 )
 from .threaded_schema import normalize_tc_params
 from .threaded_shapes import GRIP_DEFAULTS, GripPattern, Outline, angular_grid
+from .threaded_seal import SealGroove, groove_checks, make_groove, polyline_gap
 
-PART_NAMES = {"container": "Container", "lid": "Screw cap"}
+PART_NAMES = {"container": "Container", "lid": "Screw cap", "gasket": "Gasket", "o_ring": "O-ring"}
 EDGE_CHAMFER = 0.6
 
 
@@ -57,6 +58,7 @@ class TcLayout:
     z_cone_bottom: float
     male: ThreadSurface
     female: ThreadSurface
+    seal: SealGroove | None = None
 
     @property
     def skirt_length(self) -> float:
@@ -131,7 +133,16 @@ def tc_layout(raw: dict[str, Any] | None) -> TcLayout:
                          lead_in_at="top")
     female = ThreadSurface(spec, "female", z0=height, z_start=z_mouth, z_end=height,
                            lead_in_at="bottom")
+    r_cap = spec.female_bore_radius + p["lid_wall"]
+    if p["seal_position"] == "rim":
+        seal = make_groove(p, face_inner=r_nb, face_outer=r_root, z_face=height, gap=0.0)
+    else:
+        mouth = float(np.max(female.radius(theta, np.full(theta.shape, z_mouth))))
+        ch = min(EDGE_CHAMFER, p["lid_wall"] * 0.4)
+        seal = make_groove(p, face_inner=mouth, face_outer=r_cap - ch, z_face=z_shoulder,
+                           gap=p["shoulder_gap"])
     return TcLayout(
+        seal=seal,
         p=p,
         spec=spec,
         outline=outline,
@@ -140,7 +151,7 @@ def tc_layout(raw: dict[str, Any] | None) -> TcLayout:
         r_in=r_in,
         r_root=r_root,
         r_neck_bore=r_nb,
-        r_cap=spec.female_bore_radius + p["lid_wall"],
+        r_cap=r_cap,
         height=height,
         bottom=p["bottom_thickness"],
         z_shoulder=z_shoulder,
@@ -201,6 +212,9 @@ def validate_tc(raw: dict[str, Any] | None) -> tuple[list[str], list[str]]:
     errors_cap, warnings_cap = _validate_cap(lay)
     errors += errors_cap
     warnings += warnings_cap
+    errors_seal, warnings_seal = _validate_seal(lay)
+    errors += errors_seal
+    warnings += warnings_seal
     if errors:
         return errors, warnings
     # Interference along the whole closing travel (analytic surfaces).
@@ -259,6 +273,44 @@ def _validate_cap(lay: TcLayout) -> tuple[list[str], list[str]]:
             warnings.append("The top recess is a long bridge when the cap prints top-down.")
     if p["lid_top"] == "domed":
         warnings.append("A domed cap prints top-down on its flat centre and needs supports under the dome.")
+    return errors, warnings
+
+
+def _cavity_meridian(lay: TcLayout) -> list[tuple[float, float]]:
+    """Cavity wall at its widest angle, (r, z) from the neck down to the floor."""
+    theta = np.linspace(0, 2 * math.pi, 721)
+    widest = float(np.max(lay.inner_outline.polar_radius(theta)))
+    return [(lay.r_neck_bore, lay.height), (lay.r_neck_bore, lay.z_cone_top),
+            (widest, lay.z_cone_bottom), (widest, lay.bottom)]
+
+
+def _validate_seal(lay: TcLayout) -> tuple[list[str], list[str]]:
+    g = lay.seal
+    if g is None:
+        return [], []
+    errors, warnings = groove_checks(g)
+    if errors and g.depth < 0.3:
+        return errors, warnings
+    p = lay.p
+    if g.position == "rim":
+        left = p["lid_top_thickness"] - g.depth
+        if p["lid_top"] == "recessed":
+            recess_r = lay.r_cap - min(EDGE_CHAMFER, p["lid_wall"] * 0.4) - p["recess_margin"]
+            if g.r_inner < recess_r:
+                left -= p["recess_depth"]
+        if left < 0.8:
+            errors.append("The seal groove leaves less than 0.8 mm of cap top.")
+        if g.r_outer > lay.spec.female_bore_radius - 0.3 or g.r_inner < 0.5:
+            errors.append("The seal groove does not fit the cap ceiling.")
+    else:
+        if g.r_inner < lay.r_root + 0.3:
+            errors.append("The seal groove reaches into the container thread.")
+        theta = np.linspace(0, 2 * math.pi, 721)
+        if float(np.min(lay.outline.polar_radius(theta))) - g.r_outer < 0.8:
+            errors.append("The seal groove is too close to the container's outer wall.")
+        rect = (g.r_inner, g.z_face - g.depth, g.r_outer, g.z_face)
+        if polyline_gap(rect, _cavity_meridian(lay)) < 0.8:
+            errors.append("The seal groove is too close to the cavity; reduce its depth or the thread size.")
     return errors, warnings
 
 
@@ -392,6 +444,16 @@ def container_mesh(lay: TcLayout) -> MeshData:
     band_lo, band_hi = b.helical_band(lay.male, lay.z_shoulder, lay.height, density, extra, upward=True)
     if float(outer.min()) - lay.r_root <= 1e-6:
         raise ValueError("The threaded neck is wider than the container body.")
+    g = lay.seal
+    if g is not None and g.position == "shoulder":
+        # Groove cut down into the shoulder (outer wall first: the loop runs inward here).
+        prev = r2
+        for r, z in ((g.r_outer, g.z_face), (g.r_outer, g.z_face - g.depth),
+                     (g.r_inner, g.z_face - g.depth), (g.r_inner, g.z_face)):
+            ring = b.ring(r, z)
+            b.join(prev, ring)
+            prev = ring
+        r2 = prev
     b.join(r2, band_lo)
     rim = b.ring(lay.r_neck_bore, lay.height)
     b.join(band_hi, rim)
@@ -440,7 +502,23 @@ def lid_mesh(lay: TcLayout) -> MeshData:
     extra = [lay.z_cap_mouth + s.lead_in * f for f in (0.25, 0.5, 0.75, 1.0)]
     extra += [lay.height - runout * f for f in (0.0, 0.25, 0.5, 0.75, 1.0)]
     band_lo, band_hi = b.helical_band(lay.female, lay.z_cap_mouth, lay.height, density, extra, upward=False)
-    b.fan(c_ceiling, band_hi, outward=True)
+    g = lay.seal
+    if g is not None and g.position == "rim":
+        # Face-seal groove cut up into the ceiling (the loop runs outward here).
+        first = None
+        prev = None
+        for r, z in ((g.r_inner, g.z_face), (g.r_inner, g.z_face + g.depth),
+                     (g.r_outer, g.z_face + g.depth), (g.r_outer, g.z_face)):
+            ring = b.ring(r, z)
+            if prev is None:
+                first = ring
+            else:
+                b.join(prev, ring)
+            prev = ring
+        b.fan(c_ceiling, first, outward=True)
+        b.join(prev, band_hi)
+    else:
+        b.fan(c_ceiling, band_hi, outward=True)
     skirt_in = b.ring(lay.r_cap - ch, lay.z_cap_mouth)
     b.join(band_lo, skirt_in)
     prev = b.ring(lay.r_cap, lay.z_cap_mouth + ch)
@@ -470,6 +548,32 @@ def lid_mesh(lay: TcLayout) -> MeshData:
     return b.mesh("lid", _chord_error(lay.r_cap, n))
 
 
+def seal_mesh(lay: TcLayout) -> MeshData:
+    """The seal at its seated pose: a printed flat gasket, or an O-ring for preview."""
+    g = lay.seal
+    if g is None:
+        raise ValueError("This design has no seal.")
+    n, _ = _resolution(lay)
+    b = _RevolvedMesh(n)
+    z_lo, z_hi = g.seal_z_range()
+    if g.kind == "flat_gasket":
+        ri, ro = g.r_center - g.gasket_width / 2, g.r_center + g.gasket_width / 2
+        ch = min(0.3, g.size * 0.2, g.gasket_width * 0.2)
+        loop = [(ri + ch, z_lo), (ro - ch, z_lo), (ro, z_lo + ch), (ro, z_hi - ch),
+                (ro - ch, z_hi), (ri + ch, z_hi), (ri, z_hi - ch), (ri, z_lo + ch)]
+        part = "gasket"
+    else:
+        a = g.size / 2
+        zc = (z_lo + z_hi) / 2
+        loop = [(g.r_center + a * math.cos(t), zc + a * math.sin(t))
+                for t in np.linspace(-math.pi, math.pi, 24, endpoint=False)]
+        part = "o_ring"
+    rings = [b.ring(r, z) for r, z in loop]
+    for a_ring, b_ring in zip(rings, rings[1:] + rings[:1]):
+        b.join(a_ring, b_ring)
+    return b.mesh(part, _chord_error(g.r_outer, n))
+
+
 def generate_tc_part(raw: dict[str, Any] | None, part: str, print_orientation: bool = False) -> MeshData:
     errors, _ = validate_tc(raw)
     if errors:
@@ -479,6 +583,8 @@ def generate_tc_part(raw: dict[str, Any] | None, part: str, print_orientation: b
         mesh = container_mesh(lay)
     elif part == "lid":
         mesh = lid_mesh(lay)
+    elif part in ("gasket", "o_ring") and lay.seal is not None:
+        mesh = seal_mesh(lay)
     else:
         raise ValueError("Unknown threaded container part.")
     return orient_tc_for_print(mesh, part) if print_orientation else mesh
@@ -518,6 +624,10 @@ def collect_tc_meshes(raw: dict[str, Any] | None, target: str | None = None,
     }.get(target)
     if parts is None:
         raise ValueError("Unknown threaded export target.")
+    if p["seal_type"] == "flat_gasket" and target in ("container_and_lid", "assembly"):
+        parts += ("gasket",)  # printed separately, usually in a flexible material
+    elif p["seal_type"] == "o_ring" and assembled:
+        parts += ("o_ring",)  # bought part: shown in the preview, never exported
     print_pose = not assembled and target != "assembly"
     return [(PART_NAMES[part], make(p, part, print_pose)) for part in parts]
 
@@ -558,6 +668,7 @@ def tc_summary(raw: dict[str, Any] | None) -> dict[str, Any]:
         "engaged_turns": round(lay.effective_engagement / s.lead, 3),
         "closing_turns": round(lay.closing_turns, 3),
         "closure": "mechanical",  # never "watertight" without a recorded test
+        "seal": lay.seal.summary() if lay.seal is not None else None,
         "motion": {
             "axis": [0.0, 0.0, 1.0],
             "unscrew_deg_per_turn": angle_per_turn,
