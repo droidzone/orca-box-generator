@@ -355,6 +355,64 @@ def _arrange_items_on_bed(
     return placed
 
 
+# OrcaSlicer lays plates out on a grid: plate i sits at column i % cols and row
+# i // cols, one bed size plus a fifth apart (PartPlateList::compute_shape_position,
+# LOGICAL_PART_PLATE_GAP = 1/5, compute_colum_count). Objects are assigned to the
+# plate whose area contains them when the project is loaded.
+_PLATE_GAP = 1.0 / 5.0
+_MAX_PLATES = 36
+
+
+def _plate_columns(count: int) -> int:
+    value = math.sqrt(count)
+    rounded = round(value)
+    return int(rounded + 1 if value > rounded else rounded)
+
+
+def _plate_origin(index: int, count: int, bed_x: float, bed_y: float) -> tuple[float, float]:
+    cols = _plate_columns(count)
+    row, col = divmod(index, cols)
+    return col * bed_x * (1 + _PLATE_GAP), -row * bed_y * (1 + _PLATE_GAP)
+
+
+def _group_fits(extents, bed_x, bed_y) -> list[tuple[float, float, float]] | None:
+    centers = _arrange_items_on_bed(extents, [0.0] * len(extents), bed_x, bed_y, gap_mm=8.0)
+    for (x, y, _), (w, d) in zip(centers, extents):
+        if x - w / 2 < -0.001 or y - d / 2 < -0.001 or x + w / 2 > bed_x + 0.001 or y + d / 2 > bed_y + 0.001:
+            return None
+    if len(centers) > 1 and _positions_overlap(centers, extents, min_clearance_mm=0.01):
+        return None
+    return centers
+
+
+def _split_into_plates(extents, bed_x, bed_y) -> list[list[int]]:
+    """Keep the part order; start a new plate when the next part no longer fits."""
+    plates: list[list[int]] = []
+    current: list[int] = []
+    for index in range(len(extents)):
+        trial = current + [index]
+        if _group_fits([extents[i] for i in trial], bed_x, bed_y) is not None:
+            current = trial
+            continue
+        if not current:
+            raise ValueError(
+                "Parts do not fit the selected bed; export fewer parts or reduce dimensions."
+            )
+        plates.append(current)
+        current = [index]
+        if _group_fits([extents[index]], bed_x, bed_y) is None:
+            raise ValueError(
+                "Parts do not fit the selected bed; export fewer parts or reduce dimensions."
+            )
+    if current:
+        plates.append(current)
+    if len(plates) > _MAX_PLATES:
+        raise ValueError(
+            "Parts do not fit the selected bed; export fewer parts or reduce dimensions."
+        )
+    return plates
+
+
 def _build_project_settings_dict(
     params: dict[str, Any] | None, host_config: dict[str, Any] | None
 ) -> dict[str, Any]:
@@ -446,6 +504,9 @@ def write_orca_3mf(
     z_offsets: list[float] = []
     # Typography inlays: extra volumes of the same object (second filament).
     extra_parts: list[list[tuple[str, np.ndarray, np.ndarray]]] = []
+    # Only sets that carry internal tray parts may spread over several plates;
+    # every other export keeps the single-plate guard unchanged.
+    multi_plate = False
 
     for idx, entry in enumerate(items):
         if len(entry) == 2:
@@ -460,6 +521,7 @@ def write_orca_3mf(
             _validated_xml_text(raw_name or f"Box_{idx + 1}", "Part name").strip()
             or f"Box_{idx + 1}"
         )
+        multi_plate = multi_plate or str(getattr(mesh, "part", "")).startswith("tray_")
         vertices, triangles, _ = _extract_mesh_arrays(mesh)
         ext = _mesh_xy_extents(mesh, vertices)
         local_mid = _mesh_xy_center_offset(mesh, vertices)
@@ -480,9 +542,25 @@ def write_orca_3mf(
             z_offsets.append(pz)
 
     extents_list = [it[3] for it in parsed_items]
+    plate_of = [0] * len(parsed_items)
+    plate_count = 1
+    plate_origins = [(0.0, 0.0)]
     if any(pos is None for pos in raw_positions):
         if len(parsed_items) == 1:
             box_centers = [(cx, cy, z_offsets[0])]
+        elif multi_plate and len(parsed_items) > 2 and _group_fits(extents_list, bed_x, bed_y) is None:
+            # More parts than one bed holds (e.g. a box with internal trays):
+            # spread them over several OrcaSlicer plates instead of failing.
+            plates = _split_into_plates(extents_list, bed_x, bed_y)
+            plate_count = len(plates)
+            plate_origins = [_plate_origin(k, plate_count, bed_x, bed_y) for k in range(plate_count)]
+            box_centers = [(cx, cy, 0.0)] * len(parsed_items)
+            for k, members in enumerate(plates):
+                centers = _group_fits([extents_list[i] for i in members], bed_x, bed_y)
+                ox, oy = plate_origins[k]
+                for i, (x, y, _) in zip(members, centers):
+                    plate_of[i] = k
+                    box_centers[i] = (x + ox, y + oy, z_offsets[i])
         else:
             box_centers = _arrange_items_on_bed(
                 extents_list, z_offsets, bed_x, bed_y, gap_mm=8.0
@@ -515,15 +593,23 @@ def write_orca_3mf(
         (position[0] + item[4][0], position[1] + item[4][1], position[2])
         for position, item in zip(final_positions, parsed_items)
     ]
-    if _positions_overlap(centers, extents_list, min_clearance_mm=0.01):
-        raise ValueError("Parts overlap on the build plate; export fewer parts.")
+    for k in range(plate_count):
+        members = [i for i in range(len(centers)) if plate_of[i] == k]
+        if _positions_overlap(
+            [centers[i] for i in members],
+            [extents_list[i] for i in members],
+            min_clearance_mm=0.01,
+        ):
+            raise ValueError("Parts overlap on the build plate; export fewer parts.")
     height_limit = _resolve_positive_limit(
         host_config, ("bed_z", "max_z", "printable_height"), None
     )
-    for item, position in zip(parsed_items, final_positions):
+    for index, (item, position) in enumerate(zip(parsed_items, final_positions)):
         vertices = item[1]
-        translated_min = vertices.min(axis=0).astype(np.float64) + position
-        translated_max = vertices.max(axis=0).astype(np.float64) + position
+        ox, oy = plate_origins[plate_of[index]]
+        local = np.array((position[0] - ox, position[1] - oy, position[2]))
+        translated_min = vertices.min(axis=0).astype(np.float64) + local
+        translated_max = vertices.max(axis=0).astype(np.float64) + local
         if (translated_min[:2] < -0.001).any() or (
             translated_max[:2] > np.array((bed_x, bed_y)) + 0.001
         ).any():
@@ -676,15 +762,25 @@ def write_orca_3mf(
         "</model>\n"
     )
 
+    plate_blocks = []
+    for k in range(plate_count):
+        plate_blocks.append(
+            "  <plate>\n"
+            f'    <metadata key="plater_id" value="{k + 1}"/>\n'
+            '    <metadata key="plater_name" value=""/>\n'
+            '    <metadata key="locked" value="false"/>\n'
+            + "\n".join(
+                instance
+                for i, instance in enumerate(model_settings_instances)
+                if plate_of[i] == k
+            )
+            + "\n  </plate>\n"
+        )
     model_settings_xml = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
-        "<config>\n" + "\n".join(model_settings_objects) + "\n  <plate>\n"
-        '    <metadata key="plater_id" value="1"/>\n'
-        '    <metadata key="plater_name" value=""/>\n'
-        '    <metadata key="locked" value="false"/>\n'
-        + "\n".join(model_settings_instances)
-        + "\n  </plate>\n"
-        "  <assemble>\n" + "\n".join(model_settings_assemble) + "\n  </assemble>\n"
+        "<config>\n" + "\n".join(model_settings_objects) + "\n"
+        + "".join(plate_blocks)
+        + "  <assemble>\n" + "\n".join(model_settings_assemble) + "\n  </assemble>\n"
         "</config>\n"
     )
 

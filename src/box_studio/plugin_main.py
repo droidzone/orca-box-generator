@@ -45,6 +45,7 @@ from .typography import (
     set_font_registry,
 )
 from .typography_fonts import FontRegistry
+from .internal_trays import active_trays, geometry_params
 
 
 
@@ -1353,7 +1354,7 @@ class BoxStudioController:
         return json.dumps(
             {
                 k: v
-                for k, v in p.items()
+                for k, v in geometry_params(p).items()
                 if not (k == "design_objects" and not v)
                 and k
                 not in (
@@ -1567,6 +1568,9 @@ class BoxStudioController:
                             (lo + hi) / 2 for lo, hi in zip(mesh.bounds_mm["min"], mesh.bounds_mm["max"])]),
                     }
                 )
+            overlay = self._support_overlay(p)
+            if overlay is not None:
+                encoded.append(overlay)
             size = sum(
                 len(item["vertices"]) + len(item["triangles"]) for item in encoded
             )
@@ -1593,10 +1597,63 @@ class BoxStudioController:
             ).hexdigest(),
             "meshes": encoded,
             "hinge": hinge_geometry(p),
+            "trays": self._tray_summary(p),
             "latch_motion": latch_motion,
             "volume_cm3": sum(m.volume_cm3 for _, m in items),
             "design_reports": [r for _, m in items for r in getattr(m, "design_reports", [])],
             "surface_note": "Curved surfaces are tessellated; fit-interface chord target is shown in mm.",
+        }
+
+    @staticmethod
+    def _tray_summary(p):
+        """Per-tray frame for the preview: floor for drawing, lift-out distance."""
+        from .internal_trays import tray_layouts
+
+        if not active_trays(p):
+            return []
+        return [
+            {
+                "part": lay["part"],
+                "name": lay["name"],
+                "ix": lay["ix"],
+                "iy": lay["iy"],
+                "z_floor": lay["z_floor"],
+                "z_bottom": lay["z_bottom"],
+                "rim": lay["rim"],
+                "lift": p["height_z"] - lay["z_bottom"] + 10.0,
+            }
+            for lay in tray_layouts(p)
+        ]
+
+    @staticmethod
+    def _support_overlay(p):
+        """Preview-only highlight of welded tray supports; never exported."""
+        if not active_trays(p) or p["export_target"] not in (
+            "base_and_lid",
+            "base_only",
+            "full_suite",
+        ):
+            return None
+        from .tray_geometry import support_overlay_mesh
+
+        mesh = support_overlay_mesh(p)
+        if mesh is None:
+            return None
+        return {
+            "name": "Supports",
+            "part": "supports",
+            "preview_only": True,
+            "preview_offset": [0.0, 0.0, 0.0],
+            "vertices": base64.b64encode(
+                np.ascontiguousarray(mesh.vertices, dtype="<f4")
+            ).decode("ascii"),
+            "triangles": base64.b64encode(
+                np.ascontiguousarray(mesh.triangles, dtype="<u4")
+            ).decode("ascii"),
+            "bounds": mesh.bounds_mm,
+            "volume_cm3": 0.0,
+            "interface_error_mm": 0.0,
+            "triangle_count": len(mesh.triangles),
         }
 
     def _enqueue_preview(self, p, send_fn, request_id, mode="page"):
@@ -1665,6 +1722,10 @@ class BoxStudioController:
                 else str(msg.get("format", "3mf")).lower()
             )
             if fmt in CAD_EXPORT_FORMATS:
+                if active_trays(p):
+                    raise ValueError(
+                        "Editable CAD export does not include internal trays yet; export STL or 3MF."
+                    )
                 # Editable CAD history for SolidCraft / Autodesk Fusion: no mesh needed.
                 if fmt == "solidcraft":
                     path = folder / (stem + "_solidcraft.json")

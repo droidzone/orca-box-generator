@@ -8,6 +8,7 @@ from typing import Any
 from .schema import normalize_params
 from .locale_catalog import TRANSLATIONS, LANGUAGE_NAMES, SUPPORTED_LANGUAGES, LANGUAGE_METADATA, normalize_language
 from .presets_catalog import BUILTIN_PRESETS
+from .internal_trays import TRAY_DEFAULTS, DIVIDER_DEFAULTS
 
 _BOX_HTML = r"""<!doctype html>
 <html lang="__INITIAL_LANG__" dir="__INITIAL_DIR__" data-theme="__INITIAL_THEME__">
@@ -1001,6 +1002,21 @@ input[type="range"].orca-slider::-webkit-slider-thumb:hover {
   gap: 6px;
   margin: 2px 0 6px;
 }
+.divider-chip.active {
+  background: var(--orca-accent);
+  border-color: var(--orca-accent);
+  color: #ffffff;
+}
+/* Internal Organization (suspended trays) */
+.org-head-toggle { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-muted); }
+.org-row { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 6px; margin: 2px 0; }
+.org-row .ctrl-num { width: 68px; }
+.org-row .org-select { max-width: 150px; }
+.org-check { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text-main); margin: 3px 0; }
+.org-subhead { margin: 10px 0 4px; font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.org-divider { border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 4px 6px; margin: 4px 0; }
+.org-divider-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--text-muted); }
+.org-view { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; }
 .vp-chip.active {
   background: var(--orca-accent);
   border-color: var(--orca-accent);
@@ -1431,6 +1447,7 @@ body[data-mode="dock"][data-dock-tab="print"] .col-left {
   display: none;
 }
 body[data-mode="dock"][data-dock-tab="print"] #card-envelope,
+body[data-mode="dock"][data-dock-tab="print"] #card-organization,
 body[data-mode="dock"][data-dock-tab="print"] #card-textures,
 body[data-mode="dock"][data-dock-tab="print"] #card-typography {
   display: none;
@@ -2360,6 +2377,15 @@ body[data-mode="dock"][data-dock-tab="print"] #card-typography {
               <div id="typo-list"></div>
               <div id="typo-props"></div>
             </div>
+            <div id="card-organization" class="studio-card">
+              <div class="card-head">
+                <span class="card-title" data-tray-title data-locale-ui="Internal Organization">Internal Organization</span
+                ><label class="org-head-toggle"
+                  ><input id="org-enabled" type="checkbox" /><span data-tray-text="enable">Suspended removable trays</span></label
+                >
+              </div>
+              <div id="org-body" hidden></div>
+            </div>
             <div id="card-envelope" class="studio-card">
               <div class="card-head">
                 <span class="card-title" data-i18n="connections">Encaixes & alças</span>
@@ -3092,6 +3118,8 @@ function localeFormat(english, portuguese, values) {
         }[id] || id,
       ),
     clone = (o) => JSON.parse(JSON.stringify(o));
+  // Set once the Internal Organization block has run (see below).
+  var organizationReady = false;
   // Divider pencil state (see "Dividers" below).
   let pencil = false,
     penStroke = null,
@@ -3754,6 +3782,7 @@ function localeFormat(english, portuguese, values) {
       .forEach((e) => (e.value = p[e.dataset.paramRange]));
     syncPresetSelection();
     features();
+    if ((typeof organizationReady !== "undefined" && organizationReady)) renderOrganization();
     drawPlan();
     buttons();
     render();
@@ -4113,6 +4142,395 @@ function localeFormat(english, portuguese, values) {
     sync();
     requestPreview();
   };
+  // ---- Internal Organization: suspended removable trays ----
+  // The tray's perimeter flange rests on supports welded to the enclosure walls.
+  // Geometry, layout and validation come from Python; this only edits params.
+  const TRAY_TEXT = {
+    title: ["Internal Organization", "Organização interna"],
+    enable: ["Suspended removable trays", "Bandejas removíveis suspensas"],
+    tray: ["Tray", "Bandeja"],
+    add: ["+ Tray", "+ Bandeja"],
+    duplicate: ["Duplicate", "Duplicar"],
+    remove: ["Delete", "Excluir"],
+    support: ["Support", "Suporte"],
+    ledges: ["Continuous ledges", "Ressaltos contínuos"],
+    rails: ["Sliding rails", "Trilhos deslizantes"],
+    snap: ["Snap-in supports", "Suportes de encaixe"],
+    walls: ["Support walls", "Paredes de apoio"],
+    all: ["All four walls", "As quatro paredes"],
+    left_right: ["Left and right", "Esquerda e direita"],
+    front_back: ["Front and back", "Frente e fundo"],
+    auto: ["auto", "auto"],
+    elevation: ["Elevation above floor", "Altura acima do fundo"],
+    width: ["Width X", "Largura X"],
+    length: ["Length Y", "Comprimento Y"],
+    depth: ["Tray depth", "Profundidade da bandeja"],
+    wall: ["Wall thickness", "Espessura da parede"],
+    floor: ["Floor thickness", "Espessura do fundo"],
+    corner_radius: ["Corner radius", "Raio do canto"],
+    flange_width: ["Flange width", "Largura da aba"],
+    flange_thickness: ["Flange thickness", "Espessura da aba"],
+    clearance: ["Insertion clearance", "Folga de inserção"],
+    removal_clearance: ["Removal clearance", "Folga de remoção"],
+    ledge_width: ["Ledge width", "Largura do ressalto"],
+    ledge_thickness: ["Ledge thickness", "Espessura do ressalto"],
+    ledge_height: ["Support height", "Altura do suporte"],
+    ledge_chamfer: ["45° underside, prints without supports", "Chanfro inferior de 45°, imprime sem suportes"],
+    rail_travel: ["Sliding travel", "Curso de deslizamento"],
+    end_stops: ["End stops", "Batentes"],
+    snap_tabs: ["Tabs per wall", "Abas por parede"],
+    snap_tab_length: ["Tab length", "Comprimento da aba"],
+    snap_retention: ["Snap retention", "Retenção do encaixe"],
+    compartments: ["Compartments", "Compartimentos"],
+    addX: ["+ X divider", "+ Divisória X"],
+    addY: ["+ Y divider", "+ Divisória Y"],
+    divider: ["Divider", "Divisória"],
+    position: ["Position", "Posição"],
+    height: ["Height", "Altura"],
+    thickness: ["Thickness", "Espessura"],
+    start: ["From", "De"],
+    end: ["To", "Até"],
+    removable: ["Removable, in slots", "Removível, em ranhuras"],
+    notch: ["Finger notch", "Recorte para o dedo"],
+    removeDivider: ["Remove divider", "Remover divisória"],
+    view: ["Show", "Mostrar"],
+    showBox: ["Outer box", "Caixa externa"],
+    showTrays: ["Trays", "Bandejas"],
+    showSupports: ["Supports", "Suportes"],
+    showDividers: ["Dividers", "Divisórias"],
+    exploded: ["Exploded view", "Vista explodida"],
+    lift: ["Lift trays", "Erguer bandejas"],
+    liftOut: ["Lift out", "Retirar"],
+    help: [
+      "Each tray's perimeter flange rests on supports welded to the box's inner walls, so the tray hangs above the floor and lifts straight out. Leave a field empty for automatic sizing. While trays are on, ✎ Draw adds dividers to the selected tray: drag across its floor, tap a divider to remove it.",
+      "A aba perimetral de cada bandeja apoia-se em suportes soldados às paredes internas, então a bandeja fica suspensa acima do fundo e sai na vertical. Deixe um campo vazio para dimensionamento automático. Com bandejas ativas, ✎ Desenhar adiciona divisórias à bandeja selecionada: arraste sobre o fundo dela e toque numa divisória para removê-la.",
+    ],
+  };
+  const trayText = (key) =>
+    localeText(TRAY_TEXT[key][0], TRAY_TEXT[key][1], lang, "ui:trays");
+  const TRAY_DEFAULTS = INITIAL.tray_defaults || {};
+  const DIVIDER_DEFAULTS = INITIAL.tray_divider_defaults || {};
+  const trayView = { box: true, trays: true, supports: true, dividers: true, exploded: false, lift: 0 };
+  let traySelected = 0,
+    trayLiftAnimation = null;
+  function organization() {
+    if (!p.internal_organization || typeof p.internal_organization !== "object")
+      p.internal_organization = { enabled: false, trays: [] };
+    if (!Array.isArray(p.internal_organization.trays)) p.internal_organization.trays = [];
+    return p.internal_organization;
+  }
+  function traysActive(shape = p) {
+    const org = shape.internal_organization;
+    return !!(org && org.enabled && org.trays && org.trays.length);
+  }
+  function changeOrganization(mutate) {
+    snapshot();
+    mutate(organization());
+    const count = organization().trays.length;
+    traySelected = Math.max(0, Math.min(traySelected, count - 1));
+    sync();
+    requestPreview();
+  }
+  function selectedTray() {
+    return organization().trays[traySelected] || null;
+  }
+  function trayValue(tray, key) {
+    return tray[key] === undefined ? TRAY_DEFAULTS[key] : tray[key];
+  }
+  function orgElement(tag, props = {}, children = []) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (k === "dataset") Object.assign(e.dataset, v);
+      else if (k in e) e[k] = v;
+      else e.setAttribute(k, v);
+    }
+    for (const child of children) e.append(child);
+    return e;
+  }
+  function orgNumber(label, value, onSet, { auto = false, step = 0.1, min = null, max = null } = {}) {
+    const input = orgElement("input", {
+      className: "ctrl-num org-num",
+      type: "number",
+      step: String(step),
+      value: value === null || value === undefined ? "" : String(value),
+      placeholder: auto ? trayText("auto") : "",
+    });
+    if (min !== null) input.min = String(min);
+    if (max !== null) input.max = String(max);
+    input.addEventListener("change", () => {
+      const raw = input.value.trim();
+      if (raw === "" && !auto) return;
+      const next = raw === "" ? null : Number(raw);
+      if (next !== null && !Number.isFinite(next)) return;
+      onSet(next);
+    });
+    return orgElement("label", { className: "ctrl-row org-row" }, [
+      orgElement("span", { className: "ctrl-label", textContent: label }),
+      orgElement("span", { className: "ctrl-val-wrap" }, [
+        input,
+        orgElement("span", { className: "ctrl-unit", textContent: "mm" }),
+      ]),
+    ]);
+  }
+  function orgCheck(label, checked, onSet) {
+    const input = orgElement("input", { type: "checkbox", checked: !!checked });
+    input.addEventListener("change", () => onSet(input.checked));
+    return orgElement("label", { className: "org-check" }, [input, orgElement("span", { textContent: label })]);
+  }
+  function orgSelect(label, value, options, onSet) {
+    const select = orgElement("select", { className: "vp-select box-select org-select" });
+    for (const option of options)
+      select.append(orgElement("option", { value: option, textContent: trayText(option) }));
+    select.value = value;
+    select.addEventListener("change", () => onSet(select.value));
+    return orgElement("label", { className: "ctrl-row org-row" }, [
+      orgElement("span", { className: "ctrl-label", textContent: label }),
+      select,
+    ]);
+  }
+  function setTrayKey(key, value) {
+    changeOrganization(() => {
+      const tray = selectedTray();
+      if (tray) tray[key] = value;
+    });
+  }
+  function renderOrganization() {
+    const body = $("org-body");
+    if (!body) return;
+    const org = organization();
+    $("org-enabled").checked = !!org.enabled;
+    document.querySelectorAll("[data-tray-text]").forEach((e) => (e.textContent = trayText(e.dataset.trayText)));
+    document.querySelectorAll("[data-tray-title]").forEach((e) => (e.textContent = trayText("title")));
+    body.replaceChildren();
+    body.hidden = !org.enabled;
+    if (!org.enabled) return;
+    const chips = orgElement("div", { className: "divider-chips org-trays" });
+    org.trays.forEach((_, index) => {
+      const chip = orgElement("button", {
+        type: "button",
+        className: "divider-chip" + (index === traySelected ? " active" : ""),
+        textContent: trayText("tray") + " " + (index + 1),
+      });
+      chip.setAttribute("aria-pressed", String(index === traySelected));
+      chip.onclick = () => {
+        traySelected = index;
+        renderOrganization();
+        render();
+      };
+      chips.append(chip);
+    });
+    const actions = orgElement("div", { className: "divider-actions" }, [
+      orgElement("button", {
+        type: "button", className: "btn btn-soft", id: "org-add", textContent: trayText("add"),
+        disabled: org.trays.length >= 4,
+        onclick: () => changeOrganization((o) => { o.trays.push({}); traySelected = o.trays.length - 1; }),
+      }),
+      orgElement("button", {
+        type: "button", className: "btn btn-soft", id: "org-duplicate", textContent: trayText("duplicate"),
+        disabled: !org.trays.length || org.trays.length >= 4,
+        onclick: () => changeOrganization((o) => {
+          const copy = clone(o.trays[traySelected]);
+          copy.elevation = null;
+          o.trays.splice(traySelected + 1, 0, copy);
+          traySelected += 1;
+        }),
+      }),
+      orgElement("button", {
+        type: "button", className: "btn btn-soft", id: "org-delete", textContent: trayText("remove"),
+        disabled: !org.trays.length,
+        onclick: () => changeOrganization((o) => o.trays.splice(traySelected, 1)),
+      }),
+    ]);
+    body.append(chips, actions);
+    const tray = selectedTray();
+    if (tray) {
+      const v = (key) => trayValue(tray, key);
+      const support = v("support");
+      body.append(
+        orgSelect(trayText("support"), support, ["ledges", "rails", "snap"], (x) => setTrayKey("support", x)),
+        orgSelect(trayText("walls"), v("support_walls"), ["all", "left_right", "front_back"], (x) => setTrayKey("support_walls", x)),
+      );
+      const numbers = [
+        ["elevation", true], ["width", true], ["length", true], ["depth", false],
+        ["wall", false], ["floor", false], ["corner_radius", false],
+        ["flange_width", false], ["flange_thickness", false],
+        ["clearance", true], ["removal_clearance", false],
+        ["ledge_width", true], ["ledge_thickness", false], ["ledge_height", true],
+      ];
+      if (support === "rails") numbers.push(["rail_travel", false]);
+      if (support === "snap") numbers.push(["snap_tabs", false], ["snap_tab_length", false], ["snap_retention", false]);
+      for (const [key, auto] of numbers)
+        body.append(orgNumber(trayText(key), v(key), (x) => setTrayKey(key, x), { auto, step: key === "snap_tabs" ? 1 : 0.1 }));
+      body.append(orgCheck(trayText("ledge_chamfer"), v("ledge_chamfer"), (x) => setTrayKey("ledge_chamfer", x)));
+      if (support === "rails")
+        body.append(orgCheck(trayText("end_stops"), v("end_stops"), (x) => setTrayKey("end_stops", x)));
+      body.append(orgElement("div", { className: "org-subhead", textContent: trayText("compartments") }));
+      const addDivider = (axis) =>
+        changeOrganization(() => {
+          const t = selectedTray();
+          if (!t) return;
+          t.dividers = Array.isArray(t.dividers) ? t.dividers : [];
+          const used = t.dividers.filter((d) => (d.axis || "x") === axis).map((d) => d.position || 0);
+          let position = 0;
+          while (used.some((u) => Math.abs(u - position) < 4)) position += 10;
+          t.dividers.push({ ...DIVIDER_DEFAULTS, axis, position });
+        });
+      body.append(orgElement("div", { className: "divider-actions" }, [
+        orgElement("button", { type: "button", className: "btn btn-soft", id: "org-add-x", textContent: trayText("addX"), onclick: () => addDivider("x") }),
+        orgElement("button", { type: "button", className: "btn btn-soft", id: "org-add-y", textContent: trayText("addY"), onclick: () => addDivider("y") }),
+      ]));
+      (tray.dividers || []).forEach((d, index) => {
+        const setDivider = (key, value) =>
+          changeOrganization(() => {
+            const t = selectedTray();
+            if (t && t.dividers[index]) t.dividers[index][key] = value;
+          });
+        const head = orgElement("div", { className: "org-divider-head" }, [
+          orgElement("span", { textContent: trayText("divider") + " " + (index + 1) + " · " + (d.axis || "x").toUpperCase() }),
+          orgElement("button", {
+            type: "button", className: "divider-chip", textContent: "×", title: trayText("removeDivider"),
+            onclick: () => changeOrganization(() => selectedTray().dividers.splice(index, 1)),
+          }),
+        ]);
+        const box = orgElement("div", { className: "org-divider" }, [
+          head,
+          orgNumber(trayText("position"), d.position ?? 0, (x) => setDivider("position", x)),
+          orgNumber(trayText("height"), d.height ?? null, (x) => setDivider("height", x), { auto: true }),
+          orgNumber(trayText("thickness"), d.thickness ?? DIVIDER_DEFAULTS.thickness, (x) => setDivider("thickness", x)),
+          orgNumber(trayText("start"), d.start ?? null, (x) => setDivider("start", x), { auto: true }),
+          orgNumber(trayText("end"), d.end ?? null, (x) => setDivider("end", x), { auto: true }),
+          orgCheck(trayText("removable"), d.removable, (x) => setDivider("removable", x)),
+          orgCheck(trayText("notch"), d.finger_notch, (x) => setDivider("finger_notch", x)),
+        ]);
+        body.append(box);
+      });
+    }
+    body.append(orgElement("div", { className: "org-subhead", textContent: trayText("view") }));
+    const viewRow = orgElement("div", { className: "org-view" });
+    for (const [key, text] of [["box", "showBox"], ["trays", "showTrays"], ["supports", "showSupports"], ["dividers", "showDividers"], ["exploded", "exploded"]])
+      viewRow.append(orgCheck(trayText(text), trayView[key], (x) => { trayView[key] = x; render(); }));
+    body.append(viewRow);
+    const lift = orgElement("input", { className: "orca-slider", type: "range", min: "0", max: "100", value: String(trayView.lift), id: "org-lift" });
+    lift.addEventListener("input", () => { trayView.lift = Number(lift.value); prepareTrayLift(); render(); });
+    body.append(orgElement("div", { className: "ctrl-row" }, [
+      orgElement("div", { className: "ctrl-top" }, [
+        orgElement("span", { className: "ctrl-label", textContent: trayText("lift") }),
+        orgElement("button", { type: "button", className: "btn btn-soft", id: "org-lift-out", textContent: "▶ " + trayText("liftOut"), onclick: () => animateTrayLift() }),
+      ]),
+      lift,
+    ]));
+    body.append(orgElement("p", { className: "helper-note", textContent: trayText("help") }));
+  }
+  function prepareTrayLift() {
+    // A tray can only leave once the lid is out of the way.
+    const open = $("open");
+    if (trayView.lift > 0 && !open.disabled && Number(open.value) < Number(open.max)) {
+      open.value = open.max;
+      openingLabel();
+    }
+  }
+  function animateTrayLift() {
+    const start = performance.now(),
+      from = trayView.lift,
+      to = from >= 100 ? 0 : 100;
+    trayLiftAnimation = { start, from, to };
+    const step = (now) => {
+      if (!trayLiftAnimation) return;
+      const k = Math.min(1, (now - start) / 1400);
+      trayView.lift = from + (to - from) * (k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2);
+      prepareTrayLift();
+      if ($("org-lift")) $("org-lift").value = String(trayView.lift);
+      render();
+      if (k < 1) requestAnimationFrame(step);
+      else trayLiftAnimation = null;
+    };
+    requestAnimationFrame(step);
+  }
+  function trayCategory(part) {
+    if (part === "supports") return "supports";
+    if (part.startsWith("tray_")) return part.includes("_divider_") ? "dividers" : "trays";
+    return "box";
+  }
+  function trayHidden(mesh) {
+    if (!mesh) return false;
+    return !trayView[trayCategory(mesh.part)];
+  }
+  function trayOffsetZ(part) {
+    if (!part.startsWith("tray_")) return 0;
+    const shape = typeof meshParams === "undefined" ? p : meshParams;
+    const index = Number(part.split("_")[1]) - 1;
+    const info = (INITIAL.trays || [])[index];
+    const lift = info ? info.lift : shape.height_z;
+    let z = (trayView.lift / 100) * lift;
+    if (trayView.exploded) {
+      const count = (INITIAL.trays || []).length || 1;
+      z += (count - index) * (shape.height_z * 0.55 + 10);
+      if (part.includes("_divider_")) z += shape.height_z * 0.3 + 6;
+    }
+    return z;
+  }
+  function lidExplodeZ(part) {
+    if (!trayView.exploded || !traysActive(typeof meshParams === "undefined" ? p : meshParams)) return 0;
+    if (part.startsWith("tray_") || part === "base" || part === "supports") return 0;
+    const shape = typeof meshParams === "undefined" ? p : meshParams;
+    const count = (INITIAL.trays || []).length || 1;
+    return (count + 1) * (shape.height_z * 0.55 + 10) + shape.height_z * 0.4;
+  }
+  $("org-enabled").addEventListener("change", () =>
+    changeOrganization((o) => {
+      o.enabled = $("org-enabled").checked;
+      if (o.enabled && !o.trays.length) o.trays.push({});
+    }),
+  );
+  function trayPencilInfo() {
+    if (!traysActive(shapeParams())) return null;
+    const info = (INITIAL.trays || [])[traySelected];
+    return info ? { ...info, part: "tray_" + (traySelected + 1) } : null;
+  }
+  function pencilHides(mesh) {
+    const tray = trayPencilInfo();
+    if (tray) return !(mesh.part === tray.part || mesh.part.startsWith(tray.part + "_"));
+    return mesh.part !== "base" && meshes.some((m) => m.part === "base");
+  }
+  // On a tray, a drag adds a divider spanning the stroke (to a wall when the
+  // stroke ends near it); a tap removes the nearest tray divider.
+  function trayStroke(stroke, info) {
+    const tray = selectedTray();
+    if (!tray) return;
+    const dx = stroke.cur.x - stroke.start.x,
+      dy = stroke.cur.y - stroke.start.y;
+    const list = Array.isArray(tray.dividers) ? tray.dividers : [];
+    if (Math.hypot(dx, dy) < 4) {
+      let best = -1, distance = Infinity;
+      list.forEach((d, i) => {
+        const coord = d.axis === "y" ? stroke.start.y : stroke.start.x;
+        const along = d.axis === "y" ? stroke.start.x : stroke.start.y;
+        const lo = d.start ?? -Infinity, hi = d.end ?? Infinity;
+        const gap = Math.abs(coord - (d.position || 0));
+        if (along >= lo - 3 && along <= hi + 3 && gap < 4 && gap < distance) {
+          best = i;
+          distance = gap;
+        }
+      });
+      if (best >= 0) changeOrganization(() => selectedTray().dividers.splice(best, 1));
+      return;
+    }
+    const axis = Math.abs(dx) >= Math.abs(dy) ? "y" : "x",
+      position = Math.round(axis === "x" ? stroke.start.x : stroke.start.y),
+      span = axis === "x" ? info.iy : info.ix,
+      a = axis === "x" ? stroke.start.y : stroke.start.x,
+      b = axis === "x" ? stroke.cur.y : stroke.cur.x,
+      lo = Math.min(a, b), hi = Math.max(a, b);
+    const start = lo < -span + 6 ? null : Math.round(lo),
+      end = hi > span - 6 ? null : Math.round(hi);
+    changeOrganization(() => {
+      const t = selectedTray();
+      t.dividers = Array.isArray(t.dividers) ? t.dividers : [];
+      t.dividers.push({ ...DIVIDER_DEFAULTS, axis, position, start, end });
+    });
+  }
+  organizationReady = true;
+  renderOrganization();
   // ---- Dividers: compartment steppers, chips and the pencil tool ----
   const DIVIDER_TEXT = {
     draw: ["Draw", "Desenhar"],
@@ -4252,11 +4670,13 @@ function localeFormat(english, portuguese, values) {
         (i) =>
           -a.z[i] + nx * a.tanHalf * a.aspect * a.x[i] + ny * a.tanHalf * a.y[i],
       );
-    const floorZ =
-      (shape.style === "stackable_bin" ? shape.stack_foot_height || 0 : 0) +
-      shape.floor_thickness;
+    const tray = (typeof organizationReady !== "undefined" && organizationReady) ? trayPencilInfo() : null;
+    const floorZ = tray
+      ? tray.z_floor
+      : (shape.style === "stackable_bin" ? shape.stack_foot_height || 0 : 0) +
+        shape.floor_thickness;
     const origin = transformPoint(
-      partTransform("base", openingFraction(), base.preview_offset),
+      partTransform(tray ? tray.part : "base", openingFraction(), base.preview_offset),
       0,
       0,
       floorZ,
@@ -4267,8 +4687,8 @@ function localeFormat(english, portuguese, values) {
     const x = lastFrame.eye[0] + t * dir[0] - origin[0],
       y = lastFrame.eye[1] + t * dir[1] - origin[1];
     if (
-      Math.abs(x) > shape.width_x / 2 - shape.wall_thickness ||
-      Math.abs(y) > shape.depth_y / 2 - shape.wall_thickness
+      Math.abs(x) > (tray ? tray.ix : shape.width_x / 2 - shape.wall_thickness) ||
+      Math.abs(y) > (tray ? tray.iy : shape.depth_y / 2 - shape.wall_thickness)
     )
       return null;
     return { x, y, origin };
@@ -4321,6 +4741,8 @@ function localeFormat(english, portuguese, values) {
     };
   }
   function commitStroke(stroke) {
+    const tray = (typeof organizationReady !== "undefined" && organizationReady) ? trayPencilInfo() : null;
+    if (tray) return trayStroke(stroke, tray);
     const line = strokeLine(stroke);
     if (!line) return;
     const values = p[line.key] || [];
@@ -4661,6 +5083,7 @@ function localeFormat(english, portuguese, values) {
       INITIAL.print_bounds = m.print_bounds || null;
       INITIAL.latch_motion = m.latch_motion || null;
       INITIAL.preview_mode = m.preview_mode || "assembly";
+      INITIAL.trays = m.trays || [];
       if (!m.geometry_key || m.geometry_key !== meshRevisionKey) {
         loadMeshes(m.meshes, false);
         meshRevisionKey = m.geometry_key || null;
@@ -5201,8 +5624,13 @@ function localeFormat(english, portuguese, values) {
   }
   function partTransform(part, opening = openingFraction(), offset = null) {
     const shape = typeof meshParams === "undefined" ? p : meshParams;
-    const frame = translateM(...(offset || [0, 0, 0]));
+    const base = offset || [0, 0, 0];
+    const explode = (typeof organizationReady !== "undefined" && organizationReady) ? lidExplodeZ(part) : 0;
+    const frame = translateM(base[0], base[1], base[2] + explode);
     if (INITIAL.preview_mode === "calibration") return frame;
+    // Suspended trays lift straight out of the enclosure (and apart when exploded).
+    if ((typeof organizationReady !== "undefined" && organizationReady) && part.startsWith("tray_"))
+      return mult(frame, translateM(0, 0, trayOffsetZ(part)));
     if (shape.style === "snap_latch")
       return mult(
         frame,
@@ -5254,8 +5682,9 @@ function localeFormat(english, portuguese, values) {
     const lo = [Infinity, Infinity, Infinity],
       hi = [-Infinity, -Infinity, -Infinity];
     for (const mesh of meshes) {
-      if (typeof pencil !== "undefined" && pencil && mesh.part !== "base" && meshes.some((m) => m.part === "base"))
+      if (typeof pencil !== "undefined" && pencil && (typeof pencilHides === "function" ? pencilHides(mesh) : mesh.part !== "base" && meshes.some((m) => m.part === "base")))
         continue;
+      if ((typeof organizationReady !== "undefined" && organizationReady) && trayHidden(mesh)) continue;
       const m = partTransform(mesh.part, opening, mesh.preview_offset),
         b = mesh.bounds;
       for (const x of [b.min[0], b.max[0]])
@@ -5513,11 +5942,24 @@ function localeFormat(english, portuguese, values) {
   function updateHud(b) {
     if (!b) return;
     if (meshParams.style === "snap_latch") updateLatchMotionStatus();
+    // A lifted or exploded tray is a viewing pose, not a printed dimension.
+    const posed =
+      typeof organizationReady !== "undefined" &&
+      organizationReady &&
+      (trayView.lift > 0 || trayView.exploded);
+    let fitBounds = b;
+    if (posed) {
+      const saved = { lift: trayView.lift, exploded: trayView.exploded };
+      trayView.lift = 0;
+      trayView.exploded = false;
+      fitBounds = sceneBounds() || b;
+      Object.assign(trayView, saved);
+    }
     const h = currentPrinter(),
       printSize =
         meshParams.style === "clamshell_pip" && INITIAL.print_bounds?.size
           ? INITIAL.print_bounds.size
-          : b.size,
+          : fitBounds.size,
       fits =
         printSize[0] <= h.bed_x &&
         printSize[1] <= h.bed_y &&
@@ -5577,8 +6019,9 @@ function localeFormat(english, portuguese, values) {
       MATERIAL_PRESETS.emerald_silk;
     for (const m of meshes) {
       // While drawing dividers only the base is shown, so the floor is visible.
-      if (typeof pencil !== "undefined" && pencil && m.part !== "base" && meshes.some((x) => x.part === "base"))
+      if (typeof pencil !== "undefined" && pencil && (typeof pencilHides === "function" ? pencilHides(m) : m.part !== "base" && meshes.some((x) => x.part === "base")))
         continue;
+      if ((typeof organizationReady !== "undefined" && organizationReady) && trayHidden(m)) continue;
       const model = partTransform(m.part, openingFraction(), m.preview_offset);
       gl.useProgram(program);
       gl.uniformMatrix4fv(
@@ -5596,7 +6039,11 @@ function localeFormat(english, portuguese, values) {
         uniformLocation(program, "u_baseColor"),
         m.color && /^#[0-9a-f]{6}$/i.test(m.color)
           ? [1, 3, 5].map((i) => parseInt(m.color.slice(i, i + 2), 16) / 255)
-          : m.part === "lid" ? mat.saucer : mat.base,
+          : m.part === "supports"
+            ? [1.0, 0.7, 0.18]
+            : m.part === "lid" || m.part.startsWith("tray_")
+              ? mat.saucer
+              : mat.base,
       );
       if (m.role === "text_overlay") {
         gl.enable(gl.POLYGON_OFFSET_FILL);
@@ -7356,6 +7803,8 @@ def get_studio_html(
     ctx = copy.deepcopy(initial_context) if isinstance(initial_context, dict) else {}
     ctx["params"] = normalize_params(ctx.get("params"))
     ctx.setdefault("presets", BUILTIN_PRESETS)
+    ctx["tray_defaults"] = TRAY_DEFAULTS
+    ctx["tray_divider_defaults"] = DIVIDER_DEFAULTS
     ctx["mode"] = "dock" if str(mode).strip().lower() == "dock" else "page"
     lang = normalize_language(ctx.get("lang") or ctx["params"].get("lang", "pt"))
     theme = (

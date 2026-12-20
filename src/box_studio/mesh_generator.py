@@ -2123,6 +2123,15 @@ def generate_box_mesh(
     print_orientation: bool = False,
 ) -> MeshData:
     p = normalize_params(raw)
+    if part.startswith("tray_"):
+        # Internal Organization components (trays, removable dividers).
+        from .tray_geometry import generate_tray_part
+
+        errors = validate_params(p)
+        if errors:
+            raise ValueError("\n".join(errors))
+        mesh = generate_tray_part(p, part)
+        return orient_mesh_for_print(mesh, p, part) if print_orientation else mesh
     if p["style"] == "rugged_box":
         errors = validate_params(p)
         if errors:
@@ -2133,6 +2142,10 @@ def generate_box_mesh(
         mesh = _analytic_profile_mesh(p, part)
         if mesh is None:
             mesh = mesh_field(field, bounds, hints, part)
+    if part == "base" and p.get("internal_organization", {}).get("enabled"):
+        from .tray_geometry import weld_tray_supports
+
+        mesh = weld_tray_supports(mesh, p)
     return orient_mesh_for_print(mesh, p, part) if print_orientation else mesh
 
 
@@ -2155,6 +2168,10 @@ def orient_mesh_for_print(mesh: MeshData, raw: dict[str, Any], part: str) -> Mes
         triangles = triangles[:, [0, 2, 1]]
     if part == "pin":
         verts = verts[:, [1, 2, 0]]
+    if part.startswith("tray_") and "_divider_" in part:
+        # Removable divider plates print lying flat; the swap keeps handedness.
+        verts = verts[:, [2, 1, 0]] if "_divider_x_" in part else verts[:, [0, 2, 1]]
+        triangles = triangles[:, [0, 2, 1]]
     verts[:, 2] -= verts[:, 2].min()
     copy = MeshData(
         verts,
@@ -2342,9 +2359,18 @@ def collect_target_meshes(
         parts.append("gasket")
     if not parts:
         raise ValueError(f"Unknown export target: {target}")
-    return [
+    result = [
         (names[part][lang == "en"], generate(p, part, not assembled)) for part in parts
     ]
+    if "base" in parts:
+        # Suspended trays and removable dividers are separate printable parts.
+        from .internal_trays import tray_part_names
+
+        result.extend(
+            (name, generate(p, part, not assembled))
+            for part, name in tray_part_names(p)
+        )
+    return result
 
 
 def topology_report(mesh: MeshData) -> dict[str, Any]:
