@@ -210,6 +210,14 @@
     "ui:latchesEngaged::Latches engaged · lid closed": "Latches engaged · lid closed",
     "ui:sealing::TPU gasket": "TPU gasket",
     "ui:gasketOnly::TPU gasket": "TPU gasket",
-    "ui:lid::Lid thickness": "Lid thickness"
+    "ui:lid::Lid thickness": "Lid thickness",
+    "ui:dividers::Draw": "Draw",
+    "ui:dividers::Draw dividers on the preview": "Draw dividers on the preview",
+    "ui:dividers::Compartments along X": "Compartments along X",
+    "ui:dividers::Compartments along Y": "Compartments along Y",
+    "ui:dividers::Clear": "Clear",
+    "ui:dividers::Remove": "Remove",
+    "ui:dividers::Use +/− for equal compartments, or ✎ Draw and drag across the box floor in the 3D preview or the top view. A stroke along X adds a Y divider; a stroke along Y adds an X divider. Tap a divider to remove it. Esc stops drawing.": "Use +/− for equal compartments, or ✎ Draw and drag across the box floor in the 3D preview or the top view. A stroke along X adds a Y divider; a stroke along Y adds an X divider. Tap a divider to remove it. Esc stops drawing.",
+    "ui:dividers::Drawing dividers: drag across the floor. Esc or ✎ to stop.": "Drawing dividers: drag across the floor. Esc or ✎ to stop."
   }
 }

@@ -47,6 +47,13 @@ O wheel universal contém os módulos e recursos separados e evita analisar gran
 Para desenvolver ou reconstruir, na raiz deste repositório:
 
 ```console
+./build.sh
+./build.sh --test
+```
+
+O script encontra Python 3.12+, confere o NumPy e gera os pacotes em `dist/` sem alterar o OrcaSlicer. Use `./build.sh --install` para copiar o plugin para a pasta local. Equivalente direto:
+
+```console
 python -B scripts/build_and_install.py --no-install
 python -B -W error -m unittest discover -s tests -v
 ```

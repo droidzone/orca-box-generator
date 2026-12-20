@@ -261,8 +261,15 @@ def validate_params(p: dict[str, Any]) -> list[str]:
             errors.append("Caixa SnapLock: parede de 2.1 a 4 mm e fundo de 1.5 a 4 mm / use 2.1–4 mm walls and a 1.5–4 mm floor.")
         if p["fit_clearance"] > 0.30:
             errors.append("Caixa SnapLock: use folga de 0.10 a 0.30 mm / use 0.10–0.30 mm clearance.")
-        if any(p[key] for key in ("standoffs", "cutouts", "dividers_x", "dividers_y", "gasket_enabled")):
-            errors.append("Caixa SnapLock: remova torres, recortes, divisórias e junta para usar este modelo básico / remove posts, cutouts, dividers and gasket for this standard design.")
+        if any(p[key] for key in ("standoffs", "cutouts", "gasket_enabled")):
+            errors.append("Caixa SnapLock: remova torres, recortes e junta para usar este modelo básico / remove posts, cutouts and gasket for this standard design.")
+        # Dividers must meet the straight inner walls, clear of the rounded corners.
+        for axis, span, label in (("dividers_x", w, "X"), ("dividers_y", d, "Y")):
+            limit = span / 2 - r - 0.5 - t / 2
+            if any(abs(v) > limit for v in p[axis]):
+                errors.append(
+                    f"Caixa SnapLock: mantenha as divisórias {label} entre ±{max(limit, 0):.1f} mm, longe dos cantos arredondados / keep {label} dividers within ±{max(limit, 0):.1f} mm, clear of the rounded corners."
+                )
         if p["export_target"] in ("gasket", "fit_test_kit"):
             errors.append("Caixa SnapLock: exporte as peças reais para testar os encaixes / export the actual parts to test the joints.")
     if p["style"] == "clamshell_pip":

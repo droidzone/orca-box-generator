@@ -42,6 +42,25 @@ def rugged_dimensions(p: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+# Dividers stop below the V rim so the lid closes over them without contact.
+RUGGED_DIVIDER_TOP_GAP = 1.0
+# Dividers stay on the straight inner walls, clear of the rounded corners.
+RUGGED_DIVIDER_CORNER_MARGIN = 0.5
+
+
+def rugged_divider_layout(p: dict[str, Any]) -> dict[str, Any]:
+    """Divider walls: wall-thick, floor to just under the rim, wall to wall."""
+    q = rugged_dimensions(p)
+    return {
+        "x": sorted(float(v) for v in p.get("dividers_x") or []),
+        "y": sorted(float(v) for v in p.get("dividers_y") or []),
+        "half": q["wall"] / 2,
+        "top": q["base_height"] - RUGGED_DIVIDER_TOP_GAP,
+        "limit_x": q["width"] / 2 - q["radius"] - RUGGED_DIVIDER_CORNER_MARGIN,
+        "limit_y": q["depth"] / 2 - q["radius"] - RUGGED_DIVIDER_CORNER_MARGIN,
+    }
+
+
 def rugged_hinge_geometry(p: dict[str, Any]) -> dict[str, Any]:
     q = rugged_dimensions(p)
     return {
@@ -247,11 +266,13 @@ def _body_builder(
             stops,
         )
 
+    divided = part == "base" and bool(p.get("dividers_x") or p.get("dividers_y"))
     out = [loop(s, z) for z, s in outer]
     ins = [loop(s, z) for z, s in inner]
     builder = _SurfaceBuilder()
     builder.disk(out[0], True)
-    builder.disk(ins[0])
+    if not divided:
+        builder.disk(ins[0])
     for a, b in zip(out, out[1:]):
         for k in range(len(a)):
             j = (k + 1) % len(a)
@@ -304,14 +325,194 @@ def _body_builder(
                     builder.quad(*polygon)
                 else:
                     builder.disk(polygon)
-    for a, b in zip(ins, ins[1:]):
-        builder.join(a, b, True)
+    if divided:
+        _append_divided_cavity(builder, p, inner, n, stops, ins[-1])
+    else:
+        for a, b in zip(ins, ins[1:]):
+            builder.join(a, b, True)
     rim_loops = [loop(s, z) for s, z in rim]
     for a, b in zip(rim_loops, rim_loops[1:]):
         builder.join(a, b)
     if part == "lid":
         builder.faces = [face[::-1] for face in builder.faces]
     return builder
+
+
+def _convex_face(builder, points, normal):
+    """Fan a convex planar polygon, ordered by angle, facing ``normal``."""
+    from .mesh_generator import np
+
+    pts = np.asarray(points, dtype=float)
+    normal = np.asarray(normal, dtype=float)
+    u = np.cross(normal, [1.0, 0.0, 0.0] if abs(normal[0]) < 0.9 else [0.0, 1.0, 0.0])
+    v = np.cross(normal, u)
+    center = pts.mean(axis=0)
+    rel = pts - center
+    order = np.argsort(np.arctan2(rel @ v, rel @ u))
+    builder.disk([pts[i] for i in order])
+
+
+def _append_divided_cavity(builder, p, inner, n, stops, top_loop):
+    """Inner floor and walls of a base split into compartments by dividers.
+
+    Each divider is welded into the shell: the floor becomes one convex patch
+    per compartment, the inner walls open where a divider meets them, and the
+    divider ends follow the internal chamfer exactly. No solids overlap.
+    """
+    from .mesh_generator import _rectangle_loop, np
+
+    q = rugged_dimensions(p)
+    lay = rugged_divider_layout(p)
+    xs, ys, half = lay["x"], lay["y"], lay["half"]
+    w, d, r = q["width"], q["depth"], q["radius"]
+    ex, ey = w / 2 - r, d / 2 - r
+    top = float(np.float32(lay["top"]))
+    f = inner[0][0]
+    div_stops = {k: list(v) for k, v in stops.items()}
+    for side, values, extent in ((0, xs, ex), (2, xs, ex), (1, ys, ey), (3, ys, ey)):
+        fractions = list(div_stops.get(side, [0.0, 1.0]))
+        for value in values:
+            for c in (value - half, value + half):
+                fractions.append(
+                    (c + extent) / (2 * extent)
+                    if side in (0, 1)
+                    else (extent - c) / (2 * extent)
+                )
+        merged = []
+        for u in sorted(fractions):
+            if not merged or u - merged[-1] > 1e-9:
+                merged.append(u)
+        div_stops[side] = merged
+    profile = list(inner[:-1]) + [(top, inner[-1][1])]
+    levels = [
+        _rectangle_loop(w - 2 * s, d - 2 * s, r - s, z, n, div_stops)
+        for z, s in profile
+    ]
+
+    def wall_point(loop, side, c):
+        """The loop node on a straight inner wall at coordinate ``c``."""
+        along, across = (0, 1) if side in (0, 2) else (1, 0)
+        sign = -1 if side in (0, 3) else 1
+        hits = [
+            pt
+            for pt in loop
+            if abs(pt[along] - c) < 1e-6 and pt[across] * sign > 0
+        ]
+        return max(hits, key=lambda pt: pt[across] * sign)
+
+    def wall_points(loop, side, lo, hi):
+        """Every loop node on a straight inner wall between ``lo`` and ``hi``."""
+        along, across = (0, 1) if side in (0, 2) else (1, 0)
+        sign = -1 if side in (0, 3) else 1
+        wall = max(pt[across] * sign for pt in loop)
+        return [
+            pt
+            for pt in loop
+            if abs(pt[across] * sign - wall) < 1e-6
+            and lo - 1e-6 <= pt[along] <= hi + 1e-6
+        ]
+
+    def segments(values):
+        """Open intervals between divider footprints, None meaning a wall."""
+        edges = [None] + [v for c in values for v in (c - half, c + half)] + [None]
+        return list(zip(edges[::2], edges[1::2]))
+
+    # Floor: one convex patch per compartment.
+    floor = levels[0]
+    for xa, xb in segments(xs):
+        for ya, yb in segments(ys):
+            lo_x = -np.inf if xa is None else xa - 1e-6
+            hi_x = np.inf if xb is None else xb + 1e-6
+            lo_y = -np.inf if ya is None else ya - 1e-6
+            hi_y = np.inf if yb is None else yb + 1e-6
+            pts = [
+                pt
+                for pt in floor
+                if lo_x <= pt[0] <= hi_x and lo_y <= pt[1] <= hi_y
+            ]
+            pts += [
+                (cx, cy, f)
+                for cx in (xa, xb)
+                if cx is not None
+                for cy in (ya, yb)
+                if cy is not None
+            ]
+            _convex_face(builder, pts, (0, 0, 1))
+
+    # Divider side faces, split where perpendicular dividers cross them.
+    for values, others, axis, walls in ((xs, ys, 0, (0, 2)), (ys, xs, 1, (3, 1))):
+        for value in values:
+            for c, sign in ((value - half, -1), (value + half, 1)):
+                normal = [0.0, 0.0, 0.0]
+                normal[axis] = sign
+                for a, b in segments(others):
+                    pts = []
+                    for end, side in ((a, walls[0]), (b, walls[1])):
+                        if end is None:
+                            pts += [wall_point(loop, side, c) for loop in levels]
+                        else:
+                            for z in (f, top):
+                                pt = [0.0, 0.0, z]
+                                pt[axis], pt[1 - axis] = c, end
+                                pts.append(tuple(pt))
+                    _convex_face(builder, pts, normal)
+
+    # Divider tops. X dividers own the crossing squares.
+    top_level = levels[-1]
+    for values, others, axis, walls, owns_crossings in (
+        (xs, ys, 0, (0, 2), True),
+        (ys, xs, 1, (3, 1), False),
+    ):
+        for value in values:
+            edges = [None] + [v for c in others for v in (c - half, c + half)] + [None]
+            pieces = list(zip(edges, edges[1:]))
+            if not owns_crossings:
+                pieces = pieces[::2]
+            for a, b in pieces:
+                pts = []
+                for end, side in ((a, walls[0]), (b, walls[1])):
+                    if end is None:
+                        # Include fitting seams that split the wall edge here.
+                        pts += wall_points(top_level, side, value - half, value + half)
+                        continue
+                    for c in (value - half, value + half):
+                        pt = [0.0, 0.0, top]
+                        pt[axis], pt[1 - axis] = c, end
+                        pts.append(tuple(pt))
+                _convex_face(builder, pts, (0, 0, 1))
+
+    # Inner walls below the divider tops, open across every divider end.
+    def covered(a, b):
+        if abs(a[1] - b[1]) < 1e-9 and abs(a[0] - b[0]) > 1e-9:
+            mid = (a[0] + b[0]) / 2
+            return any(v - half < mid < v + half for v in xs)
+        if abs(a[0] - b[0]) < 1e-9 and abs(a[1] - b[1]) > 1e-9:
+            mid = (a[1] + b[1]) / 2
+            return any(v - half < mid < v + half for v in ys)
+        return False
+
+    for a, b in zip(levels, levels[1:]):
+        for k in range(len(a)):
+            j = (k + 1) % len(a)
+            if not covered(a[k], a[j]):
+                builder.quad(a[k], a[j], b[j], b[k], True)
+
+    # Above the dividers the wall is whole: zip the split loop to the rim loop.
+    lower = levels[-1]
+    index = {}
+    for i, pt in enumerate(lower):
+        index.setdefault((round(float(pt[0]), 6), round(float(pt[1]), 6)), i)
+    marks = [index[(round(float(pt[0]), 6), round(float(pt[1]), 6))] for pt in top_loop]
+    count = len(lower)
+    for i, start in enumerate(marks):
+        j = (i + 1) % len(marks)
+        stop = marks[j]
+        k = start
+        while k != stop:
+            nxt = (k + 1) % count
+            builder.triangle(lower[k], lower[nxt], top_loop[i], True)
+            k = nxt
+        builder.triangle(lower[stop], top_loop[j], top_loop[i], True)
 
 
 def _generate_body_mesh(p, part):
@@ -342,6 +543,30 @@ def _body_field(p, part):
         cavity_inset = np.maximum(t, (k - z) / math.sqrt(3) + t * 2 / math.sqrt(3))
         cavity = np.maximum(radial + cavity_inset, f - z)
         return np.maximum(exterior, -cavity)
+
+    return field
+
+
+def _divider_field(p):
+    """Divider walls clipped to the cavity, so they meet the chamfer exactly."""
+    from .mesh_generator import np, _round2
+
+    q = rugged_dimensions(p)
+    lay = rugged_divider_layout(p)
+    if not (lay["x"] or lay["y"]):
+        return None
+    t, f, k = q["wall"], q["floor"], q["bevel_height"]
+
+    def field(points):
+        x, y, z = np.asarray(points).T
+        radial = _round2(x, y, q["width"] / 2, q["depth"] / 2, q["radius"])
+        cavity_inset = np.maximum(t, (k - z) / math.sqrt(3) + t * 2 / math.sqrt(3))
+        walls = [np.abs(x - v) - lay["half"] for v in lay["x"]]
+        walls += [np.abs(y - v) - lay["half"] for v in lay["y"]]
+        slab = np.minimum.reduce(walls)
+        return np.maximum.reduce(
+            (slab, radial + cavity_inset, z - lay["top"], f - 1 - z)
+        )
 
     return field
 
@@ -1159,6 +1384,9 @@ def rugged_part_field(p, part):
         else [_rear_lid_field(p, center) for center in q["fitting_centers"]]
     )
     front, cut = front_fittings_field(p, part), front_socket_field(p, part)
+    dividers = _divider_field(p) if part == "base" else None
+    if dividers is not None:
+        rear = [*rear, dividers]
 
     def field(points):
         solid = np.minimum.reduce(
@@ -1205,7 +1433,14 @@ def rugged_part_field(p, part):
         h + lh,
     ]
     circles = []
+    if part == "base" and (params["dividers_x"] or params["dividers_y"]):
+        lay = rugged_divider_layout(params)
+        levels.append(lay["top"])
     planes = [[], [], list(levels)]
+    if part == "base":
+        for axis, key in ((0, "dividers_x"), (1, "dividers_y")):
+            for v in params[key]:
+                planes[axis].extend([v - t / 2, v + t / 2])
     cy = d / 2 + 4.75
     for center in q["fitting_centers"]:
         planes[0].extend(

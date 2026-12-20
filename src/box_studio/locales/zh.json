@@ -210,6 +210,14 @@
     "ui:latchesEngaged::Latches engaged · lid closed": "卡扣已扣合 · 盖子已关闭",
     "ui:sealing::TPU gasket": "TPU 密封",
     "ui:gasketOnly::TPU gasket": "TPU 密封垫",
-    "ui:lid::Lid thickness": "盖子厚度"
+    "ui:lid::Lid thickness": "盖子厚度",
+    "ui:dividers::Draw": "绘制",
+    "ui:dividers::Draw dividers on the preview": "在预览中绘制隔板",
+    "ui:dividers::Compartments along X": "X 方向隔间数",
+    "ui:dividers::Compartments along Y": "Y 方向隔间数",
+    "ui:dividers::Clear": "清除",
+    "ui:dividers::Remove": "移除",
+    "ui:dividers::Use +/− for equal compartments, or ✎ Draw and drag across the box floor in the 3D preview or the top view. A stroke along X adds a Y divider; a stroke along Y adds an X divider. Tap a divider to remove it. Esc stops drawing.": "用 +/− 生成等分隔间，或点 ✎ 绘制，然后在 3D 预览或俯视图中沿盒底拖动。沿 X 方向的笔画添加 Y 隔板，沿 Y 方向添加 X 隔板。点击隔板可将其移除。按 Esc 停止绘制。",
+    "ui:dividers::Drawing dividers: drag across the floor. Esc or ✎ to stop.": "正在绘制隔板：在盒底拖动。按 Esc 或 ✎ 停止。"
   }
 }

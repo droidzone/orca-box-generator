@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "orca-box-generator"
-version = "1.4.5"
+version = "1.4.5a"
 description = "Offline parametric Box & Enclosure Studio for OrcaSlicer"
 readme = "README.md"
 requires-python = ">=3.12"
 license = {text = "MIT"}
-authors = [{name = "Orca Box Studio"}]
+authors = [{name = "Joel G Mathew"}]
 dependencies = ["numpy>=1.26"]
 
 [tool.setuptools.packages.find]
@@ -22,5 +22,5 @@ box_studio = ["icon.svg", "preset_meshes/*.npz", "locales/*.json"]
 id = "orca-box-studio"
 name = "Orca Box Studio"
 description = "Parametric storage bins, latching cases, enclosures and fit calibration"
-author = "Orca Box Studio"
+author = "Joel G Mathew"
 version = "1.4.5"

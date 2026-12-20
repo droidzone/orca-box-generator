@@ -205,6 +205,14 @@
     "Rugged": "Robust",
     "Sliding": "Schiebedeckel",
     "Screw": "Schraubdeckel",
-    "Off": "Aus"
+    "Off": "Aus",
+    "ui:dividers::Draw": "Zeichnen",
+    "ui:dividers::Draw dividers on the preview": "Trennwände in der Vorschau zeichnen",
+    "ui:dividers::Compartments along X": "Fächer entlang X",
+    "ui:dividers::Compartments along Y": "Fächer entlang Y",
+    "ui:dividers::Clear": "Leeren",
+    "ui:dividers::Remove": "Entfernen",
+    "ui:dividers::Use +/− for equal compartments, or ✎ Draw and drag across the box floor in the 3D preview or the top view. A stroke along X adds a Y divider; a stroke along Y adds an X divider. Tap a divider to remove it. Esc stops drawing.": "Mit +/− gleich große Fächer anlegen oder ✎ Zeichnen wählen und in der 3D-Vorschau oder Draufsicht über den Boxboden ziehen. Ein Strich entlang X ergibt eine Y-Trennwand, entlang Y eine X-Trennwand. Tippe auf eine Trennwand, um sie zu entfernen. Esc beendet das Zeichnen.",
+    "ui:dividers::Drawing dividers: drag across the floor. Esc or ✎ to stop.": "Trennwände zeichnen: über den Boden ziehen. Esc oder ✎ zum Beenden."
   }
 }

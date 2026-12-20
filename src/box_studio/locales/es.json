@@ -205,6 +205,14 @@
     "Rugged": "Reforzada",
     "Sliding": "Deslizante",
     "Screw": "Atornillada",
-    "Off": "Sin corte"
+    "Off": "Sin corte",
+    "ui:dividers::Draw": "Dibujar",
+    "ui:dividers::Draw dividers on the preview": "Dibujar divisores en la vista previa",
+    "ui:dividers::Compartments along X": "Compartimentos en X",
+    "ui:dividers::Compartments along Y": "Compartimentos en Y",
+    "ui:dividers::Clear": "Borrar",
+    "ui:dividers::Remove": "Quitar",
+    "ui:dividers::Use +/− for equal compartments, or ✎ Draw and drag across the box floor in the 3D preview or the top view. A stroke along X adds a Y divider; a stroke along Y adds an X divider. Tap a divider to remove it. Esc stops drawing.": "Usa +/− para compartimentos iguales, o ✎ Dibujar y arrastra sobre el fondo de la caja en la vista 3D o la vista superior. Un trazo a lo largo de X añade un divisor Y; a lo largo de Y, un divisor X. Toca un divisor para quitarlo. Esc termina el dibujo.",
+    "ui:dividers::Drawing dividers: drag across the floor. Esc or ✎ to stop.": "Dibujando divisores: arrastra sobre el fondo. Esc o ✎ para terminar."
   }
 }
