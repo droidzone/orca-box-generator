@@ -53,6 +53,9 @@ MODULE_ORDER: list[str] = [
     "presets_catalog.py",
     "preset_mesh_index.py",
     "preset_mesh_cache.py",
+    "typography_fonts.py",
+    "typography_geometry.py",
+    "typography.py",
     "studio_ui.py",
     "linux_ipc.py",
     "plugin_main.py",
@@ -348,6 +351,18 @@ def _read_language_resources() -> tuple[dict, dict[str, bytes]]:
     return packs, resources
 
 
+FONT_RESOURCE_FILES = ("Roboto-Regular.ttf", "Roboto-Bold.ttf", "OFL-Roboto.txt")
+
+
+def _read_font_resources() -> dict[str, bytes]:
+    """Bundled typography fonts (OFL), shipped beside the modules and embedded in the .py."""
+    folder = SRC_PKG_DIR / "fonts"
+    missing = [name for name in FONT_RESOURCE_FILES if not (folder / name).is_file()]
+    if missing:
+        raise FileNotFoundError(f"Missing bundled font file(s) in {folder}: {missing}")
+    return {name: (folder / name).read_bytes() for name in FONT_RESOURCE_FILES}
+
+
 def build_bundle() -> Path:
     """Compile all `src/box_studio/*.py` modules into `dist/orca_box_generator.py`."""
     missing = [m for m in MODULE_ORDER if not (SRC_PKG_DIR / m).is_file()]
@@ -391,6 +406,14 @@ def build_bundle() -> Path:
                 raise ValueError("Language pack embedding marker must occur exactly once.")
             src = src.replace(marker, "_BUNDLED_LANGUAGE_PACKS = json.loads(zlib.decompress(base64.b85decode(" +
                               repr(language_data) + ")).decode('utf-8'))")
+        if mod_file == "typography_fonts.py":
+            marker = "_BUNDLED_FONT_DATA: dict[str, bytes] = {}"
+            if src.count(marker) != 1:
+                raise ValueError("Font embedding marker must occur exactly once.")
+            fonts = {name: base64.b85encode(zlib.compress(data, 9)).decode("ascii")
+                     for name, data in _read_font_resources().items() if name.endswith(".ttf")}
+            src = src.replace(marker, "_BUNDLED_FONT_DATA: dict[str, bytes] = {_n: __import__('zlib').decompress("
+                              "__import__('base64').b85decode(_d)) for _n, _d in " + repr(fonts) + ".items()}")
         if mod_file == "preset_mesh_cache.py":
             src = src.replace("_BUNDLED_PRESET_DATA = {}", "_BUNDLED_PRESET_DATA = " + repr(
                 {name: base64.b64encode(data).decode("ascii") for name, data in preset_resources.items()}))
@@ -434,6 +457,10 @@ def build_bundle() -> Path:
         PEP723_HEADER
         + "\n"
         + license_comments
+        + "#\n# The embedded Roboto font data is licensed under the SIL Open Font License 1.1:\n#\n"
+        + "\n".join("#" + (" " + line if line else "")
+                    for line in _read_font_resources()["OFL-Roboto.txt"].decode("utf-8").splitlines())
+        + "\n"
         + future_stmt
         + "\n"
         + module_bootstrap
@@ -577,6 +604,9 @@ def build_wheel() -> Path:
     _, language_resources = _read_language_resources()
     for fname, data in language_resources.items():
         entries.append((f"box_studio/locales/{fname}", data))
+
+    for fname, data in _read_font_resources().items():
+        entries.append((f"box_studio/fonts/{fname}", data))
 
     if (PROJECT_ROOT / "LICENSE").is_file():
         entries.append(

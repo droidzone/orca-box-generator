@@ -444,6 +444,8 @@ def write_orca_3mf(
     ] = []
     raw_positions: list[tuple[float, float, float] | None] = []
     z_offsets: list[float] = []
+    # Typography inlays: extra volumes of the same object (second filament).
+    extra_parts: list[list[tuple[str, np.ndarray, np.ndarray]]] = []
 
     for idx, entry in enumerate(items):
         if len(entry) == 2:
@@ -462,6 +464,10 @@ def write_orca_3mf(
         ext = _mesh_xy_extents(mesh, vertices)
         local_mid = _mesh_xy_center_offset(mesh, vertices)
         parsed_items.append((item_name, vertices, triangles, ext, local_mid))
+        extra_parts.append([
+            (_validated_xml_text(str(inlay_name), "Part name").strip() or "Inlay", *_extract_mesh_arrays(inlay)[:2])
+            for inlay_name, inlay, *_ in getattr(mesh, "inlays", None) or []
+        ])
 
         if raw_pos is None:
             raw_positions.append(None)
@@ -544,26 +550,15 @@ def write_orca_3mf(
     model_settings_instances: list[str] = []
     model_settings_assemble: list[str] = []
 
-    for idx, (item_name, vertices, triangles, _, _) in enumerate(parsed_items):
-        obj_id = idx + 1
-        tx, ty, tz = final_positions[idx]
-        esc_name = _xml_escape(item_name, {'"': "&quot;"})
-        obj_uuid = str(uuid.uuid5(ns_seed, f"orca-box-obj-{obj_id}-{item_name}"))
-        item_uuid = str(uuid.uuid5(ns_seed, f"orca-box-item-{obj_id}-{item_name}"))
-
-        verts_py = vertices.tolist()
-        tris_py = triangles.tolist()
-
+    def mesh_xml(vertices, triangles):
         vertex_lines = "\n".join(
             f'     <vertex x="{vx:.9g}" y="{vy:.9g}" z="{vz:.9g}"/>'
-            for vx, vy, vz in verts_py
+            for vx, vy, vz in vertices.tolist()
         )
         triangle_lines = "\n".join(
-            f'     <triangle v1="{v1}" v2="{v2}" v3="{v3}"/>' for v1, v2, v3 in tris_py
+            f'     <triangle v1="{v1}" v2="{v2}" v3="{v3}"/>' for v1, v2, v3 in triangles.tolist()
         )
-
-        object_blocks.append(
-            f'  <object id="{obj_id}" p:UUID="{obj_uuid}" name="{esc_name}" type="model">\n'
+        return (
             f"   <mesh>\n"
             f"    <vertices>\n"
             f"{vertex_lines}\n"
@@ -572,24 +567,82 @@ def write_orca_3mf(
             f"{triangle_lines}\n"
             f"    </triangles>\n"
             f"   </mesh>\n"
-            f"  </object>"
         )
 
+    next_id = 1
+    for idx, (item_name, vertices, triangles, _, _) in enumerate(parsed_items):
+        tx, ty, tz = final_positions[idx]
+        esc_name = _xml_escape(item_name, {'"': "&quot;"})
         transform_3x4 = f"1 0 0 0 1 0 0 0 1 {tx:.4f} {ty:.4f} {tz:.4f}"
+        extras = extra_parts[idx]
+        if extras:
+            # One printable object made of volumes: the part, then its inlays.
+            volumes = [(item_name, vertices, triangles, 1)] + [(n, v, t, 2) for n, v, t in extras]
+            ids = []
+            for vol_name, vol_v, vol_t, _ in volumes:
+                vol_id = next_id
+                next_id += 1
+                ids.append(vol_id)
+                esc_vol = _xml_escape(vol_name, {'"': "&quot;"})
+                vol_uuid = str(uuid.uuid5(ns_seed, f"orca-box-obj-{vol_id}-{vol_name}"))
+                object_blocks.append(
+                    f'  <object id="{vol_id}" p:UUID="{vol_uuid}" name="{esc_vol}" type="model">\n'
+                    + mesh_xml(vol_v, vol_t)
+                    + "  </object>"
+                )
+            obj_id = next_id
+            next_id += 1
+            obj_uuid = str(uuid.uuid5(ns_seed, f"orca-box-obj-{obj_id}-{item_name}"))
+            components = "\n".join(
+                f'    <component objectid="{vol_id}" p:UUID="{uuid.uuid5(ns_seed, f"orca-box-comp-{obj_id}-{vol_id}")}" transform="1 0 0 0 1 0 0 0 1 0 0 0"/>'
+                for vol_id in ids
+            )
+            object_blocks.append(
+                f'  <object id="{obj_id}" p:UUID="{obj_uuid}" name="{esc_name}" type="model">\n'
+                f"   <components>\n{components}\n   </components>\n"
+                f"  </object>"
+            )
+            part_lines = []
+            for vol_id, (vol_name, _, _, extruder) in zip(ids, volumes):
+                esc_vol = _xml_escape(vol_name, {'"': "&quot;"})
+                part_lines.append(
+                    f'    <part id="{vol_id}" subtype="normal_part">\n'
+                    f'      <metadata key="name" value="{esc_vol}"/>\n'
+                    f'      <metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/>\n'
+                    f'      <metadata key="extruder" value="{extruder}"/>\n'
+                    f'      <mesh_stat edges_fixed="0" degenerate_facets="0" facets_removed="0" facets_reversed="0" backwards_edges="0"/>\n'
+                    f"    </part>"
+                )
+            model_settings_objects.append(
+                f'  <object id="{obj_id}">\n'
+                f'    <metadata key="name" value="{esc_name}"/>\n'
+                f'    <metadata key="extruder" value="1"/>\n'
+                + "\n".join(part_lines)
+                + "\n  </object>"
+            )
+        else:
+            obj_id = next_id
+            next_id += 1
+            obj_uuid = str(uuid.uuid5(ns_seed, f"orca-box-obj-{obj_id}-{item_name}"))
+            object_blocks.append(
+                f'  <object id="{obj_id}" p:UUID="{obj_uuid}" name="{esc_name}" type="model">\n'
+                + mesh_xml(vertices, triangles)
+                + "  </object>"
+            )
+            model_settings_objects.append(
+                f'  <object id="{obj_id}">\n'
+                f'    <metadata key="name" value="{esc_name}"/>\n'
+                f'    <metadata key="extruder" value="1"/>\n'
+                f'    <part id="1" subtype="normal_part">\n'
+                f'      <metadata key="name" value="{esc_name}"/>\n'
+                f'      <metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/>\n'
+                f'      <mesh_stat edges_fixed="0" degenerate_facets="0" facets_removed="0" facets_reversed="0" backwards_edges="0"/>\n'
+                f"    </part>\n"
+                f"  </object>"
+            )
+        item_uuid = str(uuid.uuid5(ns_seed, f"orca-box-item-{obj_id}-{item_name}"))
         build_items_xml.append(
             f'  <item objectid="{obj_id}" p:UUID="{item_uuid}" transform="{transform_3x4}" printable="1"/>'
-        )
-
-        model_settings_objects.append(
-            f'  <object id="{obj_id}">\n'
-            f'    <metadata key="name" value="{esc_name}"/>\n'
-            f'    <metadata key="extruder" value="1"/>\n'
-            f'    <part id="1" subtype="normal_part">\n'
-            f'      <metadata key="name" value="{esc_name}"/>\n'
-            f'      <metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/>\n'
-            f'      <mesh_stat edges_fixed="0" degenerate_facets="0" facets_removed="0" facets_reversed="0" backwards_edges="0"/>\n'
-            f"    </part>\n"
-            f"  </object>"
         )
         model_settings_instances.append(
             f"    <model_instance>\n"

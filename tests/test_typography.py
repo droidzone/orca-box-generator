@@ -1,0 +1,270 @@
+"""Typography & Graphics Studio: fonts, outlines, face merge, controller and UI."""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from box_studio.typography import (  # noqa: E402
+    MAX_OBJECTS,
+    apply_design_objects,
+    layout_text,
+    mesh_volume_cm3,
+    normalize_design_objects,
+    font_preview,
+)
+from box_studio.typography_fonts import FontRegistry, bundled_faces, read_font_bytes, Font  # noqa: E402
+from box_studio.typography_geometry import (  # noqa: E402
+    build_artwork,
+    mesh_is_closed,
+    signed_area,
+    triangulate,
+)
+from box_studio.studio_ui import get_studio_html  # noqa: E402
+
+
+def cube(w=80.0, d=50.0, h=30.0):
+    V = np.array([[x, y, z] for z in (0, h) for y in (-d / 2, d / 2) for x in (-w / 2, w / 2)], float)
+    T = np.array([(0, 2, 3), (0, 3, 1), (4, 5, 7), (4, 7, 6), (0, 1, 5), (0, 5, 4),
+                  (2, 6, 7), (2, 7, 3), (0, 4, 6), (0, 6, 2), (1, 3, 7), (1, 7, 5)])
+    tri = V[T]
+    N = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    N /= np.linalg.norm(N, axis=1)[:, None]
+    return SimpleNamespace(vertices=V, triangles=T, face_normals=N)
+
+
+def registry():
+    return FontRegistry(user_font_dir=None, cache_path=None, scan_system=False)
+
+
+class FontTests(unittest.TestCase):
+    def test_bundled_roboto_parses_with_kerning(self):
+        faces = bundled_faces()
+        self.assertEqual({f["style"] for f in faces}, {"Regular", "Bold"})
+        font = Font(read_font_bytes(faces[0]["path"]), 0)
+        a, v = font.glyph_index(ord("A")), font.glyph_index(ord("V"))
+        self.assertGreater(a, 0)
+        self.assertLess(font.kerning(a, v), 0)
+        self.assertTrue(font.glyph_path(font.glyph_index(ord("O"))))
+
+    def test_layout_reports_missing_characters(self):
+        obj = normalize_design_objects([{"text": "AB\u0f00", "size": 10}])[0]
+        layout = layout_text(obj, registry(), 0.05)
+        self.assertIn("\u0f00", layout.missing)
+        self.assertTrue(layout.loops)
+
+    def test_font_preview_returns_svg_path(self):
+        pv = font_preview("Roboto", "Aa", False, False, registry())
+        self.assertTrue(pv["d"].startswith("M"))
+        self.assertEqual(len(pv["box"]), 4)
+
+
+class OutlineTests(unittest.TestCase):
+    def test_letter_o_keeps_its_hole(self):
+        obj = normalize_design_objects([{"text": "O", "size": 12}])[0]
+        art = build_artwork(layout_text(obj, registry(), 0.05).loops)
+        self.assertEqual(len(art.regions), 1)
+        self.assertEqual(len(art.regions[0].holes), 1)
+
+    def test_triangulation_area_matches_polygon_with_hole(self):
+        outer = np.array([[0, 0], [10, 0], [10, 10], [0, 10]], float)
+        hole = np.array([[3, 3], [3, 7], [7, 7], [7, 3]], float)
+        P = np.vstack([outer, hole])
+        tris = np.asarray(triangulate(P, list(range(4)), [list(range(4, 8))]))
+        a = P[tris]
+        e1, e2 = a[:, 1] - a[:, 0], a[:, 2] - a[:, 0]
+        area = 0.5 * np.abs(e1[:, 0] * e2[:, 1] - e1[:, 1] * e2[:, 0]).sum()
+        self.assertAlmostEqual(area, abs(signed_area(outer)) - abs(signed_area(hole)), places=6)
+
+
+class MergeTests(unittest.TestCase):
+    def setUp(self):
+        self.mesh = cube()
+        self.base_volume = mesh_volume_cm3(self.mesh.vertices, self.mesh.triangles)
+
+    def merge(self, **obj):
+        objs = normalize_design_objects([{"text": "Box 08", "size": 6, "normal": [0, -1, 0], **obj}])
+        return apply_design_objects(self.mesh, "base", objs, registry(), 0.4)
+
+    def test_emboss_engrave_and_inlay_stay_closed(self):
+        volumes = {}
+        for op in ("emboss", "engrave", "inlay"):
+            V, T, _N, inlays, reports, _overlays = self.merge(operation=op)
+            self.assertTrue(reports[0].ok, (op, reports[0].code))
+            self.assertTrue(mesh_is_closed(T, len(V)), op)
+            volumes[op] = mesh_volume_cm3(V, T) - self.base_volume
+            if op == "inlay":
+                self.assertEqual(len(inlays), 1)
+                iV, iT = inlays[0][1], inlays[0][2]
+                self.assertTrue(mesh_is_closed(iT, len(iV)))
+                self.assertAlmostEqual(mesh_volume_cm3(iV, iT), -volumes[op], places=4)
+        self.assertGreater(volumes["emboss"], 0)
+        self.assertLess(volumes["engrave"], 0)
+
+    def test_text_off_the_face_is_reported_not_raised(self):
+        V, T, _N, _inl, reports, _ov = self.merge(u=300)
+        self.assertFalse(reports[0].ok)
+        self.assertEqual(len(T), len(self.mesh.triangles))
+
+    def test_engraving_never_breaks_through_a_thin_wall(self):
+        thin = cube(80, 1.5, 30)
+        objs = normalize_design_objects([{"text": "THIN", "size": 6, "normal": [0, -1, 0],
+                                          "operation": "engrave", "depth": 3}])
+        V, T, _N, _inl, reports, _ov = apply_design_objects(thin, "base", objs, registry(), 0.4)
+        rep = reports[0]
+        self.assertTrue(rep.ok, rep.code)
+        self.assertLessEqual(rep.depth_used, 1.5 - 0.6 + 1e-6)
+        self.assertTrue(any("depth_capped" in str(w) for w in rep.warnings) or rep.depth_used < 3)
+        self.assertTrue(mesh_is_closed(T, len(V)))
+
+
+    def test_raised_text_on_the_bed_face_is_flagged(self):
+        from box_studio.typography import bed_normal_for, _mesh_data
+
+        def flip(m):  # lid-style print pose: mirrored in Z, dropped to the bed
+            v = np.asarray(m.vertices, float).copy()
+            v[:, 2] *= -1
+            v[:, 2] -= v[:, 2].min()
+            return _mesh_data(v, np.asarray(m.triangles)[:, [0, 2, 1]], m.part)
+
+        np.testing.assert_allclose(bed_normal_for(flip), [0, 0, 1], atol=1e-9)
+        codes = {}
+        for normal in ([0, 0, 1], [0, -1, 0]):
+            objs = normalize_design_objects([{"text": "TOP", "size": 6, "normal": normal}])
+            *_rest, reports, _ov = apply_design_objects(self.mesh, "lid", objs, registry(), 0.4, [0, 0, 1])
+            codes[tuple(normal)] = [w["code"] for w in reports[0].warnings]
+        self.assertIn("bed_face", codes[(0, 0, 1)])
+        self.assertNotIn("bed_face", codes[(0, -1, 0)])
+
+
+class NormalizeTests(unittest.TestCase):
+    def test_values_are_clamped_and_count_is_limited(self):
+        objs = normalize_design_objects([{"text": "x", "size": 9999, "depth": -1, "normal": [0, 0, 5]}] * 50)
+        self.assertEqual(len(objs), MAX_OBJECTS)
+        self.assertEqual(objs[0]["size"], 200)
+        self.assertEqual(objs[0]["depth"], 0.2)
+        self.assertEqual(objs[0]["normal"], [0, 0, 1])
+        self.assertEqual(len({o["id"] for o in objs}), MAX_OBJECTS)
+
+
+class ControllerTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        os.environ["XDG_CONFIG_HOME"] = cls.tmp.name
+        from box_studio import plugin_main
+
+        cls.pm = plugin_main
+        cls.controller = plugin_main.BoxStudioController()
+        cls.controller.get_export_dir = lambda: Path(tempfile.mkdtemp(dir=cls.tmp.name))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def run_message(self, msg):
+        out = []
+        self.controller.handle_message(msg, out.append)
+        worker = getattr(self.controller, "_last_worker", None)
+        if worker is not None:
+            worker.join(180)
+        return out
+
+    def params(self):
+        p = self.controller.current_params()
+        p["design_objects"] = [
+            {"id": "t1", "text": "ORCA", "operation": "emboss", "normal": [0, -1, 0], "part": "base", "size": 6},
+            {"id": "t2", "text": "v2", "operation": "inlay", "normal": [0, 0, 1], "part": "lid", "size": 5},
+        ]
+        return p
+
+    def test_empty_design_objects_keep_the_legacy_geometry_key(self):
+        p = self.controller.current_params()
+        p.pop("design_objects", None)
+        key_without = self.controller._geometry_key(self.controller.normalize(p))
+        p["design_objects"] = []
+        self.assertEqual(key_without, self.controller._geometry_key(self.controller.normalize(p)))
+
+    def test_preview_carries_overlays_and_reports(self):
+        out = self.run_message({"type": "preview", "params": self.params(), "request_id": 7})
+        result = [m for m in out if m["type"] == "preview_result"][-1]
+        self.assertTrue(result["ok"], result.get("message"))
+        reports = {r["id"]: r for r in result["design_reports"]}
+        self.assertTrue(reports["t1"]["ok"] and reports["t2"]["ok"])
+        roles = {m.get("role") for m in result["meshes"]}
+        self.assertTrue({"text_overlay", "inlay"} <= roles)
+
+    def test_3mf_export_puts_inlay_on_second_filament(self):
+        out = self.run_message({"type": "export_file", "params": self.params(), "format": "3mf"})
+        result = out[-1]
+        self.assertTrue(result["ok"], result.get("message"))
+        with zipfile.ZipFile(result["paths"][0]) as z:
+            model = z.read("3D/3dmodel.model").decode()
+            settings = z.read("Metadata/model_settings.config").decode()
+        self.assertIn("<components>", model)
+        self.assertRegex(settings, r'key="extruder" value="2"')
+
+    def test_font_import_rejects_non_font_files(self):
+        out = []
+        self.controller.handle_message({"type": "import_font", "name": "x.txt", "data": ""}, out.append)
+        self.assertTrue(out and not out[-1].get("ok", True))
+
+
+class UiTests(unittest.TestCase):
+    def setUp(self):
+        self.html = get_studio_html()
+        self.script = re.search(r"<script>(.*?)</script>", self.html, re.S).group(1)
+
+    def test_panel_and_font_browser_are_present(self):
+        for element in ("card-typography", "typo-add", "typo-list", "typo-props", "typo-font-browser",
+                        "typo-font-search", "typo-font-list", "typo-font-import"):
+            self.assertIn(f'id="{element}"', self.html)
+        self.assertIn("data-typo-add", self.html)
+
+    def test_every_ui_string_is_in_every_language_pack(self):
+        block = self.script[self.script.index("const TYPO_PT = {"):]
+        block = block[: block.index("};")]
+        keys = re.findall(r'^\s*"((?:[^"\\]|\\.)*)":', block, re.M)
+        self.assertGreater(len(keys), 80)
+        for pack in (ROOT / "src" / "box_studio" / "locales").glob("*.json"):
+            translations = json.loads(pack.read_text(encoding="utf-8"))["translations"]
+            missing = [k for k in keys if "ui:typography::" + k not in translations]
+            self.assertFalse(missing, (pack.name, missing[:5]))
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js required for face basis")
+    def test_js_face_basis_matches_python(self):
+        start = self.script.index("  function typoBasis(n) {")
+        end = self.script.index("  function typoFaceName(", start)
+        check = """
+for (const n of [[0,-1,0],[0,0,1],[1,0,0],[0,0.6,0.8]]) {
+  const b = typoBasis(n);
+  console.log(JSON.stringify([b.u, b.v]));
+}
+"""
+        result = subprocess.run([shutil.which("node"), "-e", self.script[start:end] + check],
+                                capture_output=True, text=True, encoding="utf-8", timeout=15, check=False)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        from box_studio.typography_geometry import face_basis
+
+        for line, n in zip(result.stdout.strip().splitlines(), [[0, -1, 0], [0, 0, 1], [1, 0, 0], [0, 0.6, 0.8]]):
+            u, v = json.loads(line)
+            pu, pv = face_basis(np.array(n, float))[:2]
+            np.testing.assert_allclose(u, pu, atol=1e-9)
+            np.testing.assert_allclose(v, pv, atol=1e-9)
+
+
+if __name__ == "__main__":
+    unittest.main()

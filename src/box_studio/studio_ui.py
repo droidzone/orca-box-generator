@@ -1431,9 +1431,65 @@ body[data-mode="dock"][data-dock-tab="print"] .col-left {
   display: none;
 }
 body[data-mode="dock"][data-dock-tab="print"] #card-envelope,
-body[data-mode="dock"][data-dock-tab="print"] #card-textures {
+body[data-mode="dock"][data-dock-tab="print"] #card-textures,
+body[data-mode="dock"][data-dock-tab="print"] #card-typography {
   display: none;
 }
+
+/* Typography & Graphics Studio */
+.typo-count { margin-left: 6px; padding: 1px 7px; border-radius: 10px; background: var(--orca-accent-soft); color: var(--orca-accent); font-size: 11px; font-weight: 700; }
+#typo-add.active, .vp-chip[data-typo-add].active { background: var(--orca-accent); color: #fff; border-color: var(--orca-accent); }
+#typo-list { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
+.typo-row { display: flex; align-items: center; gap: 6px; padding: 5px 6px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle); background: var(--bg-input); cursor: pointer; }
+.typo-row:hover { background: var(--bg-card-hover); }
+.typo-row.selected { border-color: var(--orca-accent-border); background: var(--orca-accent-soft); }
+.typo-row.hidden-obj .typo-row-text { opacity: 0.45; }
+.typo-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 12px; }
+.typo-row-text b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.typo-row-text span { color: var(--text-dim); font-size: 11px; }
+.typo-icon { border: 0; background: transparent; color: var(--text-muted); cursor: pointer; font-size: 13px; padding: 2px 4px; border-radius: 4px; }
+.typo-icon:hover { color: var(--text-main); background: var(--bg-card-hover); }
+.typo-state { color: var(--status-warn); font-size: 13px; }
+#typo-props { display: flex; flex-direction: column; gap: 7px; }
+#typo-props textarea { width: 100%; min-height: 48px; resize: vertical; box-sizing: border-box; background: var(--bg-input); color: var(--text-main); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 6px; font: 13px var(--font-sans); }
+#typo-props input[type="number"], #typo-props input[type="text"], #typo-props select { background: var(--bg-input); color: var(--text-main); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 3px 5px; font-size: 12px; min-width: 0; }
+#typo-props input[type="number"] { width: 70px; }
+.typo-block { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--text-muted); }
+.typo-inline { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--text-muted); }
+.typo-inline > label { flex: 1; min-width: 80px; }
+.typo-seg { display: inline-flex; border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); overflow: hidden; flex-wrap: wrap; }
+.typo-seg button { border: 0; background: var(--bg-input); color: var(--text-muted); padding: 4px 8px; font-size: 11px; font-weight: 600; cursor: pointer; }
+.typo-seg button + button { border-left: 1px solid var(--border-subtle); }
+.typo-seg button.active { background: var(--orca-accent); color: #fff; }
+.typo-error { color: var(--status-crit); font-size: 12px; margin: 0; }
+.typo-warning { color: var(--status-warn); font-size: 12px; margin: 0; }
+.typo-details { border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 4px 8px; }
+.typo-details > summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--text-main); padding: 2px 0; }
+.typo-details[open] > summary { margin-bottom: 6px; }
+.typo-details > div, .typo-details > label { margin-bottom: 6px; }
+.typo-align { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+.typo-align button, .typo-mini { border: 1px solid var(--border-subtle); background: var(--bg-input); color: var(--text-muted); border-radius: 4px; padding: 3px 4px; font-size: 11px; cursor: pointer; }
+.typo-align button:hover, .typo-mini:hover { color: var(--text-main); border-color: var(--orca-accent-border); }
+.typo-mini.active { background: var(--orca-accent); color: #fff; border-color: var(--orca-accent); }
+.typo-font-btn { flex: 1; text-align: left; border: 1px solid var(--border-subtle); background: var(--bg-input); color: var(--text-main); border-radius: var(--radius-sm); padding: 4px 8px; font-size: 12px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#gl-canvas.typo-placing { cursor: crosshair; }
+.typo-modal { position: fixed; inset: 0; z-index: 200; background: rgba(0, 0, 0, 0.45); display: flex; align-items: center; justify-content: center; }
+.typo-modal[hidden] { display: none; }
+.typo-modal-box { width: min(620px, 94vw); max-height: 86vh; display: flex; flex-direction: column; gap: 8px; background: var(--bg-panel); color: var(--text-main); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); box-shadow: var(--shadow-soft); padding: 12px; }
+.typo-modal-head { display: flex; align-items: center; gap: 8px; }
+.typo-modal-head b { flex: 1; font-size: 14px; }
+#typo-font-search { width: 100%; box-sizing: border-box; background: var(--bg-input); color: var(--text-main); border: 1px solid var(--border-subtle); border-radius: var(--radius-sm); padding: 6px 8px; font-size: 13px; }
+.typo-cats { display: flex; gap: 4px; flex-wrap: wrap; }
+#typo-font-list { overflow-y: auto; flex: 1; min-height: 200px; display: flex; flex-direction: column; gap: 4px; }
+.typo-font-row { display: flex; flex-direction: column; gap: 2px; text-align: left; border: 1px solid var(--border-subtle); background: var(--bg-input); color: var(--text-main); border-radius: var(--radius-sm); padding: 6px 8px; cursor: pointer; }
+.typo-font-row:hover { border-color: var(--orca-accent-border); }
+.typo-font-row.selected { border-color: var(--orca-accent); background: var(--orca-accent-soft); }
+.typo-font-head { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; }
+.typo-font-name { font-weight: 600; }
+.typo-font-meta { color: var(--text-dim); font-size: 11px; }
+.typo-font-svg { width: 100%; height: 34px; }
+.typo-font-svg path { fill: var(--text-main); }
+.typo-modal-foot { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 
 @media (max-width: 960px) {
   .printer-pill {
@@ -1538,6 +1594,31 @@ body[data-mode="dock"][data-dock-tab="print"] #card-textures {
     </style>
   </head>
   <body data-mode="__INITIAL_MODE__" data-dock-tab="shape">
+    <div id="typo-font-browser" class="typo-modal" hidden role="dialog" aria-modal="true">
+      <div class="typo-modal-box">
+        <div class="typo-modal-head">
+          <b data-typo-text="Fonts">Fonts</b>
+          <button id="typo-font-close" class="typo-icon" type="button" aria-label="Close">✕</button>
+        </div>
+        <input id="typo-font-search" type="search" data-typo-placeholder="Search fonts" placeholder="Search fonts" />
+        <div class="typo-cats">
+          <button class="typo-mini" type="button" data-typo-cat="all" data-typo-text="All">All</button>
+          <button class="typo-mini" type="button" data-typo-cat="sans" data-typo-text="Sans">Sans</button>
+          <button class="typo-mini" type="button" data-typo-cat="serif" data-typo-text="Serif">Serif</button>
+          <button class="typo-mini" type="button" data-typo-cat="monospace" data-typo-text="Mono">Mono</button>
+          <button class="typo-mini" type="button" data-typo-cat="display" data-typo-text="Display">Display</button>
+          <button class="typo-mini" type="button" data-typo-cat="script" data-typo-text="Decorative">Decorative</button>
+          <button class="typo-mini" type="button" data-typo-cat="imported" data-typo-text="Imported">Imported</button>
+        </div>
+        <div id="typo-font-list"></div>
+        <div class="typo-modal-foot">
+          <button id="typo-font-import" class="btn btn-soft" type="button" data-typo-text="Import font…">Import font…</button>
+          <input id="typo-font-file" type="file" accept=".ttf,.otf,.ttc,.otc" hidden />
+          <button id="typo-font-folder" class="btn btn-soft" type="button" data-typo-text="Open fonts folder">Open fonts folder</button>
+          <button id="typo-font-rescan" class="btn btn-soft" type="button" data-typo-text="Rescan">Rescan</button>
+        </div>
+      </div>
+    </div>
     <div class="studio-shell">
       <header class="studio-header">
         <div class="brand-group">
@@ -1877,6 +1958,7 @@ body[data-mode="dock"][data-dock-tab="print"] #card-textures {
                 Mapa de Overhang (°)
               </option>
             </select>
+            <button class="vp-chip" data-typo-add data-locale-title="Add text" data-locale-title-pt="Adicionar texto" aria-label="Add text" data-locale-aria="Add text" data-locale-aria-pt="Adicionar texto">Aa</button>
             <button id="xray" class="vp-chip vp-chip-xray" data-i18n="vp_xray">
               🔬 Raio-X / Parede
             </button>
@@ -2269,6 +2351,14 @@ body[data-mode="dock"][data-dock-tab="print"] #card-textures {
                   /></label>
                 </div>
               </div>
+            </div>
+            <div id="card-typography" class="studio-card">
+              <div class="card-head">
+                <span class="card-title"><span data-typo-text="Typography &amp; Graphics">Typography &amp; Graphics</span><span id="typo-count" class="typo-count">0</span></span>
+                <button id="typo-add" class="btn btn-soft" style="padding: 2px 8px" >+ <span data-typo-text="Add text">Add text</span></button>
+              </div>
+              <div id="typo-list"></div>
+              <div id="typo-props"></div>
             </div>
             <div id="card-envelope" class="studio-card">
               <div class="card-head">
@@ -3492,6 +3582,7 @@ function localeFormat(english, portuguese, values) {
       .querySelectorAll("[data-pt]")
       .forEach((e) => (e.textContent = localeText(e.dataset.en, e.dataset.pt)));
     if (typeof dividerTexts === "function") dividerTexts();
+    if (typeof typoTexts === "function") typoTexts();
     updatePreviewText();
     updateClearanceLabels();
     updateOpeningCaption();
@@ -4487,6 +4578,7 @@ function localeFormat(english, portuguese, values) {
       return;
     }
     if (!m || typeof m !== "object") return;
+    if (typeof typoReceive === "function" && typoReceive(m)) return;
     if (m.type === "support_result") {
       if (!m.ok) document.querySelectorAll('.project-support a').forEach(a => { a.textContent = 'https://buymeacoffee.com/victorfernande'; });
       return;
@@ -4581,6 +4673,7 @@ function localeFormat(english, portuguese, values) {
       updatePreviewText();
       status(tr("ready"), false, "ready");
       sync();
+      if (typeof typoAfterPreview === "function") typoAfterPreview(m);
       return;
     }
     if (m.type === "action_result") {
@@ -5371,6 +5464,10 @@ function localeFormat(english, portuguese, values) {
         // Keep the decoded scene, without retaining its base64 transport strings.
         name: item.name,
         part: item.part,
+        role: item.role,
+        color: item.color,
+        object_id: item.object_id,
+        canonical_center: item.canonical_center,
         preview_offset: item.preview_offset,
         volume_cm3: item.volume_cm3,
         interface_error_mm: item.interface_error_mm,
@@ -5497,8 +5594,14 @@ function localeFormat(english, portuguese, values) {
       gl.uniform3fv(uniformLocation(program, "u_eye"), cam.eye);
       gl.uniform3fv(
         uniformLocation(program, "u_baseColor"),
-        m.part === "lid" ? mat.saucer : mat.base,
+        m.color && /^#[0-9a-f]{6}$/i.test(m.color)
+          ? [1, 3, 5].map((i) => parseInt(m.color.slice(i, i + 2), 16) / 255)
+          : m.part === "lid" ? mat.saucer : mat.base,
       );
+      if (m.role === "text_overlay") {
+        gl.enable(gl.POLYGON_OFFSET_FILL);
+        gl.polygonOffset(-1, -2);
+      } else gl.disable(gl.POLYGON_OFFSET_FILL);
       gl.uniform3fv(
         uniformLocation(program, "u_saucerColor"),
         mat.saucer,
@@ -5698,6 +5801,7 @@ function localeFormat(english, portuguese, values) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, r.width, r.height);
     drawPencilOverlay(ctx, r);
+    if (typeof drawTypographyOverlay === "function") drawTypographyOverlay(ctx, r);
     if (!calipers || !lastFrame || !meshes.length) return;
     const b = sceneBounds(),
       lo = b.min,
@@ -5739,7 +5843,945 @@ function localeFormat(english, portuguese, values) {
     }
   }
 
+  // ---- Typography & Graphics Studio: text objects placed on part faces ----
+  // Geometry comes from Python; this block edits p.design_objects, picks faces,
+  // drags objects on their face plane and draws their outlines.
+  const TYPO_PT = {
+    "Fonts": "Fontes",
+    "Sans": "Sem serifa",
+    "Mono": "Mono",
+    "Decorative": "Decorativa",
+    "Import font…": "Importar fonte…",
+    "Typography & Graphics": "Tipografia e gráficos",
+    "Add text": "Adicionar texto",
+    "Click a face of the box to place the text. Esc cancels.": "Clique em uma face da caixa para colocar o texto. Esc cancela.",
+    "Design objects": "Objetos de design",
+    "No text yet. Click a face in the preview, then Add text.": "Nenhum texto ainda. Clique em uma face na prévia e depois em Adicionar texto.",
+    "Embossed text": "Texto em relevo",
+    "Engraved text": "Texto gravado",
+    "Inlay text": "Texto embutido",
+    "Content": "Conteúdo",
+    "Font": "Fonte",
+    "Style": "Estilo",
+    "Automatic": "Automático",
+    "Bold": "Negrito",
+    "Italic": "Itálico",
+    "Size": "Tamanho",
+    "Letter height (mm)": "Altura das letras (mm)",
+    "Font size (pt)": "Tamanho da fonte (pt)",
+    "Operation": "Operação",
+    "Emboss": "Relevo",
+    "Engrave": "Gravar",
+    "Inlay": "Embutir",
+    "Height (mm)": "Altura (mm)",
+    "Depth (mm)": "Profundidade (mm)",
+    "Layout": "Layout",
+    "Character spacing (mm)": "Espaçamento entre letras (mm)",
+    "Line spacing": "Espaçamento entre linhas",
+    "Alignment": "Alinhamento",
+    "Left": "Esquerda",
+    "Centre": "Centro",
+    "Right": "Direita",
+    "Rotation (°)": "Rotação (°)",
+    "Direction": "Direção",
+    "Horizontal": "Horizontal",
+    "Vertical": "Vertical",
+    "Position": "Posição",
+    "Face": "Face",
+    "Offset X (mm)": "Deslocamento X (mm)",
+    "Offset Y (mm)": "Deslocamento Y (mm)",
+    "Centre horizontally": "Centralizar na horizontal",
+    "Centre vertically": "Centralizar na vertical",
+    "Edge margin (mm)": "Margem da borda (mm)",
+    "Align to left edge": "Alinhar à borda esquerda",
+    "Align to right edge": "Alinhar à borda direita",
+    "Align to top edge": "Alinhar à borda superior",
+    "Align to bottom edge": "Alinhar à borda inferior",
+    "Copy to face": "Copiar para a face",
+    "Preview colour": "Cor da prévia",
+    "Show": "Mostrar",
+    "Hide": "Ocultar",
+    "Duplicate": "Duplicar",
+    "Delete": "Excluir",
+    "Name": "Nome",
+    "Base": "Base",
+    "Lid": "Tampa",
+    "Front": "Frente",
+    "Back": "Trás",
+    "Top": "Topo",
+    "Bottom": "Fundo",
+    "Angled face": "Face inclinada",
+    "Choose a font": "Escolha uma fonte",
+    "Search fonts": "Buscar fontes",
+    "All": "Todas",
+    "Sans serif": "Sem serifa",
+    "Serif": "Serifada",
+    "Monospace": "Monoespaçada",
+    "Display": "Display",
+    "Script": "Manuscrita",
+    "Imported": "Importadas",
+    "Loading fonts…": "Carregando fontes…",
+    "No font matches.": "Nenhuma fonte encontrada.",
+    "Import font file": "Importar arquivo de fonte",
+    "Open fonts folder": "Abrir pasta de fontes",
+    "Rescan": "Atualizar lista",
+    "Close": "Fechar",
+    "Bundled": "Incluída",
+    "Font imported: {name}": "Fonte importada: {name}",
+    "Used depth: {depth} mm": "Profundidade usada: {depth} mm",
+    "Engraving reduced to {depth} mm to keep {keep} mm of wall.": "Gravação reduzida para {depth} mm para manter {keep} mm de parede.",
+    "Some strokes are thinner than the {width} mm line width and may not print.": "Alguns traços são mais finos que a largura de linha de {width} mm e podem não ser impressos.",
+    "Missing in this font: {chars}": "Ausente nesta fonte: {chars}",
+    "Not shown: this part is not in the current export target.": "Não exibido: esta peça não está no alvo de exportação atual.",
+    "Nothing to place: the text has no visible outlines.": "Nada para colocar: o texto não tem contornos visíveis.",
+    "There is no flat face facing that way on this part.": "Não há face plana voltada para esse lado nesta peça.",
+    "The text anchor is not on a flat part of this face.": "O ponto de ancoragem do texto não está em uma parte plana desta face.",
+    "The text must sit on one flat area. Move it away from edges, openings and other objects.": "O texto deve ficar em uma única área plana. Afaste-o das bordas, aberturas e outros objetos.",
+    "Part of the box is in the way of the raised text here.": "Parte da caixa está no caminho do texto em relevo aqui.",
+    "The wall here is only {thickness} mm thick, too thin to engrave.": "A parede aqui tem apenas {thickness} mm, fina demais para gravar.",
+    "The text could not be merged into this face. Move or resize it slightly.": "Não foi possível integrar o texto nesta face. Mova ou redimensione um pouco.",
+    "Could not triangulate the artwork outline.": "Não foi possível triangular o contorno da arte.",
+    "The font could not be read: {reason}": "Não foi possível ler a fonte: {reason}",
+    "Raised text on a face that prints on the bed needs supports or a different orientation.": "Texto em relevo numa face que fica sobre a mesa precisa de suportes ou de outra orientação.",
+    "Drag text on the preview to move it.": "Arraste o texto na prévia para movê-lo.",
+    "Inlays export as a second part (filament 2) of the same object.": "Embutidos são exportados como segunda peça (filamento 2) do mesmo objeto.",
+  };
+  const tt = (english) => localeText(english, TYPO_PT[english] || english, lang, "ui:typography");
+  const ttf = (english, values) =>
+    tt(english).replace(/\{(\w+)\}/g, (_, key) => String(values?.[key] ?? "{" + key + "}"));
+  let typoSelected = null,
+    typoPlacing = false,
+    typoReports = {},
+    typoPartCenters = {},
+    typoFacePick = null,
+    typoDrag = null,
+    typoClickStart = null,
+    typoFonts = null,
+    typoFontFilter = { query: "", category: "all" },
+    typoPreviewSerial = 0,
+    typoLastFont = "Roboto";
+  const typoPreviewCache = new Map();
+  function typoObjects() {
+    if (!Array.isArray(p.design_objects)) p.design_objects = [];
+    return p.design_objects;
+  }
+  function typoFind(id) {
+    return typoObjects().find((o) => o.id === id) || null;
+  }
+  function typoBasis(n) {
+    const len = Math.hypot(n[0], n[1], n[2]) || 1,
+      nn = [n[0] / len, n[1] / len, n[2] / len],
+      up = Math.abs(nn[2]) < 0.95 ? [0, 0, 1] : [0, 1, 0],
+      d = up[0] * nn[0] + up[1] * nn[1] + up[2] * nn[2];
+    let v = [up[0] - d * nn[0], up[1] - d * nn[1], up[2] - d * nn[2]];
+    const lv = Math.hypot(v[0], v[1], v[2]) || 1;
+    v = v.map((x) => x / lv);
+    const u = [
+      v[1] * nn[2] - v[2] * nn[1],
+      v[2] * nn[0] - v[0] * nn[2],
+      v[0] * nn[1] - v[1] * nn[0],
+    ];
+    return { u, v, n: nn };
+  }
+  function typoSnapNormal(n) {
+    const len = Math.hypot(n[0], n[1], n[2]) || 1;
+    const out = n.map((x) => x / len);
+    for (let a = 0; a < 3; a++)
+      if (Math.abs(Math.abs(out[a]) - 1) < 2e-3) {
+        const s = out[a] > 0 ? 1 : -1;
+        return [0, 1, 2].map((k) => (k === a ? s : 0));
+      }
+    return out.map((x) => Math.round(x * 1e6) / 1e6);
+  }
+  function typoFaceName(part, n) {
+    const names = { "0,-1,0": "Front", "0,1,0": "Back", "-1,0,0": "Left", "1,0,0": "Right", "0,0,1": "Top", "0,0,-1": "Bottom" };
+    const key = n.map((x) => Math.round(x)).join(","),
+      exact = n.every((x) => Math.abs(x - Math.round(x)) < 1e-6);
+    const face = exact && names[key] ? tt(names[key]) : tt("Angled face");
+    const partName = part === "lid" ? tt("Lid") : part === "base" ? tt("Base") : part;
+    return partName + " · " + face;
+  }
+  function typoInvert(m) {
+    // General 4x4 inverse (column-major), for part transforms.
+    const inv = new Float64Array(16);
+    inv[0] = m[5] * m[10] * m[15] - m[5] * m[11] * m[14] - m[9] * m[6] * m[15] + m[9] * m[7] * m[14] + m[13] * m[6] * m[11] - m[13] * m[7] * m[10];
+    inv[4] = -m[4] * m[10] * m[15] + m[4] * m[11] * m[14] + m[8] * m[6] * m[15] - m[8] * m[7] * m[14] - m[12] * m[6] * m[11] + m[12] * m[7] * m[10];
+    inv[8] = m[4] * m[9] * m[15] - m[4] * m[11] * m[13] - m[8] * m[5] * m[15] + m[8] * m[7] * m[13] + m[12] * m[5] * m[11] - m[12] * m[7] * m[9];
+    inv[12] = -m[4] * m[9] * m[14] + m[4] * m[10] * m[13] + m[8] * m[5] * m[14] - m[8] * m[6] * m[13] - m[12] * m[5] * m[10] + m[12] * m[6] * m[9];
+    inv[1] = -m[1] * m[10] * m[15] + m[1] * m[11] * m[14] + m[9] * m[2] * m[15] - m[9] * m[3] * m[14] - m[13] * m[2] * m[11] + m[13] * m[3] * m[10];
+    inv[5] = m[0] * m[10] * m[15] - m[0] * m[11] * m[14] - m[8] * m[2] * m[15] + m[8] * m[3] * m[14] + m[12] * m[2] * m[11] - m[12] * m[3] * m[10];
+    inv[9] = -m[0] * m[9] * m[15] + m[0] * m[11] * m[13] + m[8] * m[1] * m[15] - m[8] * m[3] * m[13] - m[12] * m[1] * m[11] + m[12] * m[3] * m[9];
+    inv[13] = m[0] * m[9] * m[14] - m[0] * m[10] * m[13] - m[8] * m[1] * m[14] + m[8] * m[2] * m[13] + m[12] * m[1] * m[10] - m[12] * m[2] * m[9];
+    inv[2] = m[1] * m[6] * m[15] - m[1] * m[7] * m[14] - m[5] * m[2] * m[15] + m[5] * m[3] * m[14] + m[13] * m[2] * m[7] - m[13] * m[3] * m[6];
+    inv[6] = -m[0] * m[6] * m[15] + m[0] * m[7] * m[14] + m[4] * m[2] * m[15] - m[4] * m[3] * m[14] - m[12] * m[2] * m[7] + m[12] * m[3] * m[6];
+    inv[10] = m[0] * m[5] * m[15] - m[0] * m[7] * m[13] - m[4] * m[1] * m[15] + m[4] * m[3] * m[13] + m[12] * m[1] * m[7] - m[12] * m[3] * m[5];
+    inv[14] = -m[0] * m[5] * m[14] + m[0] * m[6] * m[13] + m[4] * m[1] * m[14] - m[4] * m[2] * m[13] - m[12] * m[1] * m[6] + m[12] * m[2] * m[5];
+    inv[3] = -m[1] * m[6] * m[11] + m[1] * m[7] * m[10] + m[5] * m[2] * m[11] - m[5] * m[3] * m[10] - m[9] * m[2] * m[7] + m[9] * m[3] * m[6];
+    inv[7] = m[0] * m[6] * m[11] - m[0] * m[7] * m[10] - m[4] * m[2] * m[11] + m[4] * m[3] * m[10] + m[8] * m[2] * m[7] - m[8] * m[3] * m[6];
+    inv[11] = -m[0] * m[5] * m[11] + m[0] * m[7] * m[9] + m[4] * m[1] * m[11] - m[4] * m[3] * m[9] - m[8] * m[1] * m[7] + m[8] * m[3] * m[5];
+    inv[15] = m[0] * m[5] * m[10] - m[0] * m[6] * m[9] - m[4] * m[1] * m[10] + m[4] * m[2] * m[9] + m[8] * m[1] * m[6] - m[8] * m[2] * m[5];
+    let det = m[0] * inv[0] + m[1] * inv[4] + m[2] * inv[8] + m[3] * inv[12];
+    if (!det) return null;
+    det = 1 / det;
+    for (let i = 0; i < 16; i++) inv[i] *= det;
+    return inv;
+  }
+  function typoRay(e) {
+    if (!lastFrame?.axes) return null;
+    const r = $("gl").getBoundingClientRect(),
+      nx = ((e.clientX - r.left) / r.width) * 2 - 1,
+      ny = 1 - ((e.clientY - r.top) / r.height) * 2,
+      a = lastFrame.axes,
+      dir = [0, 1, 2].map(
+        (i) => -a.z[i] + nx * a.tanHalf * a.aspect * a.x[i] + ny * a.tanHalf * a.y[i],
+      );
+    return { origin: lastFrame.eye.slice(), dir };
+  }
+  function typoLocalRay(ray, mesh) {
+    const model = partTransform(mesh.part, openingFraction(), mesh.preview_offset),
+      inv = typoInvert(model);
+    if (!inv) return null;
+    const o = transformPoint(inv, ...ray.origin),
+      d = [0, 1, 2].map((i) => inv[i] * ray.dir[0] + inv[4 + i] * ray.dir[1] + inv[8 + i] * ray.dir[2]);
+    return { origin: o, dir: d, model };
+  }
+  function typoVisibleMesh(m) {
+    return !(typeof pencil !== "undefined" && pencil && m.part !== "base" && meshes.some((x) => x.part === "base"));
+  }
+  function typoPick(e) {
+    const ray = typoRay(e);
+    if (!ray) return null;
+    let best = null;
+    for (const m of meshes) {
+      if (!typoVisibleMesh(m) || !m.positions || !m.indices) continue;
+      const lr = typoLocalRay(ray, m);
+      if (!lr) continue;
+      const P = m.positions,
+        I = m.indices,
+        [ox, oy, oz] = lr.origin,
+        [dx, dy, dz] = lr.dir;
+      for (let k = 0; k < I.length; k += 3) {
+        const a = I[k] * 3, b = I[k + 1] * 3, c = I[k + 2] * 3;
+        const e1x = P[b] - P[a], e1y = P[b + 1] - P[a + 1], e1z = P[b + 2] - P[a + 2];
+        const e2x = P[c] - P[a], e2y = P[c + 1] - P[a + 1], e2z = P[c + 2] - P[a + 2];
+        const px = dy * e2z - dz * e2y, py = dz * e2x - dx * e2z, pz = dx * e2y - dy * e2x;
+        const det = e1x * px + e1y * py + e1z * pz;
+        if (Math.abs(det) < 1e-12) continue;
+        const inv = 1 / det,
+          tx = ox - P[a], ty = oy - P[a + 1], tz = oz - P[a + 2],
+          uu = (tx * px + ty * py + tz * pz) * inv;
+        if (uu < 0 || uu > 1) continue;
+        const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x,
+          vv = (dx * qx + dy * qy + dz * qz) * inv;
+        if (vv < 0 || uu + vv > 1) continue;
+        const t = (e2x * qx + e2y * qy + e2z * qz) * inv;
+        if (t <= 1e-6 || (best && t >= best.t)) continue;
+        let nx = e1y * e2z - e1z * e2y, ny = e1z * e2x - e1x * e2z, nz = e1x * e2y - e1y * e2x;
+        const nl = Math.hypot(nx, ny, nz) || 1;
+        best = {
+          t, mesh: m,
+          point: [ox + t * dx, oy + t * dy, oz + t * dz],
+          normal: [nx / nl, ny / nl, nz / nl],
+        };
+      }
+    }
+    return best;
+  }
+  function typoPlaneFor(obj) {
+    const rep = typoReports[obj.id];
+    if (rep?.plane) return rep.plane;
+    const center = typoPartCenters[obj.part];
+    if (!center) return null;
+    const b = typoBasis(obj.normal);
+    return { origin: center, u: b.u, v: b.v, n: b.n, region: null, approximate: true };
+  }
+  function typoUvFromPick(hit) {
+    const center = typoPartCenters[hit.mesh.part] || hit.mesh.canonical_center || [0, 0, 0];
+    const n = typoSnapNormal(hit.normal), b = typoBasis(n);
+    const rel = hit.point.map((x, i) => x - center[i]);
+    const dot = (a, q) => a[0] * q[0] + a[1] * q[1] + a[2] * q[2];
+    return { part: hit.mesh.part, normal: n, u: dot(rel, b.u), v: dot(rel, b.v), point: hit.point };
+  }
+  function typoPlaneUv(e, plane, part) {
+    const ray = typoRay(e),
+      mesh = meshes.find((m) => m.part === part && !m.role);
+    if (!ray || !mesh) return null;
+    const lr = typoLocalRay(ray, mesh);
+    if (!lr) return null;
+    const n = plane.n,
+      denom = lr.dir[0] * n[0] + lr.dir[1] * n[1] + lr.dir[2] * n[2];
+    if (Math.abs(denom) < 1e-9) return null;
+    const t = ((plane.origin[0] - lr.origin[0]) * n[0] + (plane.origin[1] - lr.origin[1]) * n[1] + (plane.origin[2] - lr.origin[2]) * n[2]) / denom;
+    if (t <= 0) return null;
+    const q = [0, 1, 2].map((i) => lr.origin[i] + t * lr.dir[i] - plane.origin[i]);
+    return [q[0] * plane.u[0] + q[1] * plane.u[1] + q[2] * plane.u[2], q[0] * plane.v[0] + q[1] * plane.v[1] + q[2] * plane.v[2]];
+  }
+  function typoOutlineBox(obj) {
+    const loops = typoReports[obj.id]?.outline;
+    if (!loops?.length) return [-4, -2, 4, 2];
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const loop of loops)
+      for (const [x, y] of loop) {
+        x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y);
+      }
+    return [x0, y0, x1, y1];
+  }
+  function typoHitObject(e) {
+    // Topmost object whose outline box (on its own plane) contains the pointer.
+    for (const obj of [...typoObjects()].reverse()) {
+      if (!obj.visible) continue;
+      const plane = typoPlaneFor(obj);
+      if (!plane || !meshes.some((m) => m.part === obj.part && typoVisibleMesh(m))) continue;
+      const uv = typoPlaneUv(e, plane, obj.part);
+      if (!uv) continue;
+      const [x0, y0, x1, y1] = typoOutlineBox(obj),
+        pad = 1.2,
+        x = uv[0] - obj.u,
+        y = uv[1] - obj.v;
+      if (x >= x0 - pad && x <= x1 + pad && y >= y0 - pad && y <= y1 + pad) return { obj, plane, uv };
+    }
+    return null;
+  }
+  function typoCommit(delay = 0) {
+    renderTypoPanel();
+    renderCalipers();
+    requestPreview(true, delay);
+  }
+  function typoAdd(at) {
+    const id = "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const obj = {
+      id, kind: "text", name: "", visible: true, text: "TEXT",
+      font_family: typoLastFont, font_style: "", bold: false, italic: false,
+      size: 8, size_unit: "mm", depth: 0.6, operation: "emboss",
+      tracking: 0, line_spacing: 1.2, align: "center", rotation: 0, direction: "horizontal",
+      color: "#f2f2f2", part: at.part, normal: at.normal,
+      u: Math.round(at.u * 100) / 100, v: Math.round(at.v * 100) / 100,
+    };
+    snapshot();
+    typoObjects().push(obj);
+    typoSelected = id;
+    typoPlacing = false;
+    typoFacePick = null;
+    $("gl").classList.remove("typo-placing");
+    typoCommit(0);
+    const area = $("typo-content");
+    if (area) {
+      area.focus();
+      area.select();
+    }
+  }
+  function typoSet(id, patch, delay = 450, remember = true) {
+    const obj = typoFind(id);
+    if (!obj) return;
+    if (remember) snapshot();
+    Object.assign(obj, patch);
+    if (patch.font_family) typoLastFont = patch.font_family;
+    typoCommit(delay);
+  }
+  function typoStartPlacing() {
+    if (typoFacePick) {
+      typoAdd(typoFacePick);
+      return;
+    }
+    typoPlacing = !typoPlacing;
+    $("gl").classList.toggle("typo-placing", typoPlacing);
+    if (typoPlacing) status(tt("Click a face of the box to place the text. Esc cancels."));
+    renderTypoPanel();
+  }
+  function typoPointerDown(e) {
+    if (typeof pencil !== "undefined" && pencil) return false;
+    typoClickStart = [e.clientX, e.clientY];
+    if (typoPlacing) return false;
+    const hit = typoHitObject(e);
+    if (!hit) return false;
+    if (typoSelected !== hit.obj.id) {
+      typoSelected = hit.obj.id;
+      renderTypoPanel();
+    }
+    typoDrag = { id: hit.obj.id, start: hit.uv, origin: [hit.obj.u, hit.obj.v], plane: hit.plane, part: hit.obj.part, moved: false };
+    $("gl").setPointerCapture(e.pointerId);
+    renderCalipers();
+    return true;
+  }
+  function typoPointerMove(e) {
+    if (!typoDrag) return false;
+    const obj = typoFind(typoDrag.id);
+    const uv = obj && typoPlaneUv(e, typoDrag.plane, typoDrag.part);
+    if (!uv) return true;
+    let u = typoDrag.origin[0] + uv[0] - typoDrag.start[0],
+      v = typoDrag.origin[1] + uv[1] - typoDrag.start[1];
+    const region = typoDrag.plane.region,
+      snap = 1.5;
+    typoDrag.guides = [];
+    if (region) {
+      const cx = (region[0] + region[2]) / 2, cy = (region[1] + region[3]) / 2;
+      if (Math.abs(u - cx) < snap) { u = cx; typoDrag.guides.push("v"); }
+      if (Math.abs(v - cy) < snap) { v = cy; typoDrag.guides.push("h"); }
+    }
+    if (!typoDrag.moved && Math.hypot(u - obj.u, v - obj.v) > 0.05) {
+      snapshot();
+      typoDrag.moved = true;
+    }
+    obj.u = Math.round(u * 100) / 100;
+    obj.v = Math.round(v * 100) / 100;
+    renderCalipers();
+    typoSyncPositionFields(obj);
+    return true;
+  }
+  function typoPointerUp(e) {
+    if (typoDrag) {
+      const moved = typoDrag.moved;
+      typoDrag = null;
+      if (moved) typoCommit(0);
+      else renderCalipers();
+      typoClickStart = null;
+      return true;
+    }
+    const start = typoClickStart;
+    typoClickStart = null;
+    if (!start || Math.hypot(e.clientX - start[0], e.clientY - start[1]) > 4) return false;
+    if (typeof pencil !== "undefined" && pencil) return false;
+    const hit = typoPick(e);
+    if (!hit) {
+      if (!typoPlacing && (typoFacePick || typoSelected)) {
+        typoFacePick = null;
+        renderCalipers();
+      }
+      return false;
+    }
+    if (hit.mesh.role && hit.mesh.object_id) {
+      typoSelected = hit.mesh.object_id;
+      typoFacePick = null;
+      renderTypoPanel();
+      renderCalipers();
+      return true;
+    }
+    const at = typoUvFromPick(hit);
+    if (typoPlacing) {
+      typoAdd(at);
+      return true;
+    }
+    typoFacePick = at;
+    renderCalipers();
+    renderTypoPanel();
+    return true;
+  }
+  function drawTypographyOverlay(ctx, r) {
+    if (!lastFrame || !meshes.length) return;
+    const accent = theme === "light" ? "#0b7f72" : "#25e0c8";
+    for (const obj of typoObjects()) {
+      if (!obj.visible) continue;
+      const mesh = meshes.find((m) => m.part === obj.part && !m.role);
+      if (!mesh || !typoVisibleMesh(mesh)) continue;
+      const plane = typoPlaneFor(obj);
+      const rep = typoReports[obj.id];
+      if (!plane) continue;
+      const model = partTransform(obj.part, openingFraction(), mesh.preview_offset),
+        selected = obj.id === typoSelected,
+        lift = 0.05;
+      const project = (x, y) => {
+        const q = [0, 1, 2].map((i) => plane.origin[i] + (obj.u + x) * plane.u[i] + (obj.v + y) * plane.v[i] + lift * plane.n[i]);
+        const w = transformPoint(model, q[0], q[1], q[2]);
+        return projectWorldToScreen(w[0], w[1], w[2], lastFrame.mvp, r.width, r.height);
+      };
+      ctx.save();
+      const failed = rep && !rep.ok;
+      ctx.strokeStyle = failed ? "#ff5d5d" : selected ? accent : theme === "light" ? "rgba(30,40,50,0.35)" : "rgba(255,255,255,0.28)";
+      ctx.lineWidth = selected ? 1.6 : 1;
+      const moved = typoDrag && typoDrag.id === obj.id;
+      if (rep?.outline && (failed || moved)) {
+        for (const loop of rep.outline) {
+          ctx.beginPath();
+          let first = true;
+          for (const [x, y] of loop) {
+            const s = project(x, y);
+            if (!s) { first = true; continue; }
+            if (first) ctx.moveTo(s.x, s.y); else ctx.lineTo(s.x, s.y);
+            first = false;
+          }
+          ctx.closePath();
+          ctx.stroke();
+        }
+      }
+      if (selected || failed) {
+        const [x0, y0, x1, y1] = typoOutlineBox(obj), pad = 1.2;
+        const corners = [[x0 - pad, y0 - pad], [x1 + pad, y0 - pad], [x1 + pad, y1 + pad], [x0 - pad, y1 + pad]].map(([x, y]) => project(x, y));
+        if (corners.every(Boolean)) {
+          ctx.setLineDash([5, 4]);
+          ctx.beginPath();
+          corners.forEach((c, i) => (i ? ctx.lineTo(c.x, c.y) : ctx.moveTo(c.x, c.y)));
+          ctx.closePath();
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+      }
+      if (moved && typoDrag.guides?.length && plane.region) {
+        const [rx0, ry0, rx1, ry1] = plane.region,
+          cx = (rx0 + rx1) / 2 - obj.u, cy = (ry0 + ry1) / 2 - obj.v;
+        ctx.strokeStyle = "#ffcf77";
+        ctx.setLineDash([6, 4]);
+        for (const g of typoDrag.guides) {
+          const a = g === "v" ? project(cx, ry0 - obj.v) : project(rx0 - obj.u, cy),
+            b = g === "v" ? project(cx, ry1 - obj.v) : project(rx1 - obj.u, cy);
+          if (a && b) {
+            ctx.beginPath();
+            ctx.moveTo(a.x, a.y);
+            ctx.lineTo(b.x, b.y);
+            ctx.stroke();
+          }
+        }
+        ctx.setLineDash([]);
+      }
+      ctx.restore();
+    }
+    if (typoFacePick) {
+      const mesh = meshes.find((m) => m.part === typoFacePick.part && !m.role);
+      if (mesh) {
+        const w = transformPoint(partTransform(mesh.part, openingFraction(), mesh.preview_offset), ...typoFacePick.point),
+          s = projectWorldToScreen(w[0], w[1], w[2], lastFrame.mvp, r.width, r.height);
+        if (s) {
+          ctx.save();
+          ctx.strokeStyle = accent;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, 7, 0, TWO_PI);
+          ctx.moveTo(s.x - 11, s.y); ctx.lineTo(s.x + 11, s.y);
+          ctx.moveTo(s.x, s.y - 11); ctx.lineTo(s.x, s.y + 11);
+          ctx.stroke();
+          ctx.fillStyle = accent;
+          ctx.font = "600 11px system-ui, sans-serif";
+          ctx.fillText(typoFaceName(typoFacePick.part, typoFacePick.normal), s.x + 12, s.y - 10);
+          ctx.restore();
+        }
+      }
+    }
+  }
+  // ---- panel ----
+  function typoEl(tag, cls, text) {
+    const el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
+  function typoNumberRow(label, value, min, max, step, onchange, id) {
+    const row = typoEl("label", "ctrl-row");
+    row.append(typoEl("span", "ctrl-label", label));
+    const input = typoEl("input", "save-preset-input typo-num");
+    input.type = "number";
+    input.min = min; input.max = max; input.step = step;
+    input.value = String(value);
+    if (id) input.id = id;
+    input.onchange = () => {
+      const x = Number(input.value);
+      if (Number.isFinite(x)) onchange(Math.min(max, Math.max(min, x)));
+    };
+    row.append(input);
+    return row;
+  }
+  function typoSegment(options, value, onpick) {
+    const wrap = typoEl("div", "typo-seg");
+    for (const [key, label] of options) {
+      const b = typoEl("button", "filter-chip" + (key === value ? " active" : ""), label);
+      b.type = "button";
+      b.onclick = () => onpick(key);
+      wrap.append(b);
+    }
+    return wrap;
+  }
+  function typoMessage(code, message, values) {
+    return ttf(message || code, values || {});
+  }
+  function typoSyncPositionFields(obj) {
+    const u = $("typo-u"), v = $("typo-v");
+    if (u && document.activeElement !== u) u.value = String(obj.u);
+    if (v && document.activeElement !== v) v.value = String(obj.v);
+  }
+  function typoAlign(obj, how) {
+    const plane = typoPlaneFor(obj),
+      region = plane?.region;
+    if (!region) return;
+    const [x0, y0, x1, y1] = typoOutlineBox(obj),
+      margin = Number($("typo-margin")?.value) || 3,
+      patch = {};
+    if (how === "ch") patch.u = (region[0] + region[2]) / 2 - (x0 + x1) / 2;
+    if (how === "cv") patch.v = (region[1] + region[3]) / 2 - (y0 + y1) / 2;
+    if (how === "l") patch.u = region[0] + margin - x0;
+    if (how === "r") patch.u = region[2] - margin - x1;
+    if (how === "b") patch.v = region[1] + margin - y0;
+    if (how === "t") patch.v = region[3] - margin - y1;
+    for (const k in patch) patch[k] = Math.round(patch[k] * 100) / 100;
+    typoSet(obj.id, patch, 0);
+  }
+  function typoKindLabel(obj) {
+    const kind = obj.operation === "engrave" ? "Engraved text" : obj.operation === "inlay" ? "Inlay text" : "Embossed text";
+    const rep = typoReports[obj.id];
+    const depth = rep?.ok && rep.depth_used != null ? rep.depth_used : obj.depth;
+    return tt(kind) + " · " + Number(depth).toFixed(1) + " mm";
+  }
+  function renderTypoPanel() {
+    const list = $("typo-list"), props = $("typo-props");
+    if (!list || !props) return;
+    const objects = typoObjects();
+    $("typo-count").textContent = String(objects.length);
+    $("typo-add").classList.toggle("active", typoPlacing);
+    $("typo-add").setAttribute("aria-pressed", typoPlacing ? "true" : "false");
+    for (const b of document.querySelectorAll("[data-typo-add]")) b.classList.toggle("active", typoPlacing);
+    list.replaceChildren();
+    if (!objects.length) list.append(typoEl("p", "helper-note", tt("No text yet. Click a face in the preview, then Add text.")));
+    for (const obj of objects) {
+      const row = typoEl("div", "typo-row" + (obj.id === typoSelected ? " selected" : "") + (obj.visible ? "" : " hidden-obj"));
+      const rep = typoReports[obj.id];
+      const eye = typoEl("button", "typo-icon", obj.visible ? "👁" : "◌");
+      eye.type = "button";
+      eye.title = obj.visible ? tt("Hide") : tt("Show");
+      eye.onclick = (ev) => { ev.stopPropagation(); typoSet(obj.id, { visible: !obj.visible }, 0); };
+      const label = typoEl("div", "typo-row-text");
+      label.append(typoEl("b", "", (obj.name || obj.text.split("\n")[0] || "—").slice(0, 32)));
+      label.append(typoEl("span", "", typoKindLabel(obj)));
+      const state = typoEl("span", "typo-state", rep && !rep.ok ? "⚠" : "");
+      if (rep && !rep.ok) state.title = typoMessage(rep.code, rep.message, rep.values);
+      const dup = typoEl("button", "typo-icon", "⧉");
+      dup.type = "button";
+      dup.title = tt("Duplicate");
+      dup.onclick = (ev) => {
+        ev.stopPropagation();
+        snapshot();
+        const copy = { ...clone(obj), id: "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), v: Math.round((obj.v - (obj.size_unit === "pt" ? obj.size * 0.35 : obj.size) * 1.6) * 100) / 100 };
+        objects.splice(objects.indexOf(obj) + 1, 0, copy);
+        typoSelected = copy.id;
+        typoCommit(0);
+      };
+      const del = typoEl("button", "typo-icon", "✕");
+      del.type = "button";
+      del.title = tt("Delete");
+      del.onclick = (ev) => {
+        ev.stopPropagation();
+        snapshot();
+        objects.splice(objects.indexOf(obj), 1);
+        if (typoSelected === obj.id) typoSelected = null;
+        typoCommit(0);
+      };
+      row.append(eye, label, state, dup, del);
+      row.onclick = () => { typoSelected = obj.id; renderTypoPanel(); renderCalipers(); };
+      list.append(row);
+    }
+    props.replaceChildren();
+    const obj = typoFind(typoSelected);
+    if (!obj) return;
+    const rep = typoReports[obj.id];
+    if (rep && !rep.ok) props.append(typoEl("p", "typo-error", typoMessage(rep.code, rep.message, rep.values)));
+    if (!rep && !meshes.some((m) => m.part === obj.part)) props.append(typoEl("p", "helper-note", tt("Not shown: this part is not in the current export target.")));
+    for (const w of rep?.warnings || []) {
+      const text = w.code === "depth_capped" ? ttf("Engraving reduced to {depth} mm to keep {keep} mm of wall.", w.values)
+        : w.code === "thin_strokes" ? ttf("Some strokes are thinner than the {width} mm line width and may not print.", w.values)
+        : w.code === "missing_glyphs" ? ttf("Missing in this font: {chars}", w.values)
+        : w.code === "bed_face" ? tt("Raised text on a face that prints on the bed needs supports or a different orientation.")
+        : w.code;
+      props.append(typoEl("p", "typo-warning", text));
+    }
+    const content = typoEl("label", "typo-block");
+    content.append(typoEl("span", "ctrl-label", tt("Content")));
+    const area = typoEl("textarea", "save-preset-input typo-text");
+    area.id = "typo-content";
+    area.rows = Math.min(4, Math.max(1, obj.text.split("\n").length));
+    area.value = obj.text;
+    area.maxLength = 500;
+    let editing = false;
+    area.oninput = () => {
+      if (!editing) { snapshot(); editing = true; }
+      obj.text = area.value;
+      const head = list.querySelector(".typo-row.selected b");
+      if (head) head.textContent = (obj.name || obj.text.split("\n")[0] || "—").slice(0, 32);
+      requestPreview(true, 600);
+    };
+    area.onblur = () => { editing = false; };
+    content.append(area);
+    props.append(content);
+    const fontRow = typoEl("div", "ctrl-row");
+    fontRow.append(typoEl("span", "ctrl-label", tt("Font")));
+    const fontButton = typoEl("button", "btn btn-soft typo-font-button", obj.font_family);
+    fontButton.type = "button";
+    fontButton.onclick = () => openFontBrowser();
+    fontRow.append(fontButton);
+    props.append(fontRow);
+    const styleRow = typoEl("div", "ctrl-row");
+    styleRow.append(typoEl("span", "ctrl-label", tt("Style")));
+    const styleSel = typoEl("select", "vp-select");
+    const fam = typoFonts?.find((f) => f.family === obj.font_family);
+    const styles = [["", tt("Automatic")], ...((fam?.styles || []).map((s) => [s.style, s.style]))];
+    for (const [value, label] of styles) {
+      const o = typoEl("option", "", label);
+      o.value = value;
+      styleSel.append(o);
+    }
+    styleSel.value = obj.font_style || "";
+    styleSel.onchange = () => typoSet(obj.id, { font_style: styleSel.value }, 0);
+    const bold = typoEl("button", "filter-chip" + (obj.bold ? " active" : ""), "B");
+    bold.type = "button"; bold.title = tt("Bold");
+    bold.onclick = () => typoSet(obj.id, { bold: !obj.bold, font_style: "" }, 0);
+    const italic = typoEl("button", "filter-chip" + (obj.italic ? " active" : ""), "I");
+    italic.type = "button"; italic.title = tt("Italic"); italic.style.fontStyle = "italic";
+    italic.onclick = () => typoSet(obj.id, { italic: !obj.italic, font_style: "" }, 0);
+    const styleWrap = typoEl("span", "typo-inline");
+    styleWrap.append(styleSel, bold, italic);
+    styleRow.append(styleWrap);
+    props.append(styleRow);
+    const sizeRow = typoNumberRow(obj.size_unit === "pt" ? tt("Font size (pt)") : tt("Letter height (mm)"), obj.size,
+      obj.size_unit === "pt" ? 3 : 1, obj.size_unit === "pt" ? 560 : 200, 0.5, (x) => typoSet(obj.id, { size: x }, 0));
+    const unit = typoEl("select", "vp-select typo-unit");
+    for (const u of ["mm", "pt"]) { const o = typoEl("option", "", u); o.value = u; unit.append(o); }
+    unit.value = obj.size_unit;
+    unit.onchange = () => {
+      const toPt = unit.value === "pt";
+      // Keep the letters about the same size when switching units.
+      const size = toPt ? Math.round((obj.size / 0.7) / 0.3528 * 2) / 2 : Math.round(obj.size * 0.3528 * 0.7 * 10) / 10;
+      typoSet(obj.id, { size_unit: unit.value, size }, 0);
+    };
+    sizeRow.append(unit);
+    props.append(sizeRow);
+    const opRow = typoEl("div", "ctrl-row");
+    opRow.append(typoEl("span", "ctrl-label", tt("Operation")));
+    opRow.append(typoSegment([["emboss", tt("Emboss")], ["engrave", tt("Engrave")], ["inlay", tt("Inlay")]], obj.operation,
+      (k) => typoSet(obj.id, { operation: k }, 0)));
+    props.append(opRow);
+    props.append(typoNumberRow(obj.operation === "emboss" ? tt("Height (mm)") : tt("Depth (mm)"), obj.depth, 0.2, 5, 0.1,
+      (x) => typoSet(obj.id, { depth: x }, 0)));
+    if (rep?.ok && rep.depth_used != null && Math.abs(rep.depth_used - obj.depth) > 1e-3)
+      props.append(typoEl("p", "helper-note", ttf("Used depth: {depth} mm", { depth: rep.depth_used })));
+    if (obj.operation === "inlay") props.append(typoEl("p", "helper-note", tt("Inlays export as a second part (filament 2) of the same object.")));
+    const layout = typoEl("details", "typo-details");
+    layout.open = !!renderTypoPanel.layoutOpen;
+    layout.ontoggle = () => (renderTypoPanel.layoutOpen = layout.open);
+    layout.append(typoEl("summary", "", tt("Layout")));
+    layout.append(typoNumberRow(tt("Character spacing (mm)"), obj.tracking, -5, 20, 0.1, (x) => typoSet(obj.id, { tracking: x }, 0)));
+    layout.append(typoNumberRow(tt("Line spacing"), obj.line_spacing, 0.6, 3, 0.05, (x) => typoSet(obj.id, { line_spacing: x }, 0)));
+    const alignRow = typoEl("div", "ctrl-row");
+    alignRow.append(typoEl("span", "ctrl-label", tt("Alignment")));
+    alignRow.append(typoSegment([["left", tt("Left")], ["center", tt("Centre")], ["right", tt("Right")]], obj.align, (k) => typoSet(obj.id, { align: k }, 0)));
+    layout.append(alignRow);
+    const rot = typoNumberRow(tt("Rotation (°)"), obj.rotation, -360, 360, 1, (x) => typoSet(obj.id, { rotation: x }, 0));
+    for (const [label, delta] of [["⟲", 90], ["⟳", -90]]) {
+      const b = typoEl("button", "btn btn-soft typo-mini", label);
+      b.type = "button";
+      b.onclick = (ev) => { ev.preventDefault(); typoSet(obj.id, { rotation: ((obj.rotation + delta + 540) % 360) - 180 }, 0); };
+      rot.append(b);
+    }
+    layout.append(rot);
+    const dirRow = typoEl("div", "ctrl-row");
+    dirRow.append(typoEl("span", "ctrl-label", tt("Direction")));
+    dirRow.append(typoSegment([["horizontal", tt("Horizontal")], ["vertical", tt("Vertical")]], obj.direction, (k) => typoSet(obj.id, { direction: k }, 0)));
+    layout.append(dirRow);
+    props.append(layout);
+    const pos = typoEl("details", "typo-details");
+    pos.open = !!renderTypoPanel.positionOpen;
+    pos.ontoggle = () => (renderTypoPanel.positionOpen = pos.open);
+    pos.append(typoEl("summary", "", tt("Position")));
+    pos.append(typoEl("p", "helper-note", tt("Face") + ": " + typoFaceName(obj.part, obj.normal) + " · " + tt("Drag text on the preview to move it.")));
+    pos.append(typoNumberRow(tt("Offset X (mm)"), obj.u, -400, 400, 0.5, (x) => typoSet(obj.id, { u: x }, 0), "typo-u"));
+    pos.append(typoNumberRow(tt("Offset Y (mm)"), obj.v, -400, 400, 0.5, (x) => typoSet(obj.id, { v: x }, 0), "typo-v"));
+    const alignButtons = typoEl("div", "typo-align");
+    for (const [how, glyph, label] of [["ch", "↔", "Centre horizontally"], ["cv", "↕", "Centre vertically"], ["l", "⇤", "Align to left edge"], ["r", "⇥", "Align to right edge"], ["t", "⤒", "Align to top edge"], ["b", "⤓", "Align to bottom edge"]]) {
+      const b = typoEl("button", "btn btn-soft typo-mini", glyph);
+      b.type = "button";
+      b.title = tt(label);
+      b.setAttribute("aria-label", tt(label));
+      b.disabled = !typoPlaneFor(obj)?.region;
+      b.onclick = () => typoAlign(obj, how);
+      alignButtons.append(b);
+    }
+    pos.append(alignButtons);
+    const margin = typoNumberRow(tt("Edge margin (mm)"), 3, 0, 50, 0.5, () => {});
+    margin.querySelector("input").id = "typo-margin";
+    pos.append(margin);
+    const copyRow = typoEl("div", "ctrl-row");
+    copyRow.append(typoEl("span", "ctrl-label", tt("Copy to face")));
+    const copySel = typoEl("select", "vp-select");
+    const empty = typoEl("option", "", "—");
+    empty.value = "";
+    copySel.append(empty);
+    const faces = [["0,-1,0", "Front"], ["0,1,0", "Back"], ["-1,0,0", "Left"], ["1,0,0", "Right"], ["0,0,1", "Top"], ["0,0,-1", "Bottom"]];
+    const partsHere = [...new Set(meshes.filter((m) => !m.role).map((m) => m.part))].filter((x) => ["base", "lid"].includes(x));
+    for (const part of partsHere.length ? partsHere : [obj.part])
+      for (const [key, face] of faces) {
+        const o = typoEl("option", "", (part === "lid" ? tt("Lid") : tt("Base")) + " · " + tt(face));
+        o.value = part + "|" + key;
+        copySel.append(o);
+      }
+    copySel.onchange = () => {
+      if (!copySel.value) return;
+      const [part, key] = copySel.value.split("|");
+      snapshot();
+      const copy = { ...clone(obj), id: "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), part, normal: key.split(",").map(Number), u: 0, v: 0 };
+      typoObjects().push(copy);
+      typoSelected = copy.id;
+      typoCommit(0);
+    };
+    copyRow.append(copySel);
+    pos.append(copyRow);
+    props.append(pos);
+    const nameRow = typoEl("label", "ctrl-row");
+    nameRow.append(typoEl("span", "ctrl-label", tt("Name")));
+    const nameInput = typoEl("input", "save-preset-input");
+    nameInput.maxLength = 80;
+    nameInput.value = obj.name;
+    nameInput.placeholder = obj.text.split("\n")[0];
+    nameInput.onchange = () => typoSet(obj.id, { name: nameInput.value }, 0);
+    nameRow.append(nameInput);
+    props.append(nameRow);
+    const colorRow = typoEl("label", "ctrl-row");
+    colorRow.append(typoEl("span", "ctrl-label", tt("Preview colour")));
+    const color = typoEl("input", "typo-color");
+    color.type = "color";
+    color.value = obj.color;
+    color.onchange = () => typoSet(obj.id, { color: color.value }, 0);
+    colorRow.append(color);
+    props.append(colorRow);
+  }
+  // ---- font browser ----
+  function typoCategoryOf(f) {
+    return f.source === "imported" ? "imported" : f.category;
+  }
+  function openFontBrowser() {
+    const modal = $("typo-font-browser");
+    if (!modal) return;
+    modal.hidden = false;
+    $("typo-font-search").value = typoFontFilter.query;
+    if (!typoFonts) {
+      $("typo-font-list").replaceChildren(typoEl("p", "helper-note", tt("Loading fonts…")));
+      send({ type: "list_fonts" });
+    } else renderFontList();
+    setTimeout(() => $("typo-font-search").focus(), 0);
+  }
+  function closeFontBrowser() {
+    const modal = $("typo-font-browser");
+    if (modal) modal.hidden = true;
+  }
+  function typoPreviewText() {
+    const obj = typoFind(typoSelected);
+    return ((obj?.text || "").split("\n")[0] || "Aa Bb 123").slice(0, 40);
+  }
+  function renderFontList() {
+    const listEl = $("typo-font-list");
+    if (!listEl || !typoFonts) return;
+    const q = typoFontFilter.query.trim().toLowerCase(),
+      cat = typoFontFilter.category,
+      obj = typoFind(typoSelected),
+      text = typoPreviewText();
+    document.querySelectorAll("[data-typo-cat]").forEach((b) => b.classList.toggle("active", b.dataset.typoCat === cat));
+    const shown = typoFonts.filter((f) => (cat === "all" || typoCategoryOf(f) === cat) && (!q || f.family.toLowerCase().includes(q)));
+    listEl.replaceChildren();
+    if (!shown.length) {
+      listEl.append(typoEl("p", "helper-note", tt("No font matches.")));
+      return;
+    }
+    const want = [];
+    for (const f of shown.slice(0, 400)) {
+      const row = typoEl("button", "typo-font-row" + (obj?.font_family === f.family ? " selected" : ""));
+      row.type = "button";
+      row.dataset.family = f.family;
+      const head = typoEl("span", "typo-font-name", f.family);
+      const meta = typoEl("span", "typo-font-meta", (f.source === "bundled" ? tt("Bundled") + " · " : f.source === "imported" ? tt("Imported") + " · " : "") + f.styles.length);
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("class", "typo-font-svg");
+      svg.setAttribute("preserveAspectRatio", "xMinYMid meet");
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("fill-rule", "nonzero");
+      svg.append(path);
+      const cached = typoPreviewCache.get(f.family + "|" + text);
+      if (cached) typoApplyPreview(svg, cached);
+      else want.push(f.family);
+      const top = typoEl("span", "typo-font-head");
+      top.append(head, meta);
+      row.append(top, svg);
+      row.onclick = () => {
+        if (!obj) return;
+        typoSet(obj.id, { font_family: f.family, font_style: "" }, 0);
+        closeFontBrowser();
+      };
+      listEl.append(row);
+    }
+    typoRequestPreviews(want, text);
+  }
+  function typoApplyPreview(svg, preview) {
+    const path = svg.firstChild;
+    path.setAttribute("d", preview.d || "");
+    const b = preview.box || [0, -10, 10, 10];
+    svg.setAttribute("viewBox", b.join(" "));
+  }
+  function typoRequestPreviews(families, text) {
+    // Visible rows first, in small batches; Python draws the real glyphs.
+    const queue = families.slice(0, 120);
+    for (let i = 0; i < queue.length; i += 20)
+      send({ type: "font_preview", families: queue.slice(i, i + 20), text, request_id: ++typoPreviewSerial });
+  }
+  function typoReceive(m) {
+    if (m.type === "fonts_result") {
+      if (m.ok) {
+        typoFonts = m.families || [];
+        if (m.imported) status(ttf("Font imported: {name}", { name: m.imported }));
+        renderFontList();
+        renderTypoPanel();
+      } else status(localeMessage(m.message || "", lang), true);
+      return true;
+    }
+    if (m.type === "font_preview_result") {
+      for (const pv of m.previews || []) {
+        typoPreviewCache.set(pv.family + "|" + m.text, pv);
+        const row = document.querySelector('.typo-font-row[data-family="' + CSS.escape(pv.family) + '"] svg');
+        if (row && m.text === typoPreviewText()) typoApplyPreview(row, pv);
+      }
+      if (typoPreviewCache.size > 1500) typoPreviewCache.clear();
+      return true;
+    }
+    return false;
+  }
+  function typoAfterPreview(m) {
+    typoReports = {};
+    for (const r of m.design_reports || []) typoReports[r.id] = r;
+    typoPartCenters = {};
+    for (const mesh of m.meshes || []) if (!mesh.role && mesh.canonical_center) typoPartCenters[mesh.part] = mesh.canonical_center;
+    if (typoSelected && !typoFind(typoSelected)) typoSelected = null;
+    renderTypoPanel();
+  }
+  function setupTypography() {
+    if (!$("typo-add")) return;
+    $("typo-add").onclick = typoStartPlacing;
+    for (const b of document.querySelectorAll("[data-typo-add]")) b.onclick = typoStartPlacing;
+    $("typo-font-close").onclick = closeFontBrowser;
+    $("typo-font-browser").onclick = (e) => { if (e.target === $("typo-font-browser")) closeFontBrowser(); };
+    $("typo-font-search").oninput = () => { typoFontFilter.query = $("typo-font-search").value; renderFontList(); };
+    document.querySelectorAll("[data-typo-cat]").forEach((b) => (b.onclick = () => { typoFontFilter.category = b.dataset.typoCat; renderFontList(); }));
+    $("typo-font-rescan").onclick = () => { typoPreviewCache.clear(); send({ type: "rescan_fonts" }); };
+    $("typo-font-folder").onclick = () => send({ type: "open_fonts_folder" });
+    $("typo-font-import").onclick = () => $("typo-font-file").click();
+    $("typo-font-file").onchange = () => {
+      const file = $("typo-font-file").files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const data = String(reader.result || "").split(",")[1] || "";
+        send({ type: "import_font", name: file.name, data });
+      };
+      reader.readAsDataURL(file);
+      $("typo-font-file").value = "";
+    };
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      if (!$("typo-font-browser").hidden) closeFontBrowser();
+      else if (typoPlacing) { typoPlacing = false; $("gl").classList.remove("typo-placing"); renderTypoPanel(); }
+      else if (typoFacePick) { typoFacePick = null; renderCalipers(); }
+    });
+    renderTypoPanel();
+  }
+  function typoTexts() {
+    document.querySelectorAll("[data-typo-text]").forEach((e) => (e.textContent = tt(e.dataset.typoText)));
+    document.querySelectorAll("[data-typo-placeholder]").forEach((e) => (e.placeholder = tt(e.dataset.typoPlaceholder)));
+    renderTypoPanel();
+  }
+  setupTypography();
+
   $("gl").onpointerdown = (e) => {
+    if (typoPointerDown(e)) return;
     if (pencil) {
       const hit = floorHit(e);
       if (hit) {
@@ -5753,6 +6795,7 @@ function localeFormat(english, portuguese, values) {
     $("gl").setPointerCapture(e.pointerId);
   };
   $("gl").onpointermove = (e) => {
+    if (typoPointerMove(e)) return;
     if (pencil && !orbit) {
       const hit = floorHit(e);
       penHover = hit;
@@ -5769,8 +6812,9 @@ function localeFormat(english, portuguese, values) {
     orbit = [e.clientX, e.clientY];
     render();
   };
-  $("gl").onpointerup = () => {
+  $("gl").onpointerup = (e) => {
     orbit = null;
+    if (typoPointerUp(e)) return;
     if (penStroke?.source === "view") {
       const stroke = penStroke;
       penStroke = null;

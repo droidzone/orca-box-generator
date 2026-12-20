@@ -33,6 +33,18 @@ from .studio_ui import get_studio_html
 from .locale_catalog import normalize_language, translate_text
 from .linux_ipc import send_linux_plater_request
 from .preset_mesh_cache import load_standard_preset_mesh
+from .typography import (
+    bed_normal_for,
+    decorate_part,
+    font_preview,
+    font_registry,
+    normalize_design_objects,
+    objects_for_part,
+    objects_key,
+    orient_with_parts,
+    set_font_registry,
+)
+from .typography_fonts import FontRegistry
 
 
 
@@ -1010,7 +1022,7 @@ class BoxStudioController:
 
     def __init__(self):
         self._lock = threading.RLock()
-        self._current_params = normalize_params()
+        self._current_params = self.normalize(None)
         self._preview_serial = 0
         self._last_worker = None
         self._mesh_cache = OrderedDict()
@@ -1028,16 +1040,39 @@ class BoxStudioController:
         self._language_loaded = False
         self._language_revision = 0
         self._language_request_ids = OrderedDict()
+        self._fonts_ready = False
+
+    @staticmethod
+    def normalize(raw):
+        """Box parameters plus the design objects, which schema.py does not own."""
+        p = normalize_params(raw)
+        source = raw if isinstance(raw, dict) else {}
+        p["design_objects"] = normalize_design_objects(source.get("design_objects"))
+        return p
 
     def current_params(self):
         with self._lock:
             return copy.deepcopy(self._current_params)
 
     def set_current_params(self, raw):
-        result = normalize_params(raw)
+        result = self.normalize(raw)
         with self._lock:
             self._current_params = result
         return copy.deepcopy(result)
+
+    def get_fonts_dir(self):
+        path = _resolve_storage_dir() / "fonts"
+        try:
+            path.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            pass
+        return path
+
+    def ensure_fonts(self):
+        if not self._fonts_ready:
+            self._fonts_ready = True
+            set_font_registry(FontRegistry(self.get_fonts_dir(), _resolve_storage_dir() / "font_index.json"))
+        return font_registry()
 
     def get_presets_dir(self):
         return _resolve_storage_dir() / "presets"
@@ -1319,7 +1354,8 @@ class BoxStudioController:
             {
                 k: v
                 for k, v in p.items()
-                if k
+                if not (k == "design_objects" and not v)
+                and k
                 not in (
                     "name",
                     "lang",
@@ -1335,10 +1371,11 @@ class BoxStudioController:
     def _mesh_bytes(value):
         if isinstance(value, list):
             return sum(BoxStudioController._mesh_bytes(mesh) for _, mesh in value)
+        extras = [m for _, m, _ in getattr(value, "inlays", [])] + [m for _, m in getattr(value, "overlays", [])]
         return sum(
             array.nbytes
             for array in (value.vertices, value.triangles, value.face_normals)
-        )
+        ) + sum(BoxStudioController._mesh_bytes(m) for m in extras)
 
     @staticmethod
     def _validate_mesh(mesh, name):
@@ -1391,8 +1428,15 @@ class BoxStudioController:
                 slot["ready"].set()
 
     def _geometry(self, p, assembled=True, target="full_suite"):
-        shape_key = self._geometry_key(p)
+        objects = p.get("design_objects") or []
+        shape_key = self._geometry_key({k: v for k, v in p.items() if k != "design_objects"})
         reusable_latch = None
+        line_width = 0.42
+        if objects:
+            try:
+                line_width = float(self.read_host_context().get("line_width_mm") or 0.42)
+            except Exception:
+                line_width = 0.42
 
         def factory(raw, part, print_orientation=False):
             nonlocal reusable_latch
@@ -1408,9 +1452,25 @@ class BoxStudioController:
             )
             if raw["style"] == "rugged_box" and part in ("clip_left", "clip_right"):
                 reusable_latch = mesh
-            return orient_mesh_for_print(mesh, raw, part) if print_orientation else mesh
+            placed = objects_for_part(objects, part)
+            if placed:
+                canonical = mesh
+                self.ensure_fonts()
+                mesh = self._cached_geometry(
+                    ("decorated", shape_key, part, objects_key(placed), round(line_width, 3)),
+                    lambda: decorate_part(canonical, part, placed, line_width, bed_normal=bed_normal_for(
+                        lambda m: orient_mesh_for_print(m, raw, part))),
+                )
+            if print_orientation:
+                mesh = orient_with_parts(mesh, lambda m: orient_mesh_for_print(m, raw, part))
+            if getattr(mesh, "inlays", None) or getattr(mesh, "design_reports", None):
+                decorated.append(mesh)
+            return mesh
+
+        decorated = []
 
         def collect():
+            decorated.clear()
             items = collect_target_meshes(
                 p,
                 target=target,
@@ -1418,6 +1478,14 @@ class BoxStudioController:
                 assembled=assembled,
                 mesh_factory=factory,
             )
+            # A combined export (open clamshell) wraps its decorated halves in
+            # a new mesh: carry their inlay parts and reports over to it.
+            present = {id(mesh) for _, mesh in items}
+            orphans = [m for m in decorated if id(m) not in present]
+            if orphans and len(items) == 1:
+                target_mesh = items[0][1]
+                target_mesh.inlays = [x for m in orphans for x in getattr(m, "inlays", [])]
+                target_mesh.design_reports = [x for m in orphans for x in getattr(m, "design_reports", [])]
             # The kit uses its own manufacturing primitives, outside the factory.
             if target == "fit_test_kit":
                 for name, mesh in items:
@@ -1426,7 +1494,7 @@ class BoxStudioController:
 
         if assembled or target == "fit_test_kit":
             return self._cached_geometry(
-                ("collection", shape_key, target, p["lang"]), collect
+                ("collection", self._geometry_key(p), target, p["lang"]), collect
             )
         return collect()
 
@@ -1471,9 +1539,17 @@ class BoxStudioController:
             encoded = entry[0]
         else:
             encoded = []
+            entries = []
             for (name, mesh), offset in zip(items, offsets):
+                entries.append((name, mesh, offset, {}))
+                for obj, overlay in getattr(mesh, "overlays", []):
+                    entries.append((name, overlay, offset, {"role": "text_overlay", "color": obj["color"], "object_id": obj["id"]}))
+                for inlay_name, inlay, obj in getattr(mesh, "inlays", []):
+                    entries.append((inlay_name, inlay, offset, {"role": "inlay", "color": obj["color"], "object_id": obj["id"]}))
+            for name, mesh, offset, extra in entries:
                 encoded.append(
                     {
+                        **extra,
                         "name": name,
                         "part": mesh.part,
                         "preview_offset": offset,
@@ -1487,6 +1563,8 @@ class BoxStudioController:
                         "volume_cm3": mesh.volume_cm3,
                         "interface_error_mm": mesh.interface_error_mm,
                         "triangle_count": len(mesh.triangles),
+                        "canonical_center": list(getattr(mesh, "canonical_center", None) or [
+                            (lo + hi) / 2 for lo, hi in zip(mesh.bounds_mm["min"], mesh.bounds_mm["max"])]),
                     }
                 )
             size = sum(
@@ -1517,6 +1595,7 @@ class BoxStudioController:
             "hinge": hinge_geometry(p),
             "latch_motion": latch_motion,
             "volume_cm3": sum(m.volume_cm3 for _, m in items),
+            "design_reports": [r for _, m in items for r in getattr(m, "design_reports", [])],
             "surface_note": "Curved surfaces are tessellated; fit-interface chord target is shown in mm.",
         }
 
@@ -1621,7 +1700,12 @@ class BoxStudioController:
                 write_orca_3mf(path, items, params=p, host_config=host_config)
                 paths = [str(path)]
             else:
-                for name, mesh in items:
+                # Inlays are separate STL files in the same coordinates, so
+                # loading them together keeps them aligned with their part.
+                flat = [(name, mesh) for name, mesh in items]
+                for _, mesh in items:
+                    flat.extend((inlay_name, inlay) for inlay_name, inlay, _ in getattr(mesh, "inlays", []))
+                for name, mesh in flat:
                     path = folder / (
                         stem + "_" + _slugify_filename(name, "peca") + ".stl"
                     )
@@ -1710,7 +1794,7 @@ class BoxStudioController:
             if action == "randomize":
                 import random
 
-                previous = normalize_params(msg.get("params") or self.current_params())
+                previous = self.normalize(msg.get("params") or self.current_params())
                 seed = msg.get("seed")
                 rng = random.Random(seed)
                 limits = self.read_host_context()
@@ -1718,6 +1802,7 @@ class BoxStudioController:
                     candidate = generate_random_printable_params(
                         previous, seed if attempt == 0 else rng.getrandbits(64), limits
                     )
+                    candidate["design_objects"] = previous.get("design_objects", [])
                     try:
                         # Validate the same canonical surfaces consumed by preview
                         # and export. The cache avoids generating them a second time.
@@ -1743,6 +1828,62 @@ class BoxStudioController:
                     }
                 )
                 return
+            if action in ("list_fonts", "rescan_fonts"):
+                registry = self.ensure_fonts()
+
+                def list_fonts():
+                    try:
+                        if action == "rescan_fonts":
+                            registry.faces(refresh=True)
+                        send_fn({"type": "fonts_result", "ok": True, "families": registry.families(),
+                                 "fonts_dir": str(self.get_fonts_dir())})
+                    except Exception as exc:
+                        send_fn({"type": "fonts_result", "ok": False, "families": [], "message": str(exc)})
+
+                threading.Thread(target=list_fonts, name="OrcaBoxStudio-Fonts", daemon=True).start()
+                return
+            if action == "font_preview":
+                registry = self.ensure_fonts()
+                families = [str(f)[:120] for f in (msg.get("families") or [])][:40]
+                text = str(msg.get("text") or "Aa")[:40]
+                request = msg.get("request_id")
+
+                def previews():
+                    out = []
+                    for family in families:
+                        try:
+                            out.append(font_preview(family, text, bool(msg.get("bold")), bool(msg.get("italic")), registry))
+                        except Exception as exc:
+                            out.append({"family": family, "d": "", "box": [0, -10, 10, 10], "error": str(exc)})
+                    send_fn({"type": "font_preview_result", "ok": True, "text": text, "previews": out,
+                             "request_id": request})
+
+                threading.Thread(target=previews, name="OrcaBoxStudio-FontPreview", daemon=True).start()
+                return
+            if action == "import_font":
+                name = os.path.basename(str(msg.get("name") or ""))[:120]
+                if not name.lower().endswith((".ttf", ".otf", ".ttc", ".otc")):
+                    raise ValueError("Choose a TTF, OTF or TTC font file.")
+                data = base64.b64decode(str(msg.get("data") or ""), validate=False)
+                if not data or len(data) > 40 * 1024 * 1024:
+                    raise ValueError("The font file is empty or larger than 40 MB.")
+                from .typography_fonts import Font, FontError
+
+                try:
+                    Font(data, 0)
+                except (FontError, Exception) as exc:
+                    raise ValueError("This font cannot be used: " + str(exc))
+                target_path = self.get_fonts_dir() / name
+                target_path.write_bytes(data)
+                registry = self.ensure_fonts()
+                registry.faces(refresh=True)
+                send_fn({"type": "fonts_result", "ok": True, "families": registry.families(),
+                         "imported": name, "fonts_dir": str(self.get_fonts_dir())})
+                return
+            if action == "open_fonts_folder":
+                opened = _open_folder_native(self.get_fonts_dir())
+                send_fn({"type": "action_result", "ok": opened, "message": str(self.get_fonts_dir())})
+                return
             if action in ("get_initial_state", "init", "sync_printer"):
                 send_fn(
                     {"type": "init_state", **self.build_initial_context(default_mode)}
@@ -1756,7 +1897,7 @@ class BoxStudioController:
                 "save_preset",
             ):
                 previous = self.current_params()
-                p = normalize_params(msg.get("params") or previous)
+                p = self.normalize(msg.get("params") or previous)
                 errors = validate_params(p)
                 if errors:
                     raise ValueError("\n".join(errors))
