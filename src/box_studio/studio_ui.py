@@ -6492,9 +6492,20 @@ function localeFormat(english, portuguese, values) {
       obj.text = area.value;
       const head = list.querySelector(".typo-row.selected b");
       if (head) head.textContent = (obj.name || obj.text.split("\n")[0] || "—").slice(0, 32);
-      requestPreview(true, 600);
     };
-    area.onblur = () => { editing = false; };
+    // Rebuild the geometry only once editing ends (blur, or Ctrl/Cmd+Enter),
+    // never per keystroke: a preview blocks the host while it runs.
+    let previewedText = obj.text;
+    const applyText = () => {
+      editing = false;
+      if (obj.text === previewedText) return;
+      previewedText = obj.text;
+      requestPreview(true, 0);
+    };
+    area.onblur = applyText;
+    area.onkeydown = (e) => {
+      if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); applyText(); }
+    };
     content.append(area);
     props.append(content);
     const fontRow = typoEl("div", "ctrl-row");
