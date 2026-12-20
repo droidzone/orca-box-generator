@@ -57,6 +57,10 @@ Depois de instalar ou atualizar, **feche e reabra o OrcaSlicer** para carregar o
 
 Abra **Box Studio** na aba superior. Para o painel lateral, o caminho verificado no OrcaSlicer 2.5.1 no Windows é: na área principal, pressione **Espaço** para abrir o Speed Dial, digite **Orca Box**, selecione **Orca Box Studio — Painel Lateral** e pressione **Enter**. Escolha um preset, ajuste as dimensões e confira os acessórios. Use o kit de calibração nos estilos compatíveis; Rugged, caixa aberta, tampa com travas, empilhável e estojo articulado exigem ensaio com peças reais de uma configuração menor. Os botões STL/3MF salvam na pasta de exportação privada do plugin; **Abrir pasta de exportação** localiza os arquivos.
 
+## Exportação CAD editável (SolidCraft e Fusion)
+
+Os botões **SolidCraft (editável)** e **Fusion (editável)** gravam um script que recria a caixa com parâmetros de usuário (largura, paredes, raio, folga da tampa, divisórias, torres e recortes), para editar no CAD em vez de uma malha fixa. / The **SolidCraft (editable)** and **Fusion (editable)** buttons write a script that rebuilds the box from user parameters. See [docs/EDITABLE_CAD.md](docs/EDITABLE_CAD.md).
+
 ## Geometria, tolerâncias e impressão
 
 Todas as medidas são em milímetros. Largura X e profundidade Y definem o corpo externo da base; altura Z define a altura da peça base. No empilhável, ela **inclui o pé**; no estojo articulado, é a altura **de cada metade**; nos outros estilos, vai do fundo externo até a borda. Não são medidas internas nem o envelope completo com tampa, dobradiça, ressaltos e travas. Na tampa com travas, o topo plano fica em `altura Z + folga + espessura da tampa`; `lid_wall_height` define a profundidade da saia **abaixo** dessa placa, sem elevar o topo. As travas podem ultrapassar esse envelope. Confira o conjunto fechado e a organização na mesa antes de imprimir.

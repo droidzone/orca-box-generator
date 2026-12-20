@@ -167,6 +167,8 @@
     "Send to OrcaSlicer Plater": "OrcaSlicerのプレートに送る",
     "Export .3MF": ".3MFを書き出す",
     "Export .STL": ".STLを書き出す",
+    "SolidCraft (editable)": "SolidCraft（編集可能）",
+    "Fusion (editable)": "Fusion（編集可能）",
     "Surprise me": "ランダム生成",
     "Snap-fit lid box": "スナップ式ふた付きボックス",
     "Screw-lid box": "ねじ止め式ふた付きボックス",

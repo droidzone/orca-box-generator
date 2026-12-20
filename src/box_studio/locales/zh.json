@@ -82,6 +82,8 @@
     "Base": "底座",
     "Axial inspection cut": "轴向检查剖面",
     "Export .STL": "导出 .STL",
+    "SolidCraft (editable)": "SolidCraft（可编辑）",
+    "Fusion (editable)": "Fusion（可编辑）",
     "Rugged box · SnapLock": "加固盒 · SnapLock",
     "X positions, comma separated": "X 坐标，以逗号分隔",
     "Model Gallery": "模型库",

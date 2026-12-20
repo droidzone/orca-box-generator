@@ -2784,6 +2784,12 @@ body[data-mode="dock"][data-dock-tab="print"] #card-textures {
               <button class="btn" id="stl" data-action="export_stl">
                 📐 <span data-i18n="btn_exp_stl">Exportar .STL</span>
               </button>
+              <button class="btn" id="solidcraft" data-action="export_solidcraft">
+                📝 <span data-i18n="btn_exp_solidcraft">SolidCraft (editável)</span>
+              </button>
+              <button class="btn" id="fusion" data-action="export_fusion">
+                📝 <span data-i18n="btn_exp_fusion">Fusion (editável)</span>
+              </button>
               <button
                 class="btn btn-icon"
                 id="folder"
@@ -2812,6 +2818,8 @@ body[data-mode="dock"][data-dock-tab="print"] #card-textures {
         <div class="export-btn-row">
           <button class="btn job" data-action="export_3mf">💾 .3MF</button>
           <button class="btn job" data-action="export_stl">📐 .STL</button>
+          <button class="btn job" data-action="export_solidcraft">📝 SolidCraft</button>
+          <button class="btn job" data-action="export_fusion">📝 Fusion</button>
           <button
             class="btn btn-icon"
             data-action="open_folder"
@@ -5362,6 +5370,8 @@ function localeFormat(english, portuguese, values) {
     btn_send_plater: "Enviar para a Mesa do OrcaSlicer",
     btn_exp_3mf: "Exportar .3MF",
     btn_exp_stl: "Exportar .STL",
+    btn_exp_solidcraft: "SolidCraft (editável)",
+    btn_exp_fusion: "Fusion (editável)",
     btn_surprise: "Surpreenda-me",
   });
   Object.assign(texts.en, {
@@ -5401,6 +5411,8 @@ function localeFormat(english, portuguese, values) {
     btn_send_plater: "Send to OrcaSlicer Plater",
     btn_exp_3mf: "Export .3MF",
     btn_exp_stl: "Export .STL",
+    btn_exp_solidcraft: "SolidCraft (editable)",
+    btn_exp_fusion: "Fusion (editable)",
     btn_surprise: "Surprise me",
   });
   let presetFilter = "all",
@@ -5628,7 +5640,7 @@ function localeFormat(english, portuguese, values) {
         else
           manufacture(
             a === "send_to_plater" ? a : "export_file",
-            a === "export_stl" ? "stl" : "3mf",
+            { export_stl: "stl", export_solidcraft: "solidcraft", export_fusion: "fusion" }[a] || "3mf",
           );
       }),
   );
