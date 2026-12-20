@@ -802,6 +802,7 @@
     "ui:drawers::Compartments front to back": "Scomparti in profondità",
     "ui:typography::Print in a second filament": "Stampa con un secondo filamento",
     "ui:typography::The raised text exports as a second part (filament 2) of the same object.": "Il testo in rilievo viene esportato come seconda parte (filamento 2) dello stesso oggetto.",
-    "ui:typography::The raised text is merged into the part and prints in the same filament.": "Il testo in rilievo è unito alla parte e si stampa con lo stesso filamento."
+    "ui:typography::The raised text is merged into the part and prints in the same filament.": "Il testo in rilievo è unito alla parte e si stampa con lo stesso filamento.",
+    "msg::STL has no parts: text is merged into its part. Export 3MF to print it in a second filament.": "L'STL non ha parti: il testo è stato unito alla sua parte. Esporta in 3MF per stamparlo con un secondo filamento."
   }
 }
