@@ -128,6 +128,10 @@ def _rrect(m, name, body, op, z, hw, hd, r, distance, inner=None):
 def build_cad_model(raw: dict[str, Any] | None) -> dict[str, Any]:
     """Return the parametric feature model that both CAD writers replay."""
     p = normalize_params(raw)
+    from .drawer_system import drawer_system_active
+
+    if drawer_system_active(p):
+        raise ValueError("Editable CAD export does not support drawers yet; export STL or 3MF.")
     errors = validate_params(p)
     if errors:
         raise ValueError("\n".join(errors))

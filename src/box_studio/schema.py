@@ -235,11 +235,22 @@ def normalize_params(raw: dict[str, Any] | None = None) -> dict[str, Any]:
     organization = normalize_internal_organization(source.get("internal_organization"))
     if organization is not None:
         p["internal_organization"] = organization
+    # Present only when the design has used it, so older presets keep the
+    # exact parameter set (and preset-mesh keys) they had before.
+    if "drawer_system" in source:
+        from .drawer_system import normalize_drawer_system
+
+        p["drawer_system"] = normalize_drawer_system(source["drawer_system"])
     return p
 
 
 def validate_params(p: dict[str, Any]) -> list[str]:
     """Return actionable errors; never silently delete overlapping requested features."""
+    from .drawer_system import drawer_system_active, validate_drawer_system
+
+    if drawer_system_active(p):
+        # The standalone drawer module replaces the box parts entirely.
+        return validate_drawer_system(p)
     errors: list[str] = []
     w, d, h, t, f = (
         p[k]

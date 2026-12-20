@@ -7,6 +7,8 @@ import copy, ctypes, json, locale, os, re, sys, threading, time, types, base64, 
 from pathlib import Path
 from typing import Any, Callable
 from .schema import DEFAULT_PARAMS, normalize_params, validate_params
+from .drawer_system import drawer_layout, drawer_system_active
+from .drawer_system import mechanical_report as drawer_mechanical_report
 from .mesh_generator import (
     collect_target_meshes,
     topology_report,
@@ -1351,10 +1353,12 @@ class BoxStudioController:
     @staticmethod
     def _geometry_key(p):
         """Presentation preferences do not change a manufacturing surface."""
+        from .drawer_system import geometry_params as drawer_geometry_params
+
         return json.dumps(
             {
                 k: v
-                for k, v in geometry_params(p).items()
+                for k, v in drawer_geometry_params(geometry_params(p)).items()
                 if not (k == "design_objects" and not v)
                 and k
                 not in (
@@ -1516,6 +1520,16 @@ class BoxStudioController:
                 part: rugged_latch_geometry(p, part)
                 for part in ("clip_left", "clip_right")
             }
+        drawer_motion = drawer_report = None
+        if drawer_system_active(p):
+            drawer_layout_info = drawer_layout(p)
+            drawer_motion = {
+                "drawer_01_body": {
+                    "axis": [0.0, -1.0, 0.0],
+                    "travel": round(drawer_layout_info["stop"]["travel"], 3),
+                }
+            }
+            drawer_report = drawer_mechanical_report(p)
         calibration = target == "fit_test_kit"
         offsets = [[0.0, 0.0, 0.0] for _ in items]
         if calibration:
@@ -1599,6 +1613,8 @@ class BoxStudioController:
             "hinge": hinge_geometry(p),
             "trays": self._tray_summary(p),
             "latch_motion": latch_motion,
+            "drawer_motion": drawer_motion,
+            "drawer_report": drawer_report,
             "volume_cm3": sum(m.volume_cm3 for _, m in items),
             "design_reports": [r for _, m in items for r in getattr(m, "design_reports", [])],
             "surface_note": "Curved surfaces are tessellated; fit-interface chord target is shown in mm.",
