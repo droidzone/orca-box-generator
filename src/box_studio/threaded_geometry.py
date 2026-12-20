@@ -31,6 +31,7 @@ from .thread_engine import (
     validate_thread,
 )
 from .threaded_schema import normalize_tc_params
+from .threaded_shapes import GRIP_DEFAULTS, GripPattern, Outline, angular_grid
 
 PART_NAMES = {"container": "Container", "lid": "Screw cap"}
 EDGE_CHAMFER = 0.6
@@ -40,8 +41,10 @@ EDGE_CHAMFER = 0.6
 class TcLayout:
     p: dict[str, Any]
     spec: ThreadSpec
-    r_body: float
-    r_in: float
+    outline: Outline
+    inner_outline: Outline
+    r_body: float  # inscribed radius of the outer outline
+    r_in: float  # inscribed radius of the cavity
     r_root: float
     r_neck_bore: float
     r_cap: float
@@ -72,20 +75,38 @@ class TcLayout:
         return self.skirt_length / self.spec.lead
 
     def cavity_volume_ml(self) -> float:
-        r_in, r_nb = self.r_in, self.r_neck_bore
+        r_nb = self.r_neck_bore
+        theta = np.linspace(0, 2 * math.pi, 2049)
+        r_in = self.inner_outline.polar_radius(theta)
         h_body = self.z_cone_bottom - self.bottom
         h_cone = self.z_cone_top - self.z_cone_bottom
         h_neck = self.height - self.z_cone_top
-        v = math.pi * r_in ** 2 * h_body
-        v += math.pi * h_cone * (r_in ** 2 + r_in * r_nb + r_nb ** 2) / 3
+        v = self.inner_outline.area() * h_body
+        # Ruled transition: radius interpolates linearly per angle.
+        s = np.linspace(0, 1, 41)
+        areas = [0.5 * np.trapezoid(((1 - t) * r_in + t * r_nb) ** 2, theta) for t in s]
+        v += h_cone * float(np.trapezoid(areas, s))
         v += math.pi * r_nb ** 2 * h_neck
         return v / 1000.0
+
+
+def body_outline(p: dict[str, Any]) -> Outline:
+    shape = p["body_shape"]
+    if shape == "round":
+        return Outline("round", radius=p["outer_diameter"] / 2)
+    if shape in ("rounded_square", "rectangle"):
+        hx, hy = p["width"] / 2, p["length"] / 2
+        return Outline(shape, hx, hy, corner=min(p["corner_radius"], min(hx, hy)))
+    ri = p["outer_diameter"] / 2
+    return Outline("polygon", radius=ri, sides=p["polygon_sides"], corner=min(p["corner_radius"], ri))
 
 
 def tc_layout(raw: dict[str, Any] | None) -> TcLayout:
     p = normalize_tc_params(raw)
     t = p["thread"]
-    r_body = p["outer_diameter"] / 2
+    outline = body_outline(p)
+    inner_outline = outline.offset(p["wall_thickness"])
+    r_body = outline.inradius
     radial = t["radial_clearance"]
     if p["thread_diameter"] > 0:
         major = p["thread_diameter"]
@@ -100,14 +121,12 @@ def tc_layout(raw: dict[str, Any] | None) -> TcLayout:
     z_shoulder = z_mouth - p["shoulder_gap"]
     r_root = spec.root_radius
     r_nb = r_root - p["neck_wall"]
-    r_in = r_body - p["wall_thickness"]
-    if r_nb >= r_in:
-        # Wide mouth: the neck bore is the body bore.
-        r_nb = r_in
-        z_cone_top = z_cone_bottom = z_shoulder - 0.5 * p["neck_wall"]
-    else:
-        z_cone_top = z_shoulder - 0.5 * p["neck_wall"]
-        z_cone_bottom = z_cone_top - (r_in - r_nb)  # 45 degree, self-supporting
+    r_in = inner_outline.inradius
+    theta = np.linspace(0, 2 * math.pi, 721)
+    widest = float(np.max(inner_outline.polar_radius(theta)))
+    z_cone_top = z_shoulder - 0.5 * p["neck_wall"]
+    # 45 degree (or steeper) transition at every angle: self-supporting.
+    z_cone_bottom = z_cone_top - max(widest - r_nb, 0.0)
     male = ThreadSurface(spec, "male", z0=height, z_start=height - spec.engagement, z_end=height,
                          lead_in_at="top")
     female = ThreadSurface(spec, "female", z0=height, z_start=z_mouth, z_end=height,
@@ -115,6 +134,8 @@ def tc_layout(raw: dict[str, Any] | None) -> TcLayout:
     return TcLayout(
         p=p,
         spec=spec,
+        outline=outline,
+        inner_outline=inner_outline,
         r_body=r_body,
         r_in=r_in,
         r_root=r_root,
@@ -156,8 +177,16 @@ def validate_tc(raw: dict[str, Any] | None) -> tuple[list[str], list[str]]:
         errors.append("Cap wall behind the thread is thinner than 1 mm.")
     if p["bottom_thickness"] < 1.0 or p["lid_top_thickness"] < 1.0:
         errors.append("Container bottom and cap top must be at least 1 mm thick.")
+    if p["body_shape"] != "round":
+        half = min(p["width"], p["length"]) / 2 if p["body_shape"] != "polygon" else p["outer_diameter"] / 2
+        if p["corner_radius"] > half - 1.0:
+            errors.append("Corner radius is too large for this body.")
+        elif p["corner_radius"] < p["wall_thickness"]:
+            warnings.append("Corner radius is smaller than the wall; inner corners will be sharp.")
     if s.major_diameter / 2 > lay.r_body + 1e-6:
         errors.append("The threaded neck is wider than the container body.")
+    elif lay.r_neck_bore > lay.r_in + 1e-6:
+        errors.append("The neck opening is wider than the cavity; reduce the thread diameter.")
     if lay.r_neck_bore < 3.0:
         errors.append("The neck opening is smaller than 6 mm; increase the thread diameter.")
     if lay.skirt_length < s.engagement:
@@ -169,6 +198,9 @@ def validate_tc(raw: dict[str, Any] | None) -> tuple[list[str], list[str]]:
         errors.append("Effective thread engagement is shorter than two pitches.")
     elif eff < 3 * s.pitch and "Short thread engagement; fewer than three pitches are engaged." not in warnings:
         warnings.append("Short thread engagement; fewer than three pitches are engaged.")
+    errors_cap, warnings_cap = _validate_cap(lay)
+    errors += errors_cap
+    warnings += warnings_cap
     if errors:
         return errors, warnings
     # Interference along the whole closing travel (analytic surfaces).
@@ -181,15 +213,66 @@ def validate_tc(raw: dict[str, Any] | None) -> tuple[list[str], list[str]]:
     return errors, warnings
 
 
+def grip_pattern(lay: TcLayout) -> GripPattern:
+    p = lay.p
+    kind = p["lid_grip"]
+    ch = min(EDGE_CHAMFER, p["lid_wall"] * 0.4)
+    z_lo, z_hi = lay.z_cap_mouth + ch, lay.z_cap_top - ch
+    if kind == "smooth":
+        return GripPattern("smooth", 0, 0.0, False, "round", 0.0, 0.0, z_lo, z_hi, lay.r_cap)
+    pitch, depth, raised, profile, angle, width = GRIP_DEFAULTS[kind]
+    if kind == "custom":
+        raised = p["grip_relief"] == "raised"
+        profile, angle, width = p["grip_profile"], p["grip_angle"], p["grip_width"]
+    depth = p["grip_depth"] or depth
+    if kind == "horizontal_grooves":
+        count = p["grip_count"] or max(1, int(round((z_hi - z_lo) / pitch)))
+    else:
+        count = p["grip_count"] or max(6, int(round(2 * math.pi * lay.r_cap / pitch)))
+    return GripPattern(kind, count, depth, raised, profile, angle, width, z_lo, z_hi, lay.r_cap)
+
+
+def _validate_cap(lay: TcLayout) -> tuple[list[str], list[str]]:
+    p = lay.p
+    errors: list[str] = []
+    warnings: list[str] = []
+    grip = grip_pattern(lay)
+    if grip.kind != "smooth" and not grip.raised:
+        remaining = p["lid_wall"] - grip.depth
+        if remaining < 1.0:
+            errors.append("The grip pattern cuts the cap wall below 1 mm.")
+        elif grip.depth > 0.4 * p["lid_wall"]:
+            warnings.append("The grip pattern removes more than 40% of the cap wall.")
+    if grip.kind == "horizontal_grooves" and grip.profile == "triangle":
+        pitch = (grip.z_hi - grip.z_lo) / max(grip.count, 1)
+        if grip.depth > pitch * grip.width / 2 + 1e-9:
+            warnings.append("Grooves steeper than 45 degrees may need slower printing.")
+    if grip.kind != "smooth" and grip.z_hi - grip.z_lo < 2 * grip.fade + 0.5:
+        errors.append("The cap is too short for a grip pattern.")
+    if p["lid_top"] == "recessed":
+        if p["recess_depth"] > p["lid_top_thickness"] - 0.8:
+            errors.append("The top recess must leave at least 0.8 mm of cap top.")
+        recess_r = lay.r_cap - min(EDGE_CHAMFER, p["lid_wall"] * 0.4) - p["recess_margin"]
+        if recess_r < 3.0:
+            errors.append("The recess margin leaves no room for a recess.")
+        elif 2 * recess_r > 60:
+            warnings.append("The top recess is a long bridge when the cap prints top-down.")
+    if p["lid_top"] == "domed":
+        warnings.append("A domed cap prints top-down on its flat centre and needs supports under the dome.")
+    return errors, warnings
+
+
 # ---------------------------------------------------------------------------
 # Revolved mesh builder
 # ---------------------------------------------------------------------------
 class _RevolvedMesh:
     """Index-based builder; rings share one angular grid so joins weld exactly."""
 
-    def __init__(self, n_theta: int):
-        self.n = n_theta
-        self.theta = np.linspace(0.0, 2 * math.pi, n_theta, endpoint=False)
+    def __init__(self, theta):
+        if isinstance(theta, (int, np.integer)):
+            theta = np.linspace(0.0, 2 * math.pi, int(theta), endpoint=False)
+        self.theta = np.asarray(theta, dtype=float)
+        self.n = len(self.theta)
         self._points: list[np.ndarray] = []
         self._faces: list[np.ndarray] = []
         self.count = 0
@@ -238,7 +321,7 @@ class _RevolvedMesh:
         tris: list[tuple[int, int, int]] = []
         for j in range(self.n):
             k = (j + 1) % self.n
-            theta_b = self.theta[j] + 2 * math.pi / self.n
+            theta_b = self.theta[k] + (2 * math.pi if k == 0 else 0.0)
             sa = surface.helical_coordinate(self.theta[j], columns[j])
             sb = surface.helical_coordinate(theta_b, columns[k])
             ia, ib = col_idx[j], col_idx[k]
@@ -278,7 +361,7 @@ class _RevolvedMesh:
 def _resolution(lay: TcLayout) -> tuple[int, int]:
     fine = lay.p["quality"] == "fine"
     chord = 0.25 if fine else 0.45
-    n = int(math.ceil(2 * math.pi * max(lay.r_body, lay.r_cap) / chord))
+    n = int(math.ceil(2 * math.pi * max(lay.outline.circumradius, lay.r_cap) / chord))
     n = max(160, min(960 if fine else 640, n))
     n += n % 2
     density = 48 if fine else 28
@@ -291,13 +374,15 @@ def _chord_error(radius: float, n: int) -> float:
 
 def container_mesh(lay: TcLayout) -> MeshData:
     n, density = _resolution(lay)
-    b = _RevolvedMesh(n)
+    theta = angular_grid(lay.outline, n, 16 if lay.p["quality"] == "fine" else 10)
+    b = _RevolvedMesh(theta)
     s = lay.spec
     ch = min(EDGE_CHAMFER, lay.bottom * 0.4, lay.p["wall_thickness"] * 0.4)
+    outer = lay.outline.polar_radius(theta)
     c0 = b.point(0.0)
-    r0 = b.ring(lay.r_body - ch, 0.0)
-    r1 = b.ring(lay.r_body, ch)
-    r2 = b.ring(lay.r_body, lay.z_shoulder)
+    r0 = b.ring(lay.outline.offset(ch).polar_radius(theta), 0.0)
+    r1 = b.ring(outer, ch)
+    r2 = b.ring(outer, lay.z_shoulder)
     b.fan(c0, r0, outward=True)
     b.join(r0, r1)
     b.join(r1, r2)
@@ -305,28 +390,48 @@ def container_mesh(lay: TcLayout) -> MeshData:
     extra = [lay.male.z_start + runout * f for f in (0.0, 0.25, 0.5, 0.75, 1.0)]
     extra += [lay.height - s.lead_in * f for f in (0.25, 0.5, 0.75, 1.0)]
     band_lo, band_hi = b.helical_band(lay.male, lay.z_shoulder, lay.height, density, extra, upward=True)
-    if lay.r_body - lay.r_root > 1e-6:
-        b.join(r2, band_lo)
-    else:
+    if float(outer.min()) - lay.r_root <= 1e-6:
         raise ValueError("The threaded neck is wider than the container body.")
+    b.join(r2, band_lo)
     rim = b.ring(lay.r_neck_bore, lay.height)
     b.join(band_hi, rim)
+    inner = lay.inner_outline.polar_radius(theta)
     prev = rim
     if lay.z_cone_top > lay.z_cone_bottom + 1e-6:
         cone_top = b.ring(lay.r_neck_bore, lay.z_cone_top)
-        cone_bot = b.ring(lay.r_in, lay.z_cone_bottom)
+        cone_bot = b.ring(inner, lay.z_cone_bottom)
         b.join(prev, cone_top)
         b.join(cone_top, cone_bot)
         prev = cone_bot
-    floor_edge = b.ring(lay.r_in, lay.bottom)
+    floor_edge = b.ring(inner, lay.bottom)
     b.join(prev, floor_edge)
     c1 = b.point(lay.bottom)
     b.fan(c1, floor_edge, outward=False)
-    return b.mesh("container", _chord_error(lay.r_body, n))
+    return b.mesh("container", _chord_error(lay.outline.circumradius, n))
+
+
+def _cap_top_profile(lay: TcLayout, r_edge: float) -> list[tuple[float, float]]:
+    """(radius, z) points of the cap's outer top from the edge to the axis."""
+    p = lay.p
+    top = lay.z_cap_top
+    if p["lid_top"] == "domed":
+        h = p["dome_height"]
+        landing = 0.35 * r_edge
+        pts = []
+        for f in np.linspace(1.0, landing / r_edge, 14):
+            r = r_edge * f
+            pts.append((r, top + h * (1 - f * f)))
+        return pts
+    if p["lid_top"] == "recessed":
+        r_rec = r_edge - p["recess_margin"]
+        return [(r_edge, top), (r_rec, top), (r_rec, top - p["recess_depth"])]
+    return [(r_edge, top)]
 
 
 def lid_mesh(lay: TcLayout) -> MeshData:
     n, density = _resolution(lay)
+    grip = grip_pattern(lay)
+    n = grip.theta_count(n)
     b = _RevolvedMesh(n)
     s = lay.spec
     ch = min(EDGE_CHAMFER, lay.p["lid_wall"] * 0.4)
@@ -337,15 +442,31 @@ def lid_mesh(lay: TcLayout) -> MeshData:
     band_lo, band_hi = b.helical_band(lay.female, lay.z_cap_mouth, lay.height, density, extra, upward=False)
     b.fan(c_ceiling, band_hi, outward=True)
     skirt_in = b.ring(lay.r_cap - ch, lay.z_cap_mouth)
-    skirt_out = b.ring(lay.r_cap, lay.z_cap_mouth + ch)
-    top_edge = b.ring(lay.r_cap, lay.z_cap_top - ch)
-    top_in = b.ring(lay.r_cap - ch, lay.z_cap_top)
     b.join(band_lo, skirt_in)
-    b.join(skirt_in, skirt_out)
-    b.join(skirt_out, top_edge)
-    b.join(top_edge, top_in)
-    c_top = b.point(lay.z_cap_top)
-    b.fan(c_top, top_in, outward=False)
+    prev = b.ring(lay.r_cap, lay.z_cap_mouth + ch)
+    b.join(skirt_in, prev)
+    if grip.kind != "smooth":
+        fine = lay.p["quality"] == "fine"
+        twisted = grip.kind in ("diamond_knurl", "horizontal_grooves") or abs(grip.twist_deg) > 1e-9
+        step = (0.12 if fine else 0.2) if twisted else (grip.z_hi - grip.z_lo)
+        zs = grip.z_samples(step)
+        fade_lo = np.linspace(grip.z_lo, grip.z_lo + grip.fade, 7)
+        fade_hi = np.linspace(grip.z_hi - grip.fade, grip.z_hi, 7)
+        zs = np.unique(np.round(np.concatenate((zs, fade_lo, fade_hi)), 7))
+        for z in zs[1:-1]:
+            ring = b.ring(lay.r_cap + grip.offset(b.theta, np.full(b.n, z)), z)
+            b.join(prev, ring)
+            prev = ring
+    top_edge = b.ring(lay.r_cap, lay.z_cap_top - ch)
+    b.join(prev, top_edge)
+    profile = _cap_top_profile(lay, lay.r_cap - ch)
+    prev = top_edge
+    for r, z in profile:
+        ring = b.ring(r, z)
+        b.join(prev, ring)
+        prev = ring
+    c_top = b.point(profile[-1][1])
+    b.fan(c_top, prev, outward=False)
     return b.mesh("lid", _chord_error(lay.r_cap, n))
 
 
@@ -407,6 +528,13 @@ def tc_mesh_report(mesh: MeshData) -> dict[str, Any]:
     return report
 
 
+def _outline_size(outline: Outline) -> tuple[float, float]:
+    theta = np.linspace(0, 2 * math.pi, 1441)
+    r = outline.polar_radius(theta)
+    x, y = r * np.cos(theta), r * np.sin(theta)
+    return float(x.max() - x.min()), float(y.max() - y.min())
+
+
 def tc_summary(raw: dict[str, Any] | None) -> dict[str, Any]:
     """Facts for the UI: dimensions, thread data, motion and closure status."""
     lay = tc_layout(raw)
@@ -414,6 +542,9 @@ def tc_summary(raw: dict[str, Any] | None) -> dict[str, Any]:
     angle_per_turn, lift_per_turn = screw_transform(s, 1.0)
     return {
         "thread": s.summary(),
+        "body_shape": lay.p["body_shape"],
+        "outer_size_mm": [round(v, 3) for v in _outline_size(lay.outline)],
+        "inner_size_mm": [round(v, 3) for v in _outline_size(lay.inner_outline)],
         "outer_diameter_mm": round(2 * lay.r_body, 3),
         "inner_diameter_mm": round(2 * lay.r_in, 3),
         "opening_diameter_mm": round(2 * lay.r_neck_bore, 3),

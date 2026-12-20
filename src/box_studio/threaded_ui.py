@@ -137,11 +137,20 @@ _TC_SCRIPT = r"""
   // ---------------------------------------------------------------- controls
   const FIELDS = {
     body: [
+      { key: "body_shape", label: "Body shape", type: "select", options: [["round", "Round"], ["rounded_square", "Square"], ["rectangle", "Rectangular"], ["polygon", "Polygon"]] },
       { key: "size_mode", label: "Dimensions", type: "select", options: [["outer", "Outer size"], ["inner", "Inner size"]] },
-      { key: "outer_diameter", label: "Outer diameter", unit: "mm", show: (p) => p.size_mode === "outer" },
+      { key: "outer_diameter", label: "Outer diameter", unit: "mm", show: (p) => p.size_mode === "outer" && p.body_shape === "round" },
+      { key: "outer_diameter", label: "Across flats", unit: "mm", show: (p) => p.size_mode === "outer" && p.body_shape === "polygon" },
+      { key: "width", label: "Width", unit: "mm", show: (p) => p.size_mode === "outer" && ["rounded_square", "rectangle"].includes(p.body_shape) },
+      { key: "length", label: "Length", unit: "mm", show: (p) => p.size_mode === "outer" && p.body_shape === "rectangle" },
       { key: "height", label: "Height", unit: "mm", show: (p) => p.size_mode === "outer" },
-      { key: "inner_diameter", label: "Inner diameter", unit: "mm", show: (p) => p.size_mode === "inner" },
+      { key: "inner_diameter", label: "Inner diameter", unit: "mm", show: (p) => p.size_mode === "inner" && p.body_shape === "round" },
+      { key: "inner_diameter", label: "Inner across flats", unit: "mm", show: (p) => p.size_mode === "inner" && p.body_shape === "polygon" },
+      { key: "inner_width", label: "Inner width", unit: "mm", show: (p) => p.size_mode === "inner" && ["rounded_square", "rectangle"].includes(p.body_shape) },
+      { key: "inner_length", label: "Inner length", unit: "mm", show: (p) => p.size_mode === "inner" && p.body_shape === "rectangle" },
       { key: "inner_depth", label: "Inner depth", unit: "mm", show: (p) => p.size_mode === "inner" },
+      { key: "polygon_sides", label: "Sides", step: 1, show: (p) => p.body_shape === "polygon" },
+      { key: "corner_radius", label: "Corner radius", unit: "mm", step: 0.5, show: (p) => p.body_shape !== "round" },
       { key: "wall_thickness", label: "Wall thickness", unit: "mm", step: 0.1 },
       { key: "bottom_thickness", label: "Bottom thickness", unit: "mm", step: 0.1 },
       { key: "neck_wall", label: "Neck wall", unit: "mm", step: 0.1 },
@@ -168,6 +177,17 @@ _TC_SCRIPT = r"""
       { key: "lid_height", label: "Cap height", unit: "mm", step: 0.5 },
       { key: "lid_wall", label: "Cap wall", unit: "mm", step: 0.1 },
       { key: "lid_top_thickness", label: "Cap top thickness", unit: "mm", step: 0.1 },
+      { key: "lid_top", label: "Cap top", type: "select", options: [["flat", "Flat"], ["domed", "Domed"], ["recessed", "Recessed"]] },
+      { key: "dome_height", label: "Dome height", unit: "mm", step: 0.5, show: (p) => p.lid_top === "domed" },
+      { key: "recess_depth", label: "Recess depth", unit: "mm", step: 0.1, show: (p) => p.lid_top === "recessed" },
+      { key: "recess_margin", label: "Recess margin", unit: "mm", step: 0.5, show: (p) => p.lid_top === "recessed" },
+      { key: "lid_grip", label: "Grip", type: "select", options: [["smooth", "Smooth"], ["straight_knurl", "Straight knurling"], ["diamond_knurl", "Diamond knurling"], ["vertical_ribs", "Vertical ribs"], ["horizontal_grooves", "Horizontal grooves"], ["custom", "Custom pattern"]] },
+      { key: "grip_count", label: "Pattern count (0 = auto)", step: 1, show: (p) => p.lid_grip !== "smooth" },
+      { key: "grip_depth", label: "Pattern depth (0 = auto)", unit: "mm", step: 0.1, show: (p) => p.lid_grip !== "smooth" },
+      { key: "grip_relief", label: "Relief", type: "select", options: [["raised", "Raised"], ["cut", "Cut in"]], show: (p) => p.lid_grip === "custom" },
+      { key: "grip_profile", label: "Pattern profile", type: "select", options: [["round", "Rounded"], ["triangle", "Triangular"], ["square", "Square"]], show: (p) => p.lid_grip === "custom" },
+      { key: "grip_angle", label: "Pattern angle", unit: "°", step: 5, show: (p) => p.lid_grip === "custom" },
+      { key: "grip_width", label: "Pattern width share", step: 0.05, show: (p) => p.lid_grip === "custom" },
     ],
     export: [
       { key: "quality", label: "Quality", type: "select", options: [["standard", "Standard"], ["fine", "Fine"]] },
@@ -209,7 +229,7 @@ _TC_SCRIPT = r"""
           input.addEventListener("change", () => {
             const v = Number(input.value);
             if (!Number.isFinite(v)) return;
-            setValue(f.key, f.key === "starts" ? Math.round(v) : v);
+            setValue(f.key, ["starts", "polygon_sides", "grip_count"].includes(f.key) ? Math.round(v) : v);
             schedule();
           });
         }
@@ -264,8 +284,14 @@ _TC_SCRIPT = r"""
     const s = (summary = m.summary);
     $("tc-closure").textContent = T("Mechanically closed. Not tested for watertightness; test before trusting it with liquids.");
     const dims = $("tc-dims"); dims.textContent = "";
-    fact(dims, "Outer diameter", mm(s.outer_diameter_mm));
-    fact(dims, "Inner diameter", mm(s.inner_diameter_mm));
+    const size = (v) => v[0].toFixed(1) + " × " + v[1].toFixed(1) + " mm";
+    if (s.body_shape === "round") {
+      fact(dims, "Outer diameter", mm(s.outer_diameter_mm));
+      fact(dims, "Inner diameter", mm(s.inner_diameter_mm));
+    } else {
+      fact(dims, "Outer size", size(s.outer_size_mm));
+      fact(dims, "Inner size", size(s.inner_size_mm));
+    }
     fact(dims, "Opening diameter", mm(s.opening_diameter_mm));
     fact(dims, "Inner depth", mm(s.inner_depth_mm));
     fact(dims, "Capacity", s.capacity_ml.toFixed(0) + " ml");
@@ -462,7 +488,8 @@ _TC_SCRIPT = r"""
   }
   function resetView() {
     if (!summary) return;
-    const h = summary.assembled_height_mm, d = Math.max(summary.outer_diameter_mm, summary.cap_outer_diameter_mm);
+    const lift = view === "exploded" ? lidPose()[1] : 0;
+    const h = summary.assembled_height_mm + lift, d = Math.max(summary.outer_diameter_mm, summary.cap_outer_diameter_mm);
     cam.target = [0, 0, h / 2]; cam.dist = Math.max(h, d) * 2.2; cam.yaw = -0.6; cam.pitch = 0.35;
   }
   function zoomToThread() {
@@ -505,6 +532,7 @@ _TC_SCRIPT = r"""
   root.querySelectorAll("[data-tc-view]").forEach((b) => b.addEventListener("click", () => {
     view = b.dataset.tcView;
     root.querySelectorAll("[data-tc-view]").forEach((x) => x.classList.toggle("on", x === b));
+    resetView();
   }));
   $("tc-section").addEventListener("click", () => { section = !section; $("tc-section").classList.toggle("on", section); });
   $("tc-zoom-thread").addEventListener("click", zoomToThread);

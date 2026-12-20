@@ -77,7 +77,7 @@ Os botões **SolidCraft (editável)** e **Fusion (editável)** gravam um script 
 
 ## Potes com rosca e tampas de rosca
 
-O botão **Potes com rosca** abre o designer de recipientes com tampa de rosca: roscas helicoidais reais (FDM arredondada, métrica ISO, trapezoidal, dente de serra, quadrada ou personalizada), várias entradas, rosca à direita ou à esquerda e folgas radial e axial separadas. O pote e a tampa saem como peças separadas com malha fechada (manifold), em STL, 3MF ou 3MF de conjunto posicionado. / **Threaded containers** opens the screw-cap container designer: real helical threads, multi-start, right/left hand and separate radial and axial clearances. See [docs/THREADED_CONTAINERS.md](docs/THREADED_CONTAINERS.md).
+O botão **Potes com rosca** abre o designer de recipientes com tampa de rosca: roscas helicoidais reais (FDM arredondada, métrica ISO, trapezoidal, dente de serra, quadrada ou personalizada), várias entradas, rosca à direita ou à esquerda e folgas radial e axial separadas. Corpos redondos, quadrados, retangulares ou poligonais; tampas planas, abauladas ou rebaixadas, com recartilhado, nervuras ou ranhuras. O pote e a tampa saem como peças separadas com malha fechada (manifold), em STL, 3MF ou 3MF de conjunto posicionado. / **Threaded containers** opens the screw-cap container designer: real helical threads, multi-start, right/left hand and separate radial and axial clearances; round, square, rectangular or polygon bodies; flat, domed or recessed caps with knurls, ribs or grooves. See [docs/THREADED_CONTAINERS.md](docs/THREADED_CONTAINERS.md).
 
 ## Geometria, tolerâncias e impressão
 
