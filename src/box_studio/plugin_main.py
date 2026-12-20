@@ -1361,7 +1361,7 @@ class BoxStudioController:
     @staticmethod
     def _geometry_key(p):
         """Presentation preferences do not change a manufacturing surface."""
-        from .drawer_system import geometry_params as drawer_geometry_params
+        from .drawer_system import drawer_geometry_params
 
         return json.dumps(
             {
@@ -1532,10 +1532,12 @@ class BoxStudioController:
         if drawer_system_active(p):
             drawer_layout_info = drawer_layout(p)
             drawer_motion = {
-                "drawer_01_body": {
+                f"drawer_{item['index']:02d}_body": {
+                    "index": item["index"],
                     "axis": [0.0, -1.0, 0.0],
-                    "travel": round(drawer_layout_info["stop"]["travel"], 3),
+                    "travel": round(item["stop"]["travel"], 3),
                 }
+                for item in drawer_layout_info["drawers"]
             }
             drawer_report = drawer_mechanical_report(p)
         calibration = target == "fit_test_kit"
