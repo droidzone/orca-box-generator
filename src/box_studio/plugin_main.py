@@ -17,6 +17,11 @@ from .mesh_generator import (
     np,
 )
 from .exporters import write_binary_stl, write_orca_3mf
+from .cad_export import (
+    CAD_EXPORT_FORMATS,
+    write_fusion_script,
+    write_solidcraft_script,
+)
 from .presets_catalog import (
     BUILTIN_PRESETS,
     load_user_presets,
@@ -1573,7 +1578,6 @@ class BoxStudioController:
         action = msg["type"]
         target = msg.get("export_target", p["export_target"])
         try:
-            items = self._geometry(p, assembled=False, target=target)
             folder = self.get_export_dir()
             stem = _slugify_filename(p["name"], "caixa") + "_" + str(time.time_ns())
             fmt = (
@@ -1581,8 +1585,29 @@ class BoxStudioController:
                 if action == "send_to_plater"
                 else str(msg.get("format", "3mf")).lower()
             )
+            if fmt in CAD_EXPORT_FORMATS:
+                # Editable CAD history for SolidCraft / Autodesk Fusion: no mesh needed.
+                if fmt == "solidcraft":
+                    path = folder / (stem + "_solidcraft.json")
+                    write_solidcraft_script(path, p)
+                else:
+                    path = folder / (stem + "_fusion")
+                    write_fusion_script(path, p)
+                send_fn(
+                    {
+                        "type": "action_result",
+                        "action": action,
+                        "ok": True,
+                        "paths": [str(path)],
+                        "message": "Files exported.",
+                        "slicer_configured": False,
+                        "transport_only": False,
+                    }
+                )
+                return
             if fmt not in ("stl", "3mf"):
                 raise ValueError("Choose STL or 3MF.")
+            items = self._geometry(p, assembled=False, target=target)
             if any(
                 mesh.bounds_mm["size"][2] > host_config.get("max_z", 250)
                 for _, mesh in items

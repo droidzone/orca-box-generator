@@ -49,6 +49,7 @@ MODULE_ORDER: list[str] = [
     "rugged_front_geometry.py",
     "rugged_front_mesh.py",
     "exporters.py",
+    "cad_export.py",
     "presets_catalog.py",
     "preset_mesh_index.py",
     "preset_mesh_cache.py",
