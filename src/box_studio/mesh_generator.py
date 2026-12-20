@@ -2123,8 +2123,8 @@ def generate_box_mesh(
     print_orientation: bool = False,
 ) -> MeshData:
     p = normalize_params(raw)
-    if part.startswith("tray_"):
-        # Internal Organization components (trays, removable dividers).
+    if part.startswith(("tray_", "box_insert_")):
+        # Internal Organization components (trays, removable dividers, inserts).
         from .tray_geometry import generate_tray_part
 
         errors = validate_params(p)

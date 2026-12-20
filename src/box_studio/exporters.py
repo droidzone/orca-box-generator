@@ -504,7 +504,7 @@ def write_orca_3mf(
     z_offsets: list[float] = []
     # Typography inlays: extra volumes of the same object (second filament).
     extra_parts: list[list[tuple[str, np.ndarray, np.ndarray]]] = []
-    # Only sets that carry internal tray parts may spread over several plates;
+    # Only sets that carry internal tray or insert parts may spread over several plates;
     # every other export keeps the single-plate guard unchanged.
     multi_plate = False
 
@@ -521,7 +521,7 @@ def write_orca_3mf(
             _validated_xml_text(raw_name or f"Box_{idx + 1}", "Part name").strip()
             or f"Box_{idx + 1}"
         )
-        multi_plate = multi_plate or str(getattr(mesh, "part", "")).startswith("tray_")
+        multi_plate = multi_plate or str(getattr(mesh, "part", "")).startswith(("tray_", "box_insert_"))
         vertices, triangles, _ = _extract_mesh_arrays(mesh)
         ext = _mesh_xy_extents(mesh, vertices)
         local_mid = _mesh_xy_center_offset(mesh, vertices)

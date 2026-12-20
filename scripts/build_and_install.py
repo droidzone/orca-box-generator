@@ -42,6 +42,7 @@ MAX_REVIEWABLE_SOURCE_BYTES = 8 * 1024 * 1024
 MODULE_ORDER: list[str] = [
     "language_packs.py",
     "locale_catalog.py",
+    "stationery.py",
     "internal_trays.py",
     "schema.py",
     "mesh_generator.py",
@@ -50,6 +51,7 @@ MODULE_ORDER: list[str] = [
     "rugged_front_geometry.py",
     "rugged_front_mesh.py",
     "tray_weld.py",
+    "holder_geometry.py",
     "tray_geometry.py",
     "drawer_system.py",
     "drawer_geometry.py",
@@ -73,7 +75,7 @@ MODULE_ORDER: list[str] = [
     "plugin_main.py",
 ]
 
-DEFAULT_PLUGIN_VERSION = "1.4.7"
+DEFAULT_PLUGIN_VERSION = "1.4.8"
 PLUGIN_VERSION = (
     os.environ.get("ORCA_PLUGIN_VERSION", "").strip().lstrip("v")
     or DEFAULT_PLUGIN_VERSION

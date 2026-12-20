@@ -11,8 +11,10 @@ from __future__ import annotations
 import math
 from typing import Any
 
+from .holder_geometry import group_field, holder_holes, holder_solid
 from .internal_trays import (
     active_trays,
+    holder_layouts,
     removable_divider_parts,
     slot_clearance,
     tray_layouts,
@@ -32,6 +34,7 @@ from .mesh_generator import (
     mesh_field,
     np,
 )
+from .stationery import insert_parts
 from .tray_weld import WALL_FRAMES, WallPrism, WeldError, weld_prisms
 
 
@@ -112,20 +115,30 @@ def _hint_params(p):
     return params
 
 
+_LATTICE = 0.5  # mm: refinement pitch around holder holes (sagitta < 0.02 mm at r = 4)
+
+
 def _mesh(field_builder, bounds, p, part):
-    registry = {"planes": [[], [], []], "circles": [], "rectangles": []}
+    registry = {"planes": [[], [], []], "circles": [], "rectangles": [], "lattice": []}
     token = _GEOMETRY_HINTS.set(registry)
     try:
         levels: list[float] = []
         field = field_builder(levels)
     finally:
         _GEOMETRY_HINTS.reset(token)
+    samples: list[set[float]] = [set(), set(), set()]
+    for axis, lo, hi in registry["lattice"]:
+        k0, k1 = math.floor(lo / _LATTICE), math.ceil(hi / _LATTICE)
+        samples[axis].update(round(k * _LATTICE, 4) for k in range(k0, k1 + 1))
     hints = {
         "circles": registry["circles"],
         "rectangles": registry["rectangles"],
         "levels": levels,
         "planes": registry["planes"],
         "params": _hint_params(p),
+        "sample_x": sorted(samples[0]),
+        "sample_y": sorted(samples[1]),
+        "sample_z": sorted(samples[2]),
     }
     return mesh_field(field, bounds, hints, part)
 
@@ -171,7 +184,25 @@ def tray_field(p: dict[str, Any], lay: dict[str, Any], levels: list[float]):
     fixed = [_divider_solid(div, tray["wall"] * 0.5, levels) for div in lay["dividers"] if not div["removable"]]
     if fixed:
         solid = _union(solid, *fixed)
+    groups = [g for g in tray_groups(p, lay["index"]) if not g["insert"]]
+    if groups:
+        # Integrated pen & stationery holders: fused into the tray floor, then drilled.
+        solid = _union(solid, *[holder_solid(g, levels, embed=0.2) for g in groups])
+        holes = [h for g in groups for h in holder_holes(g, levels)]
+        solid = _difference(solid, *holes)
     return solid
+
+
+def tray_groups(p: dict[str, Any], index: int) -> list[dict[str, Any]]:
+    for parent, groups in holder_layouts(p):
+        if parent["kind"] == "tray" and parent["index"] == index:
+            return groups
+    return []
+
+
+def generate_insert_mesh(p: dict[str, Any], lay: dict[str, Any], part: str) -> MeshData:
+    bounds = (lay["x0"] - 1, lay["x1"] + 1, lay["y0"] - 1, lay["y1"] + 1, lay["floor"] - 1, lay["top"] + 1)
+    return _mesh(lambda levels: group_field(lay, levels), bounds, p, part)
 
 
 def generate_tray_mesh(p: dict[str, Any], lay: dict[str, Any]) -> MeshData:
@@ -211,6 +242,10 @@ def generate_tray_part(p: dict[str, Any], part: str) -> MeshData:
         for divider_part, _, div in removable_divider_parts(lay):
             if part == divider_part:
                 return generate_divider_mesh(p, lay, div, part)
+    for parent, groups in holder_layouts(p):
+        for insert_part, _, group in insert_parts(parent, groups):
+            if part == insert_part:
+                return generate_insert_mesh(p, group, part)
     raise ValueError(f"Unknown export target: {part}")
 
 
@@ -254,9 +289,6 @@ def support_overlay_mesh(p: dict[str, Any]) -> MeshData | None:
 
 
 def tray_meshes(p: dict[str, Any]) -> list[tuple[str, str, MeshData]]:
-    out = []
-    for lay in tray_layouts(p):
-        out.append((lay["part"], lay["name"], generate_tray_mesh(p, lay)))
-        for part, name, div in removable_divider_parts(lay):
-            out.append((part, name, generate_divider_mesh(p, lay, div, part)))
-    return out
+    from .internal_trays import tray_part_names
+
+    return [(part, name, generate_tray_part(p, part)) for part, name in tray_part_names(p)]

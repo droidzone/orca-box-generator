@@ -17,6 +17,8 @@ import copy
 import math
 from typing import Any
 
+from .stationery import holder_errors, holder_layout, insert_parts, normalize_holders
+
 MAX_TRAYS = 4
 MAX_TRAY_DIVIDERS = 16
 SUPPORT_TYPES = ("ledges", "rails", "snap")
@@ -60,6 +62,7 @@ TRAY_DEFAULTS: dict[str, Any] = {
     "snap_tab_length": 10.0,
     "snap_retention": 0.4,
     "dividers": [],
+    "holders": [],  # pen & stationery holder groups (see stationery.py)
 }
 DIVIDER_DEFAULTS: dict[str, Any] = {
     "axis": "x",  # x: a wall across X at `position`, running along Y
@@ -143,6 +146,7 @@ def normalize_tray(raw: Any) -> dict[str, Any]:
     t["snap_tabs"] = int(_num(src.get("snap_tabs"), 2, 1, 6))
     dividers = src.get("dividers") if isinstance(src.get("dividers"), list) else []
     t["dividers"] = [normalize_divider(d) for d in dividers[:MAX_TRAY_DIVIDERS]]
+    t["holders"] = normalize_holders(src.get("holders"))
     return t
 
 
@@ -154,6 +158,7 @@ def normalize_internal_organization(raw: Any) -> dict[str, Any] | None:
     return {
         "enabled": _flag(raw.get("enabled"), False),
         "trays": [normalize_tray(t) for t in trays[:MAX_TRAYS]],
+        "floor_holders": normalize_holders(raw.get("floor_holders")),
     }
 
 
@@ -164,9 +169,27 @@ def active_trays(p: dict[str, Any]) -> list[dict[str, Any]]:
     return list(org.get("trays") or [])
 
 
+def floor_holders(p: dict[str, Any]) -> list[dict[str, Any]]:
+    org = p.get("internal_organization")
+    if not isinstance(org, dict) or not org.get("enabled"):
+        return []
+    return list(org.get("floor_holders") or [])
+
+
+def organization_active(p: dict[str, Any]) -> bool:
+    return bool(active_trays(p) or floor_holders(p))
+
+
+ORGANIZATION_PART_PREFIXES = ("tray_", "box_insert_")
+
+
+def is_organization_part(part: str) -> bool:
+    return str(part).startswith(ORGANIZATION_PART_PREFIXES)
+
+
 def geometry_params(p: dict[str, Any]) -> dict[str, Any]:
     """Parameters that shape a mesh: an inactive tray section changes nothing."""
-    if "internal_organization" in p and not active_trays(p):
+    if "internal_organization" in p and not organization_active(p):
         return {k: v for k, v in p.items() if k != "internal_organization"}
     return p
 
@@ -398,12 +421,70 @@ def removable_divider_parts(lay: dict[str, Any]) -> list[tuple[str, str, dict[st
 
 
 def tray_part_names(p: dict[str, Any]) -> list[tuple[str, str]]:
-    """(part id, component name) for every exported tray component, in order."""
+    """(part id, component name) for every exported organization component, in order."""
     names = []
-    for lay in tray_layouts(p):
-        names.append((lay["part"], lay["name"]))
-        names.extend((part, name) for part, name, _ in removable_divider_parts(lay))
+    for parent, groups in holder_layouts(p):
+        if parent["kind"] == "tray":
+            lay = parent["tray_layout"]
+            names.append((lay["part"], lay["name"]))
+            names.extend((part, name) for part, name, _ in removable_divider_parts(lay))
+        names.extend((part, name) for part, name, _ in insert_parts(parent, groups))
     return names
+
+
+def holder_parents(p: dict[str, Any]) -> list[dict[str, Any]]:
+    """Every place holder groups can live: each tray (top first), then the box floor."""
+    cav = enclosure_cavity(p)
+    layouts = tray_layouts(p)
+    parents = []
+    for lay in sorted(layouts, key=lambda item: item["index"]):
+        above = [o["z_bottom"] for o in layouts if o is not lay and o["rim"] > lay["rim"]]
+        parents.append({
+            "kind": "tray",
+            "index": lay["index"],
+            "hx": lay["ix"],
+            "hy": lay["iy"],
+            "radius": lay["inner_radius"],
+            "floor": lay["z_floor"],
+            "ceiling": lay["rim"],
+            "lid": min(above + [cav["top"]]),
+            "cx": 0.0,
+            "cy": 0.0,
+            "tray_layout": lay,
+            "groups": lay["tray"]["holders"],
+        })
+    lowest = min([min(o["z_bottom"], o["ledge_bottom"]) - 0.5 for o in layouts] + [cav["top"]])
+    parents.append({
+        "kind": "box",
+        "index": -1,
+        "hx": cav["ax"],
+        "hy": cav["ay"],
+        "radius": cav["radius"],
+        "floor": cav["floor"],
+        "ceiling": lowest,
+        "lid": min([o["z_bottom"] for o in layouts] + [cav["top"]]),
+        "cx": 0.0,
+        "cy": 0.0,
+        "tray_layout": None,
+        "groups": floor_holders(p),
+    })
+    return parents
+
+
+def holder_layouts(p: dict[str, Any]) -> list[tuple[dict[str, Any], list[dict[str, Any]]]]:
+    """(parent, resolved groups) pairs; groups are numbered across the whole design."""
+    if not organization_active(p):
+        return []
+    out = []
+    number = 0
+    for parent in holder_parents(p):
+        groups = []
+        for g in parent["groups"]:
+            number += 1
+            groups.append(holder_layout(g, parent, number))
+        if parent["kind"] == "tray" or groups:
+            out.append((parent, groups))
+    return out
 
 
 def slot_clearance(p: dict[str, Any]) -> float:
@@ -414,13 +495,13 @@ def slot_clearance(p: dict[str, Any]) -> float:
 
 
 def validate_internal_organization(p: dict[str, Any]) -> list[str]:
-    trays = active_trays(p)
-    if not trays:
+    if not organization_active(p):
         return []
+    trays = active_trays(p)
     errors: list[str] = []
-    if p["style"] in UNSUPPORTED_STYLES:
+    if trays and p["style"] in UNSUPPORTED_STYLES:
         return ["Internal trays need plain inner walls: choose another box style or turn off Internal Organization."]
-    if p["dividers_x"] or p["dividers_y"]:
+    if trays and (p["dividers_x"] or p["dividers_y"]):
         errors.append("Remove the box dividers to fit an internal tray, or add the dividers to the tray instead.")
     layouts = tray_layouts(p)
     cav = enclosure_cavity(p)
@@ -493,6 +574,36 @@ def validate_internal_organization(p: dict[str, Any]) -> list[str]:
                         f"Tray {lower['index'] + 1} cannot be lifted past the supports of tray {upper['index'] + 1}; make it narrower."
                     )
                     break
+    errors.extend(_holder_errors(p))
+    return errors
+
+
+def _holder_errors(p):
+    errors = []
+    fit = slot_clearance(p)
+    for parent, groups in holder_layouts(p):
+        obstacles = []
+        if parent["kind"] == "tray":
+            lay = parent["tray_layout"]
+            for div in lay["dividers"]:
+                pad = fit if div["removable"] else 0.0
+                half = div["thickness"] / 2 + pad
+                pos = div["position"]
+                rect = (pos - half, pos + half, div["lo"], div["hi"]) if div["axis"] == "x" else (div["lo"], div["hi"], pos - half, pos + half)
+                k, t = div["index"] + 1, lay["index"] + 1
+                obstacles.append(
+                    (lambda n, k=k, t=t: f"Holder group {n} crosses divider {k} of tray {t}; move the group or the divider.", rect)
+                )
+        else:
+            for s in p["standoffs"]:
+                r = s["outer_diameter"] / 2
+                obstacles.append((lambda n: f"Holder group {n} reaches a standoff; move it.", (s["x"] - r, s["x"] + r, s["y"] - r, s["y"] + r)))
+            t = p["wall_thickness"] / 2
+            for v in p["dividers_x"]:
+                obstacles.append((lambda n: f"Holder group {n} crosses a box divider; move it.", (v - t, v + t, -parent["hy"], parent["hy"])))
+            for v in p["dividers_y"]:
+                obstacles.append((lambda n: f"Holder group {n} crosses a box divider; move it.", (-parent["hx"], parent["hx"], v - t, v + t)))
+        errors.extend(holder_errors(groups, fit, obstacles))
     return errors
 
 

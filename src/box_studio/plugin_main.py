@@ -47,7 +47,7 @@ from .typography import (
     set_font_registry,
 )
 from .typography_fonts import FontRegistry
-from .internal_trays import active_trays, geometry_params
+from .internal_trays import active_trays, geometry_params, organization_active
 from .threaded_controller import ThreadedDesigner
 
 
@@ -106,7 +106,7 @@ def _build_fallback_orca_module() -> types.ModuleType:
             return self._stored_config
 
         def get_config_version(self) -> str:
-            return "1.4.7"
+            return "1.4.8"
 
         def save_config(self, config: str) -> bool:
             self._stored_config = str(config or "{}")
@@ -1355,7 +1355,7 @@ class BoxStudioController:
             "mode": mode,
             "lang": ctx["lang"],
             "theme": ctx["theme"],
-            "version": "1.4.7",
+            "version": "1.4.8",
         }
 
     @staticmethod
@@ -1620,6 +1620,7 @@ class BoxStudioController:
             "meshes": encoded,
             "hinge": hinge_geometry(p),
             "trays": self._tray_summary(p),
+            "holders": self._holder_summary(p),
             "latch_motion": latch_motion,
             "drawer_motion": drawer_motion,
             "drawer_report": drawer_report,
@@ -1648,6 +1649,30 @@ class BoxStudioController:
             }
             for lay in tray_layouts(p)
         ]
+
+    @staticmethod
+    def _holder_summary(p):
+        """Footprint of every pen & stationery holder group, for align and drag."""
+        from .internal_trays import holder_layouts
+
+        out = []
+        for parent, groups in holder_layouts(p):
+            owner = "box" if parent["kind"] == "box" else f"tray_{parent['index'] + 1}"
+            for k, lay in enumerate(groups):
+                out.append({
+                    "parent": owner,
+                    "index": k,
+                    "number": lay["number"],
+                    "x0": lay["x0"],
+                    "x1": lay["x1"],
+                    "y0": lay["y0"],
+                    "y1": lay["y1"],
+                    "hx": parent["hx"],
+                    "hy": parent["hy"],
+                    "top": lay["top"],
+                    "insert": lay["insert"],
+                })
+        return out
 
     @staticmethod
     def _support_overlay(p):
@@ -1706,6 +1731,11 @@ class BoxStudioController:
                             "ok": False,
                             "message": str(exc),
                         }
+                        try:
+                            # Holder footprints still drive align/drag while a design is invalid.
+                            payload["holders"] = self._holder_summary(params)
+                        except Exception:
+                            pass
                     with self._lock:
                         latest = serial == self._preview_serial
                         if latest:
@@ -1746,7 +1776,7 @@ class BoxStudioController:
                 else str(msg.get("format", "3mf")).lower()
             )
             if fmt in CAD_EXPORT_FORMATS:
-                if active_trays(p):
+                if organization_active(p):
                     raise ValueError(
                         "Editable CAD export does not include internal trays yet; export STL or 3MF."
                     )
