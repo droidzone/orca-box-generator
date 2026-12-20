@@ -603,6 +603,7 @@ def cap_text_object(p: dict[str, Any]) -> dict[str, Any]:
         "bold": p["cap_text_bold"], "size": p["cap_text_size"], "depth": p["cap_text_depth"],
         "operation": p["cap_text_operation"], "rotation": p["cap_text_rotation"], "part": "lid",
         "normal": [0.0, 0.0, 1.0], "u": 0.0, "v": 0.0,
+        "separate": False,  # raised cap text stays part of the cap (one filament)
     }])[0]
 
 
