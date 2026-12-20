@@ -36,7 +36,7 @@ class LanguagePackTests(unittest.TestCase):
         reference=json.loads((ROOT/'tests/fixtures/1.4.0-translation-digests.json').read_text(encoding='utf-8'))
         for code, old in reference['catalogs'].items():
             # Keep the frozen pre-modular catalog exact while adding the support label
-            # and contextual "ui:...::" entries for newer controls.
+            # and contextual "ui:...::" / "msg::" entries for newer controls and messages.
             baseline = {key: value for key, value in TRANSLATIONS[code].items()
                         if key != 'Support this project' and '::' not in key}
             self.assertTrue(TRANSLATIONS[code]['Support this project'])

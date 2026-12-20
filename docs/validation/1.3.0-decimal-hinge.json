@@ -6,7 +6,7 @@
   "scope": "Exact rear-mouth endpoint repair and freshly regenerated standard-bank binding; original approved array fixture is unchanged. No native application or physical print approval.",
   "baseline_commit": "c5f8b25720e6e1931a7c377769db09e89df18b35",
   "reference_geometry_source_fingerprint": "a468c6f1e25805795b58cb221c955901a846001141089371284210ea58eee0dd",
-  "geometry_source_fingerprint": "bb2df3d0a7086f76ad67c9bfdef1be6348854a8e932483121c5a483851e3a001",
+  "geometry_source_fingerprint": "8e3735111fce0a9f2d9d179fd6b92795a9fb9c4180bcdc7fa8a08917bb3647e1",
   "changed_geometry_dependencies": [
     "rugged_geometry.py"
   ],

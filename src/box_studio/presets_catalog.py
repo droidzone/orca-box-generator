@@ -128,7 +128,7 @@ def load_user_presets(path: str | Path) -> list[dict[str, Any]]:
         ]
     except (OSError, ValueError, TypeError, KeyError) as exc:
         raise ValueError(
-            f"Arquivo de presets inválido / invalid preset file: {exc}"
+            f"Invalid preset file: {exc}"
         ) from exc
 
 
@@ -287,5 +287,5 @@ def generate_random_printable_params(current=None, seed=None, limits=None):
         if fits(candidate):
             return candidate
     raise ValueError(
-        "Nenhuma variação segura cabe sem alterar recursos / no safe variation fits without changing requested features."
+        "Randomize found no safe variation that fits without changing the requested features."
     )

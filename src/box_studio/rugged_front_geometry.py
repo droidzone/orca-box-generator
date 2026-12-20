@@ -249,7 +249,7 @@ def front_strip_bounds(p, part, z):
     h, closed = q["base_height"], q["base_height"] + q["lid_height"]
     z = np.asarray(z, dtype=float)
     if not np.isfinite(z).all():
-        raise ValueError("Altura não finita / non-finite chart height.")
+        raise ValueError("Non-finite chart height.")
     z = np.clip(z, h - 19 if part == "base" else h, h if part == "base" else closed)
     smin = q["front"] - rugged_outer_body_y(p, part, 0, z)
     if part == "base":
@@ -308,7 +308,7 @@ def front_interval(p, part, s, z):
     h, lh = q["base_height"], q["lid_height"]
     s, z = np.broadcast_arrays(np.asarray(s, dtype=float), np.asarray(z, dtype=float))
     if not (np.isfinite(s).all() and np.isfinite(z).all()):
-        raise ValueError("Coordenada não finita / non-finite chart coordinate.")
+        raise ValueError("Non-finite chart coordinate.")
     rho = np.hypot(s - 3, z - h - 4)
     slope = math.tan(math.radians(50))
     if part == "base":

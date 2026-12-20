@@ -1305,6 +1305,7 @@ input[type="range"].orca-slider::-webkit-slider-thumb:hover {
 
 /* Toast Notification */
 .toast-banner {
+  white-space: pre-line;
   position: fixed;
   bottom: 16px;
   left: 50%;
@@ -2943,6 +2944,41 @@ function localeText(english, portuguese = english, code = null, context = null) 
   if (contextual) return contextual;
   return OFFLINE_TRANSLATIONS[chosen]?.[english] || (chosen === "pt" ? portuguese : english);
 }
+// Notifications and errors from Python are English source text, one message per
+// line. Packs translate them under "msg::" keys; {name} placeholders match the
+// dynamic parts (part numbers, limits) of a line.
+function localeMessage(message, code = null) {
+  const chosen = code || document.documentElement.lang || "pt";
+  const catalog = OFFLINE_TRANSLATIONS[chosen] || {};
+  return String(message ?? "")
+    .split("\n")
+    .map((line) => localeMessageLine(line.trim(), catalog))
+    .join("\n");
+}
+function localeMessageLine(line, catalog) {
+  if (!line) return line;
+  const exact = catalog["msg::" + line];
+  if (exact) return exact;
+  for (const [key, text] of Object.entries(catalog)) {
+    if (!key.startsWith("msg::") || !key.includes("{")) continue;
+    const names = [];
+    const pattern = key
+      .slice(5)
+      .split(/\{(\w+)\}/)
+      .map((part, index) =>
+        index % 2
+          ? (names.push(part), "(.+?)")
+          : part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
+      )
+      .join("");
+    const match = new RegExp("^" + pattern + "$").exec(line);
+    if (match)
+      return text.replace(/\{(\w+)\}/g, (whole, name) =>
+        names.includes(name) ? match[names.indexOf(name) + 1] : whole,
+      );
+  }
+  return line;
+}
 function localeFormat(english, portuguese, values) {
   return localeText(english, portuguese).replace(/\{(\w+)\}/g, (_, key) => String(values[key] ?? "{" + key + "}"));
 }
@@ -4458,7 +4494,7 @@ function localeFormat(english, portuguese, values) {
     }
     if (m.type === "randomize_result") {
       if (m.ok) setDesign(m.params);
-      else status(m.message, true);
+      else status(localeMessage(m.message, lang), true);
       return;
     }
     if (m.type === "design_changed") {
@@ -4489,7 +4525,7 @@ function localeFormat(english, portuguese, values) {
     if (m.type === "preview_result") {
       if (m.request_id && m.request_id !== latest) return;
       if (!m.ok) {
-        status(m.message, true);
+        status(localeMessage(m.message, lang), true);
         return;
       }
       if (
@@ -4541,11 +4577,7 @@ function localeFormat(english, portuguese, values) {
     }
     if (m.type === "action_result") {
       busy(false);
-      const known = {
-        "Arquivos exportados / Files exported.": ["Files exported.", "Arquivos exportados."],
-        "Pedido enviado à mesa / Import request sent to Plater.": ["Import request sent to Plater.", "Pedido enviado à mesa."],
-      }[m.message];
-      status(known ? localeText(...known) : (m.message || String(m.ok)), !m.ok);
+      status(m.message ? localeMessage(m.message, lang) : String(m.ok), !m.ok);
     }
   }
   window.addEventListener("message", receive);
@@ -4643,7 +4675,7 @@ function localeFormat(english, portuguese, values) {
   }
   function initializeGL() {
     if (!gl) {
-      status("WebGL2 indisponível / unavailable", true);
+      status(localeMessage("WebGL2 is unavailable.", lang), true);
       return;
     }
     program = compileProgram(
