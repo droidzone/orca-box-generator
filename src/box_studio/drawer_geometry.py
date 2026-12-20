@@ -4,6 +4,9 @@ Every part is one signed-distance solid meshed by the shared field mesher in
 mesh_generator (the same path the box styles use), so the drawer parts get the
 same closed, oriented, print-ready topology checks. Dimensions come from
 drawer_system.drawer_layout, which is also what validation and the tests read.
+
+Drawer parts are built around their bay centre (local X) and then moved to the
+bay, so every drawer in a grid is the same well-tested construction.
 """
 
 from __future__ import annotations
@@ -21,6 +24,7 @@ from .drawer_system import (
     LUG_INWARD,
     LUG_LENGTH,
     drawer_layout,
+    parse_part,
 )
 from .mesh_generator import (
     _GEOMETRY_HINTS,
@@ -48,34 +52,29 @@ def _dense(lo: float, hi: float, step: float = 2.0) -> list[float]:
     return list(np.linspace(lo, hi, count))
 
 
-def _rail_profile_field(x_root, engagement, z_center, height, grow, y0, y1, taper_rear=None):
-    """Trapezoid rail (45-degree flanks) on both sides, x measured as |x|.
-
-    ``grow`` offsets every face outward (the running clearance for channels).
-    With ``taper_rear`` the rail's tip is chamfered at 45 degrees toward its
-    rear end, which gives an entry chamfer when the drawer is inserted.
-    """
+def _rail_profile_field(x_root, engagement, z_center, height, y0, y1, taper_rear):
+    """Trapezoid rails (45-degree flanks) on both sides of a drawer centred at
+    local x=0. The tip is chamfered at 45 degrees toward the rear end, which
+    gives an entry chamfer when the drawer is inserted."""
 
     def field(v):
         ax = np.abs(v[:, 0])
         u = ax - x_root
-        flank = (np.abs(v[:, 2] - z_center) + u - height / 2 - grow * SQRT2) / SQRT2
-        tip = u - engagement - grow
+        flank = (np.abs(v[:, 2] - z_center) + u - height / 2) / SQRT2
+        tip = u - engagement
         root = (x_root - 0.6) - ax
-        result = np.maximum.reduce((flank, tip, root, _slab(v[:, 1], y0, y1)))
-        if taper_rear is not None:
-            chamfer = (u - (taper_rear - v[:, 1]) - 0.3 * engagement) / SQRT2
-            result = np.maximum(result, chamfer)
-        return result
+        chamfer = (u - (taper_rear - v[:, 1]) - 0.3 * engagement) / SQRT2
+        return np.maximum.reduce((flank, tip, root, chamfer, _slab(v[:, 1], y0, y1)))
 
     return field
 
 
-def _flared_channel_field(x_root, engagement, z_center, height, clearance, front, end, flare):
-    """Channel = rail offset by the clearance, plus a 45-degree entry flare."""
+def _flared_channel_field(xc, x_root, engagement, z_center, height, clearance, front, end, flare):
+    """Channels for the bay centred at xc = the rails offset by the clearance,
+    plus a 45-degree entry flare at the mouth."""
 
     def field(v):
-        ax = np.abs(v[:, 0])
+        ax = np.abs(v[:, 0] - xc)
         u = ax - x_root
         grow = clearance + np.clip(front + flare - v[:, 1], 0.0, flare)
         flank = (np.abs(v[:, 2] - z_center) + u - height / 2 - grow * SQRT2) / SQRT2
@@ -86,20 +85,24 @@ def _flared_channel_field(x_root, engagement, z_center, height, clearance, front
     return field
 
 
-def _dovetail_field(key_x, half_front, widen, y0, depth, z0, z1, y_open=None):
-    """Prism with a trapezoid XY section, widening toward +Y, at x=+-key_x."""
+def _dovetail_field(xc, key_x, half_front, widen, y0, depth, z0, z1, y_open=None):
+    """Prisms with a trapezoid XY section widening toward +Y at x = xc +- key_x."""
     slope = widen / depth
     norm = math.sqrt(1 + slope * slope)
     y_lo = y0 if y_open is None else y_open
 
     def field(v):
-        dx = np.abs(np.abs(v[:, 0]) - key_x)
+        dx = np.abs(np.abs(v[:, 0] - xc) - key_x)
         side = (dx - half_front - slope * (v[:, 1] - y0)) / norm
         return np.maximum.reduce(
             (side, _slab(v[:, 1], y_lo, y0 + depth), _slab(v[:, 2], z0, z1))
         )
 
     return field
+
+
+def _new_registry():
+    return {"planes": [[], [], []], "circles": [], "rectangles": []}
 
 
 def _hints(p, registry, levels, sx, sy, sz):
@@ -118,58 +121,83 @@ def _hints(p, registry, levels, sx, sy, sz):
     }
 
 
+def _shift_x(field, bounds, hints, dx):
+    """Move a part built around local x=0 to its bay (field and hints)."""
+    if not dx:
+        return field, bounds, hints
+    moved = dict(hints)
+    moved["planes"] = [[v + dx for v in hints["planes"][0]], hints["planes"][1], hints["planes"][2]]
+    moved["sample_x"] = [v + dx for v in hints["sample_x"]]
+    moved["rectangles"] = [
+        (r[0], r[1], r[2], (r[3] if len(r) > 3 else 0.0) + dx, r[4] if len(r) > 4 else 0.0)
+        for r in hints["rectangles"]
+    ]
+    moved["circles"] = [
+        (a, b, ca + dx if a == 0 else ca, cb + dx if b == 0 else cb, r)
+        for a, b, ca, cb, r in hints["circles"]
+    ]
+    offset = np.array([dx, 0.0, 0.0])
+
+    def shifted(v):
+        return field(v - offset)
+
+    return shifted, (bounds[0] + dx, bounds[1] + dx, *bounds[2:]), moved
+
+
 def cabinet_field(p: dict[str, Any]):
     L = drawer_layout(p)
-    cab, dr, rail = L["cabinet"], L["drawer"], L["rail"]
+    cab = L["cabinet"]
     c, e, rh = L["clearance"], L["engagement"], L["rail_height"]
     W, D, H = cab["width"], cab["depth"], cab["height"]
-    registry = {"planes": [[], [], []], "circles": [], "rectangles": []}
+    flare = cab["flare"]
+    registry = _new_registry()
     token = _GEOMETRY_HINTS.set(registry)
     try:
-        # Rounded back corners, square front so the front panel overlays it.
+        # Rounded back corners, square front so the front panels overlay it.
         outer = _union(
             _rect(W, D, 0.0, H, cab["radius"]),
             _box(-W / 2, W / 2, -D / 2, 0.0, 0.0, H),
         )
-        bay = _box(-cab["inner_x"], cab["inner_x"], cab["front_y"] - 1.0,
-                   cab["back_y"], cab["floor"], cab["ceiling"])
-        x_root = dr["half_width"]
-        flare = min(1.0, e)
-        channel = _flared_channel_field(
-            x_root, e, rail["z_center"], rh, c, cab["front_y"], rail["channel_end"], flare
-        )
-        _planes(1, rail["channel_end"], cab["front_y"] + flare)
-        _planes(0, x_root + e + c, -x_root - e - c, x_root + e + c + flare, -x_root - e - c - flare)
-        zc0, g = rail["z_center"], c * SQRT2
-        _planes(2, *[zc0 + s * (rh / 2 + g - c - k) for s in (-1, 1) for k in (0.0, e)])
-        cuts = [bay, channel]
-        sx = _dense(x_root - 0.2, x_root + e + c + flare + 0.2)
-        sy = _dense(cab["front_y"], cab["front_y"] + flare + 0.2)
-        zc, zh = rail["z_center"], rh / 2 + c * SQRT2 + flare * SQRT2
-        sz = _dense(zc - zh - 0.2, zc + zh + 0.2)
-        levels = [0.0, cab["floor"], cab["ceiling"], H]
-        if L["retained"]:
-            st = L["stop"]
-            kc = key_clearance(p)
-            pocket = _dovetail_field(
-                st["key_x"], KEY_FRONT_WIDTH / 2 + kc, KEY_DOVETAIL,
-                cab["front_y"], KEY_DEPTH + kc, cab["ceiling"] + KEY_LEDGE, H + 1.0,
-                y_open=cab["front_y"] - 1.0,
-            )
-            slot = _box(-st["key_x"] - KEY_FRONT_WIDTH / 2 - kc, -st["key_x"] + KEY_FRONT_WIDTH / 2 + kc,
-                        cab["front_y"] - 1.0, st["key_rear"] + kc, cab["ceiling"] - 1.0,
-                        cab["ceiling"] + KEY_LEDGE + 0.05)
-            slot_r = _box(st["key_x"] - KEY_FRONT_WIDTH / 2 - kc, st["key_x"] + KEY_FRONT_WIDTH / 2 + kc,
-                          cab["front_y"] - 1.0, st["key_rear"] + kc, cab["ceiling"] - 1.0,
-                          cab["ceiling"] + KEY_LEDGE + 0.05)
-            cuts += [pocket, slot, slot_r]
-            for sign in (-1, 1):
-                kx = sign * st["key_x"]
-                sx += _dense(kx - KEY_FRONT_WIDTH / 2 - KEY_DOVETAIL - 0.4,
-                             kx + KEY_FRONT_WIDTH / 2 + KEY_DOVETAIL + 0.4)
-            sy += _dense(cab["front_y"], cab["front_y"] + KEY_DEPTH + kc + 0.2)
-            levels += [cab["ceiling"] + KEY_LEDGE]
-        sx += [-v for v in sx]
+        cuts = []
+        sx, sy, sz = [], [], []
+        levels = [0.0, cab["floor"], H]
+        kc = key_clearance(p)
+        for item in L["drawers"]:
+            bay, rail, dr, st = item["bay"], item["rail"], item["drawer"], item["stop"]
+            xc = item["x_center"]
+            cuts.append(_box(bay["x0"], bay["x1"], cab["front_y"] - 1.0, cab["back_y"],
+                             bay["floor"], bay["ceiling"]))
+            x_root = dr["half_width"]
+            cuts.append(_flared_channel_field(
+                xc, x_root, e, rail["z_center"], rh, c, cab["front_y"], rail["channel_end"], flare
+            ))
+            _planes(1, rail["channel_end"], cab["front_y"] + flare)
+            for s in (-1, 1):
+                _planes(0, xc + s * (x_root + e + c), xc + s * (x_root + e + c + flare))
+            g = c * SQRT2
+            _planes(2, *[rail["z_center"] + s * (rh / 2 + g - c - k) for s in (-1, 1) for k in (0.0, e)])
+            for s in (-1, 1):
+                sx += _dense(xc + s * (x_root - 0.2), xc + s * (x_root + e + c + flare + 0.2))
+            sy += _dense(cab["front_y"], cab["front_y"] + flare + 0.2)
+            zh = rh / 2 + g + flare * SQRT2
+            sz += _dense(rail["z_center"] - zh - 0.2, rail["z_center"] + zh + 0.2)
+            levels += [bay["floor"], bay["ceiling"]]
+            if L["retained"]:
+                ledge = bay["ceiling"] + KEY_LEDGE
+                cuts.append(_dovetail_field(
+                    xc, st["key_x"], KEY_FRONT_WIDTH / 2 + kc, KEY_DOVETAIL,
+                    cab["front_y"], KEY_DEPTH + kc, ledge, bay["ceiling"] + bay["frame_top"] + 1.0,
+                    y_open=cab["front_y"] - 1.0,
+                ))
+                for s in (-1, 1):
+                    kx = xc + s * st["key_x"]
+                    cuts.append(_box(kx - KEY_FRONT_WIDTH / 2 - kc, kx + KEY_FRONT_WIDTH / 2 + kc,
+                                     cab["front_y"] - 1.0, st["key_rear"] + kc, bay["ceiling"] - 1.0,
+                                     ledge + 0.05))
+                    sx += _dense(kx - KEY_FRONT_WIDTH / 2 - KEY_DOVETAIL - 0.4,
+                                 kx + KEY_FRONT_WIDTH / 2 + KEY_DOVETAIL + 0.4)
+                sy += _dense(cab["front_y"], cab["front_y"] + KEY_DEPTH + kc + 0.2)
+                levels += [ledge]
         field = _difference(outer, *cuts)
         bounds = (-W / 2 - 1.5, W / 2 + 1.5, -D / 2 - 1.5, D / 2 + 1.5, -1.5, H + 1.5)
         return field, bounds, _hints(p, registry, levels, sx, sy, sz)
@@ -177,39 +205,50 @@ def cabinet_field(p: dict[str, Any]):
         _GEOMETRY_HINTS.reset(token)
 
 
-def drawer_body_field(p: dict[str, Any]):
+def drawer_body_field(p: dict[str, Any], index: int = 1):
     L = drawer_layout(p)
-    dr, rail, panel, hd, st = L["drawer"], L["rail"], L["panel"], L["handle"], L["stop"]
+    item = L["drawers"][index - 1]
+    dr, rail, panel, hd, st = item["drawer"], item["rail"], item["panel"], item["handle"], item["stop"]
     e, rh = L["engagement"], L["rail_height"]
     bh, wt, br = dr["half_width"], dr["wall"], dr["radius"]
     z0, z1 = dr["z_bottom"], dr["z_rim"]
     yf, yb, yr = dr["y_panel_front"], dr["y_panel_back"], dr["y_rear"]
-    registry = {"planes": [[], [], []], "circles": [], "rectangles": []}
+    registry = _new_registry()
     token = _GEOMETRY_HINTS.set(registry)
     try:
         length = yr - yf
         cy = (yr + yf) / 2
         body = _union(
-            _rect(2 * bh, length, z0, z1, br, 0.0, cy),
+            _rect(2 * bh, length, z0, z1, max(br, 0.01), 0.0, cy),
             _box(-bh, bh, yf, cy, z0, z1),
         )
         inner_len = (yr - wt) - yb
         interior = _rect(2 * (bh - wt), inner_len, z0 + dr["floor"], z1 + 1.0,
                          max(0.3, br - wt), 0.0, (yr - wt + yb) / 2)
-        panel_solid = _rect(2 * panel["half_width"], panel["thickness"], panel["z0"],
-                            panel["z1"], panel["radius"], 0.0, (yf + yb) / 2)
-        rails = _rail_profile_field(bh, e, rail["z_center"], rh, 0.0, rail["front"],
-                                    rail["rear"], taper_rear=rail["rear"])
+        pc = (panel["right"] - panel["left"]) / 2
+        panel_solid = _rect(panel["left"] + panel["right"], panel["thickness"], panel["z0"],
+                            panel["z1"], panel["radius"], pc, (yf + yb) / 2)
+        rails = _rail_profile_field(bh, e, rail["z_center"], rh, rail["front"],
+                                    rail["rear"], rail["rear"])
         _planes(1, rail["front"], rail["rear"], rail["rear"] - 0.7 * e)
         _planes(0, bh, -bh, bh + e, -bh - e)
         zc = rail["z_center"]
         _planes(2, zc - rh / 2, zc + rh / 2, zc - rh / 2 + e, zc + rh / 2 - e)
         solids = [body, panel_solid, rails]
-        sx = _dense(bh - 0.3, bh + e + 0.2)
+        sx = _dense(bh - 0.3, bh + e + 0.2) + _dense(bh, bh + e, 0.25)
         sy = _dense(rail["rear"] - e - 0.2, rail["rear"] + 0.1, 0.25)
-        sx += _dense(bh, bh + e, 0.25)
-        sz = _dense(rail["z_center"] - rh / 2 - 0.2, rail["z_center"] + rh / 2 + 0.2)
+        sz = _dense(zc - rh / 2 - 0.2, zc + rh / 2 + 0.2)
         levels = [z0, z0 + dr["floor"], z1, panel["z0"], panel["z1"]]
+        # Compartment dividers, slightly below the rim (added after the
+        # interior is hollowed out).
+        divider_top = z1 - 0.5
+        dividers = []
+        for x in dr["dividers_x"]:
+            dividers.append(_box(x - wt / 2, x + wt / 2, yb - 0.01, yr - wt + 0.01, z0 + 0.1, divider_top))
+        for y in dr["dividers_y"]:
+            dividers.append(_box(-bh + wt - 0.01, bh - wt + 0.01, y - wt / 2, y + wt / 2, z0 + 0.1, divider_top))
+        if dr["dividers_x"] or dr["dividers_y"]:
+            levels.append(divider_top)
         if L["retained"]:
             lug_y0, lug_y1 = st["lug_front"], st["lug_front"] + LUG_LENGTH
             top = st["lug_top"]
@@ -244,65 +283,91 @@ def drawer_body_field(p: dict[str, Any]):
                 return np.maximum.reduce((stadium, floor, _slab(v[:, 1], yf - 1.0, yf + depth)))
 
             cuts.append(pull)
+            # Coarse arc sampling: a 0.6 mm chord on these radii deviates by
+            # well under the mesher tolerance, at a fraction of the triangles.
             for xc in (-hw / 2 + radius, hw / 2 - radius):
-                registry["circles"].append((0, 2, xc, zmid, radius))
+                sx += _dense(xc - radius, xc + radius, 0.6)
             _planes(1, yf + depth)
             _planes(0, -hw / 2, hw / 2)
             sy += _dense(yf - 0.1, yf + depth + 0.2)
-            sz += _dense(zlo - 0.2, htop + 0.2)
+            sz += _dense(zlo - 0.2, htop + 0.2, 0.6)
             levels += [zlo, htop]
         elif hd["type"] == "notch":
             hw, hh = hd["width"], hd["height"]
             radius = min(hw / 2, hh)
-            top = panel["z1"]
+            ptop = panel["z1"]
 
-            def notch(v, hw=hw, hh=hh, radius=radius, top=top):
+            def notch(v, hw=hw, hh=hh, radius=radius, top=ptop):
                 u = _round2(v[:, 0], v[:, 2] - top, hw / 2, hh, radius)
                 return np.maximum(u, _slab(v[:, 1], yf - 1.0, yb + 0.5))
 
             cuts.append(notch)
             for xc in (-hw / 2 + radius, hw / 2 - radius):
-                registry["circles"].append((0, 2, xc, top, radius))
-            levels += [top - hh]
+                sx += _dense(xc - radius, xc + radius, 0.6)
+            sz += _dense(ptop - hh - 0.2, ptop, 0.6)
+            levels += [ptop - hh]
         field = _difference(_union(*solids), *cuts)
-        ph = panel["half_width"]
-        bounds = (-ph - 1.5, ph + 1.5, yf - 1.5, yr + 1.5, z0 - 1.5, max(panel["z1"], st["lug_top"]) + 1.5)
+        if dividers:
+            field = _union(field, *dividers)
+        bounds = (-panel["left"] - 1.5, panel["right"] + 1.5, yf - 1.5, yr + 1.5, z0 - 1.5,
+                  max(panel["z1"], st["lug_top"]) + 1.5)
         sx += [-v for v in sx]
-        return field, bounds, _hints(p, registry, levels, sx, sy, sz)
+        hints = _hints(p, registry, levels, sx, sy, sz)
+        return _shift_x(field, bounds, hints, item["x_center"])
     finally:
         _GEOMETRY_HINTS.reset(token)
 
 
-def stop_keys_field(p: dict[str, Any]):
+def stop_keys_field(p: dict[str, Any], index: int = 1):
     L = drawer_layout(p)
-    cab, st = L["cabinet"], L["stop"]
-    registry = {"planes": [[], [], []], "circles": [], "rectangles": []}
+    cab = L["cabinet"]
+    item = L["drawers"][index - 1]
+    st, bay = item["stop"], item["bay"]
+    registry = _new_registry()
     token = _GEOMETRY_HINTS.set(registry)
     try:
-        H = cab["height"]
-        top_of_ledge = cab["ceiling"] + KEY_LEDGE
-        block = _dovetail_field(st["key_x"], KEY_FRONT_WIDTH / 2, KEY_DOVETAIL,
-                                cab["front_y"], KEY_DEPTH, top_of_ledge, H)
-        tongue_l = _box(-st["key_x"] - KEY_FRONT_WIDTH / 2, -st["key_x"] + KEY_FRONT_WIDTH / 2,
-                        cab["front_y"], st["key_rear"], st["key_bottom"], top_of_ledge + 0.01)
-        tongue_r = _box(st["key_x"] - KEY_FRONT_WIDTH / 2, st["key_x"] + KEY_FRONT_WIDTH / 2,
-                        cab["front_y"], st["key_rear"], st["key_bottom"], top_of_ledge + 0.01)
+        top = bay["ceiling"] + bay["frame_top"]
+        ledge = bay["ceiling"] + KEY_LEDGE
+        block = _dovetail_field(0.0, st["key_x"], KEY_FRONT_WIDTH / 2, KEY_DOVETAIL,
+                                cab["front_y"], KEY_DEPTH, ledge, top)
+        tongues = [
+            _box(s * st["key_x"] - KEY_FRONT_WIDTH / 2, s * st["key_x"] + KEY_FRONT_WIDTH / 2,
+                 cab["front_y"], st["key_rear"], st["key_bottom"], ledge + 0.01)
+            for s in (-1, 1)
+        ]
         sx = []
         for sign in (-1, 1):
             kx = sign * st["key_x"]
             sx += _dense(kx - KEY_FRONT_WIDTH / 2 - KEY_DOVETAIL - 0.2,
                          kx + KEY_FRONT_WIDTH / 2 + KEY_DOVETAIL + 0.2)
         sy = _dense(cab["front_y"] - 0.1, st["key_rear"] + 0.1)
-        levels = [st["key_bottom"], top_of_ledge, H]
-        field = _union(block, tongue_l, tongue_r)
+        levels = [st["key_bottom"], ledge, top]
+        field = _union(block, *tongues)
         kx = st["key_x"] + KEY_FRONT_WIDTH / 2 + KEY_DOVETAIL + 1.5
         bounds = (-kx, kx, cab["front_y"] - 1.5, st["key_rear"] + 1.5,
-                  st["key_bottom"] - 1.5, H + 1.5)
-        return field, bounds, _hints(p, registry, levels, sx, sy, [])
+                  st["key_bottom"] - 1.5, top + 1.5)
+        hints = _hints(p, registry, levels, sx, sy, [])
+        return _shift_x(field, bounds, hints, item["x_center"])
     finally:
         _GEOMETRY_HINTS.reset(token)
 
 
+def part_field(p: dict[str, Any], part: str):
+    if part == "drawer_cabinet":
+        return cabinet_field(p)
+    parsed = parse_part(part)
+    if parsed is not None:
+        index, kind = parsed
+        L = drawer_layout(p)
+        if 1 <= index <= len(L["drawers"]):
+            if kind == "body":
+                return drawer_body_field(p, index)
+            if kind == "stop" and L["retained"]:
+                return stop_keys_field(p, index)
+    raise ValueError(f"Unknown part: {part}")
+
+
+# Single-drawer API used by tests and callers.
 PART_FIELDS = {
     "drawer_cabinet": cabinet_field,
     "drawer_01_body": drawer_body_field,
@@ -311,25 +376,27 @@ PART_FIELDS = {
 
 
 def generate_drawer_part(p: dict[str, Any], part: str) -> MeshData:
-    """Canonical (assembled, drawer closed) mesh of one drawer-system part."""
-    if part not in PART_FIELDS:
-        raise ValueError(f"Unknown part: {part}")
-    field, bounds, hints = PART_FIELDS[part](p)
+    """Canonical (assembled, drawers closed) mesh of one drawer-system part."""
+    field, bounds, hints = part_field(p, part)
     return mesh_field(field, bounds, hints, part)
 
 
 def orient_drawer_part(vertices: np.ndarray, triangles: np.ndarray, part: str):
     """Print pose: cabinet on its back (no bridges or overhangs at all),
-    drawer on its floor, stop keys upside down (wide dovetail on the bed)."""
+    drawers on their floor, stop keys upside down (wide dovetail on the bed)
+    and side by side."""
     v = vertices.copy()
     t = triangles
     if part == "drawer_cabinet":
         # Proper rotation about X by -90 degrees: +Y (back) faces the bed.
         v = np.column_stack((v[:, 0], v[:, 2], -v[:, 1]))
     elif part.endswith("_stop"):
+        v[:, 0] -= (v[:, 0].min() + v[:, 0].max()) / 2  # centre the pair
         # Half turn about Y (proper rotation), then the two keys side by side.
         v[:, [0, 2]] *= -1
         span = float(np.abs(v[:, 0]).max())
         shift = max(0.0, span - (KEY_FRONT_WIDTH + 2 * KEY_DOVETAIL) - 3.0)
         v[:, 0] -= np.sign(v[:, 0]) * shift
+    elif part.endswith("_body"):
+        v[:, 0] -= (v[:, 0].min() + v[:, 0].max()) / 2
     return v, t

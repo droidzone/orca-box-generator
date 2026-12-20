@@ -29,7 +29,7 @@ _PRESET_SOURCE_CHECK = None
 
 
 def preset_parameter_key(raw):
-    from .drawer_system import geometry_params as drawer_geometry_params
+    from .drawer_system import drawer_geometry_params
 
     p = drawer_geometry_params(geometry_params(normalize_params(raw)))
     return json.dumps({k: v for k, v in p.items() if k not in (

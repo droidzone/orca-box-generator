@@ -27,7 +27,7 @@ from box_studio.drawer_system import (  # noqa: E402
     MIN_ENGAGED_FRACTION,
     REAR_GAP,
     drawer_layout,
-    geometry_params,
+    drawer_geometry_params,
     mechanical_report,
     normalize_drawer_system,
     validate_drawer_system,
@@ -91,7 +91,7 @@ class DrawerParameterTests(unittest.TestCase):
         self.assertTrue(d["enabled"])
         self.assertEqual(d["rail_engagement"], 4.0)
         self.assertEqual(d["handle"], "recessed")
-        self.assertEqual(d["rows"], 1)
+        self.assertEqual(d["rows"], 6)
         self.assertEqual(set(d), set(DEFAULT_DRAWER_SYSTEM))
 
     def test_material_profiles_set_the_running_clearance(self):
@@ -104,7 +104,7 @@ class DrawerParameterTests(unittest.TestCase):
         self.assertNotIn("drawer_system", plain)
         off = normalize_params({"style": "lip_snap", "drawer_system": {"enabled": False}})
         self.assertIn("drawer_system", off)
-        self.assertEqual(geometry_params(off), plain)
+        self.assertEqual(drawer_geometry_params(off), plain)
         self.assertEqual(preset_parameter_key(off), preset_parameter_key(plain))
         self.assertNotEqual(preset_parameter_key(design()), preset_parameter_key(plain))
 
@@ -146,15 +146,15 @@ class DrawerLayoutTests(unittest.TestCase):
 
     def test_validation_messages(self):
         errors = validate_drawer_system(design({"width_x": 20, "depth_y": 20, "height_z": 12}))
-        self.assertIn("Drawer: the cabinet is too shallow for a drawer; increase the depth.", errors)
-        self.assertIn("Drawer: the cabinet is too low for a drawer; increase the height.", errors)
-        self.assertIn("Drawer: the cabinet is too narrow for a drawer; increase the width.",
+        self.assertIn("Drawer 1: the cabinet is too shallow for a drawer; increase the depth.", errors)
+        self.assertIn("Drawer 1: the cabinet is too low for a drawer; increase the height.", errors)
+        self.assertIn("Drawer 1: the cabinet is too narrow for a drawer; increase the width.",
                       validate_drawer_system(design({"width_x": 20}, wall_thickness=3)))
-        self.assertIn("Drawer: the rail height must be at least twice the engagement plus 1 mm.",
+        self.assertIn("Drawer 1: the rail height must be at least twice the engagement plus 1 mm.",
                       validate_drawer_system(design(rail_engagement=3, rail_height=6)))
-        self.assertIn("Drawer: the finger pull is deeper than the front panel allows; make the front thicker or the pull shallower.",
+        self.assertIn("Drawer 1: the finger pull is deeper than the front panel allows; make the front thicker or the pull shallower.",
                       validate_drawer_system(design(front_thickness=3, handle_depth=3)))
-        self.assertIn("Drawer: running clearance below 0.15 mm will bind on most FDM printers.",
+        self.assertIn("Drawer 1: running clearance below 0.15 mm will bind on most FDM printers.",
                       validate_drawer_system(design(clearance_profile="custom", running_clearance=0.12)))
         with self.assertRaises(ValueError):
             generate_box_mesh(design({"width_x": 20, "depth_y": 20, "height_z": 12}), "drawer_01_body")
@@ -163,7 +163,7 @@ class DrawerLayoutTests(unittest.TestCase):
         import ast
         tree = ast.parse((ROOT / "src/box_studio/drawer_system.py").read_text(encoding="utf-8"))
         literals = [node.args[0].value for node in ast.walk(tree)
-                    if isinstance(node, ast.Call) and getattr(node.func, "attr", "") == "append"
+                    if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "_msg"
                     and isinstance(node.args[0], ast.Constant)]
         self.assertGreaterEqual(len(literals), 10)
         for code, catalog in TRANSLATIONS.items():
@@ -326,6 +326,98 @@ class DrawerUiTests(unittest.TestCase):
             for text in english:
                 text = json.loads('"' + text + '"')
                 self.assertIn("ui:drawers::" + text, catalog, (code, text))
+
+
+GRID = ({"width_x": 130, "depth_y": 80, "height_z": 70}, {"rows": 2, "columns": 2, "compartments_x": 2})
+ASYM = ({"width_x": 130, "depth_y": 80, "height_z": 70},
+        {"layout": [{"height": 1, "columns": [1, 2]}, {"height": 1.6, "columns": [1]}]})
+
+
+def grid_parts(box, drawer):
+    p = design(box, **drawer)
+    key = "grid:" + json.dumps(p, sort_keys=True)
+    if key not in _CACHE:
+        L = drawer_layout(p)
+        result = {"drawer_cabinet": G.cabinet_field(p)}
+        for item in L["drawers"]:
+            result[f"body{item['index']}"] = G.drawer_body_field(p, item["index"])
+            result[f"stop{item['index']}"] = G.stop_keys_field(p, item["index"])
+        _CACHE[key] = {k: (mesh_field(*v, k), v[0]) for k, v in result.items()}
+    return p, _CACHE[key]
+
+
+class DrawerArrangementTests(unittest.TestCase):
+    def test_layout_normalization(self):
+        d = normalize_drawer_system({"rows": 3, "columns": 2})
+        self.assertEqual([len(r["columns"]) for r in d["layout"]], [2, 2, 2])
+        d = normalize_drawer_system({"layout": [{"height": 2, "columns": [1, 3]}, {"columns": []}, "bad"]})
+        self.assertEqual(d["layout"], [{"height": 2.0, "columns": [1.0, 3.0]}, {"height": 1.0, "columns": [1.0]}])
+        self.assertEqual((d["rows"], d["columns"]), (2, 2))
+        d = normalize_drawer_system({"rows": 6, "columns": 6})
+        self.assertEqual(sum(len(r["columns"]) for r in d["layout"]), 16)
+
+    def test_bays_and_fronts_never_overlap(self):
+        for box, drawer in (GRID, ASYM):
+            p = design(box, **drawer)
+            L = drawer_layout(p)
+            self.assertEqual(validate_drawer_system(p), [])
+            fronts = []
+            for item in L["drawers"]:
+                pn, xc = item["panel"], item["x_center"]
+                fronts.append((xc - pn["left"], xc + pn["right"], pn["z0"], pn["z1"]))
+                self.assertGreaterEqual(item["bay"]["x0"], -box["width_x"] / 2 + L["cabinet"]["side"] - 1e-9)
+            for i, a in enumerate(fronts):
+                for b in fronts[i + 1:]:
+                    gap = max(b[0] - a[1], a[0] - b[1], b[2] - a[3], a[2] - b[3])
+                    self.assertGreaterEqual(gap, 1.0, (a, b))
+            widths = [round(i["drawer"]["inner_width"], 3) for i in L["drawers"]]
+            if drawer is ASYM[1]:
+                self.assertGreater(widths[1], widths[0] * 1.8)  # 1:2 columns
+                self.assertGreater(L["drawers"][2]["drawer"]["inner_height"], L["drawers"][0]["drawer"]["inner_height"])
+
+    def test_export_names_for_every_drawer(self):
+        from box_studio.drawer_system import active_drawer_parts
+
+        names = [n for _, n in active_drawer_parts(design(GRID[0], **GRID[1]))]
+        self.assertEqual(names[:3], ["Drawer_Cabinet", "Drawer_01_Body", "Drawer_01_Stop"])
+        self.assertEqual(names[-1], "Drawer_04_Stop")
+        self.assertEqual(len(names), 9)
+
+    def test_every_drawer_slides_independently_without_collisions(self):
+        for box, drawer in (GRID, ASYM):
+            p, P = grid_parts(box, drawer)
+            L = drawer_layout(p)
+            c = L["clearance"]
+            _, cab_f = P["drawer_cabinet"]
+            bodies = [(P[f"body{i['index']}"], i) for i in L["drawers"]]
+            for (mesh, field), item in bodies:
+                self.assertTrue(topology_report(mesh)["closed"])
+                travel = item["stop"]["travel"]
+                for t in (0.5, travel / 2, travel):
+                    self.assertGreaterEqual(clearance(mesh.vertices, cab_f, (0, -t, 0)), c - TOL, (item["index"], t))
+                    for (other, other_f), o in bodies:
+                        if o["index"] != item["index"]:
+                            self.assertGreater(clearance(mesh.vertices, other_f, (0, -t, 0)), 0.3, (item["index"], o["index"], t))
+                keys_mesh, keys_f = P[f"stop{item['index']}"]
+                self.assertLess(clearance(mesh.vertices, keys_f, (0, -travel - 0.5, 0)), 0)
+                self.assertGreaterEqual(clearance(keys_mesh.vertices, cab_f), -1e-3)
+
+    def test_compartment_dividers(self):
+        p, P = grid_parts(*GRID)
+        L = drawer_layout(p)
+        item = L["drawers"][0]
+        _, body_f = P["body1"]
+        dr = item["drawer"]
+        mid = np.array([[item["x_center"], (dr["y_panel_back"] + dr["y_rear"]) / 2, dr["z_bottom"] + dr["floor"] + 3]])
+        self.assertLess(body_f(mid)[0], 0)  # divider wall at the centre
+        beside = mid + [dr["inner_width"] / 4, 0, 0]
+        self.assertGreater(body_f(beside)[0], 0)  # open compartment
+
+    def test_validation_names_the_drawer(self):
+        p = design({"width_x": 130, "depth_y": 80, "height_z": 70},
+                   layout=[{"height": 1, "columns": [1, 0.2, 1]}])
+        errors = validate_drawer_system(p)
+        self.assertIn("Drawer 2: the cabinet is too narrow for a drawer; increase the width.", errors)
 
 
 if __name__ == "__main__":

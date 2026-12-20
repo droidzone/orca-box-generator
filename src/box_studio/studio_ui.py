@@ -771,6 +771,45 @@ input[type="range"].orca-slider::-webkit-slider-thumb:hover {
 #drawer-report {
   white-space: pre-line;
 }
+.drawer-front-view {
+  width: 100%;
+  height: auto;
+  margin: 6px 0;
+}
+.drawer-front-view rect.bay {
+  fill: var(--accent, #14b8a6);
+  fill-opacity: 0.18;
+  stroke: var(--accent, #14b8a6);
+  stroke-width: 0.6;
+  cursor: pointer;
+}
+.drawer-front-view rect.bay.selected {
+  fill-opacity: 0.55;
+}
+.drawer-front-view text {
+  font-size: 4px;
+  fill: currentColor;
+  pointer-events: none;
+}
+.drawer-row-card {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 8px;
+  align-items: center;
+  padding: 6px;
+  margin: 4px 0;
+  border: 1px solid rgba(127, 127, 127, 0.3);
+  border-radius: 6px;
+}
+.drawer-row-card .drawer-row-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 4px;
+  justify-content: flex-end;
+}
+.drawer-row-card input {
+  width: 100%;
+}
 .ctrl-row.drawer-num {
   display: flex;
   align-items: center;
@@ -2418,7 +2457,13 @@ body[data-mode="dock"][data-dock-tab="print"] #card-typography {
                   <p class="helper-note" data-drawer-text="intro"></p>
                   <div id="drawer-controls">
                     <div class="drawer-subhead" data-drawer-text="layoutHead"></div>
-                    <label class="ctrl-row"><span class="ctrl-label" data-drawer-text="mount"></span><select class="vp-select box-select" data-drawer="mount"><option value="standalone" data-drawer-text="opt_standalone"></option></select></label>
+                    <div class="divider-count-row"><span class="ctrl-label" data-drawer-text="rowsLabel"></span><span class="divider-stepper"><button class="btn btn-soft" type="button" data-drawer-grid="rows" data-delta="-1">−</button><output id="drawer-rows">1</output><button class="btn btn-soft" type="button" data-drawer-grid="rows" data-delta="1">+</button></span></div>
+                    <div class="divider-count-row"><span class="ctrl-label" data-drawer-text="columnsLabel"></span><span class="divider-stepper"><button class="btn btn-soft" type="button" data-drawer-grid="columns" data-delta="-1">−</button><output id="drawer-columns">1</output><button class="btn btn-soft" type="button" data-drawer-grid="columns" data-delta="1">+</button></span></div>
+                    <svg id="drawer-front-view" class="drawer-front-view" viewBox="0 0 100 60" role="group"></svg>
+                    <div id="drawer-rows-editor"></div>
+                    <div class="divider-actions"><button id="drawer-add-row" class="btn btn-soft" type="button" data-drawer-text="addRow"></button><button id="drawer-even" class="btn btn-soft" type="button" data-drawer-text="evenly"></button></div>
+                    <p class="helper-note" data-drawer-text="layoutHelp"></p>
+                    <label class="ctrl-row"><span class="ctrl-label" data-drawer-text="previewDrawer"></span><select id="drawer-preview-select" class="vp-select box-select"></select></label>
                     <div class="drawer-subhead" data-drawer-text="mechanismHead"></div>
                     <label class="ctrl-row"><span class="ctrl-label" data-drawer-text="mechanism"></span><select class="vp-select box-select" data-drawer="mechanism"><option value="side_rails" data-drawer-text="opt_side_rails"></option></select></label>
                     <label class="ctrl-row"><span class="ctrl-label" data-drawer-text="clearance_profile"></span><select class="vp-select box-select" data-drawer="clearance_profile"><option value="pla" data-drawer-text="opt_pla"></option><option value="petg" data-drawer-text="opt_petg"></option><option value="abs" data-drawer-text="opt_abs"></option><option value="custom" data-drawer-text="opt_custom"></option></select></label>
@@ -2433,6 +2478,9 @@ body[data-mode="dock"][data-dock-tab="print"] #card-typography {
                     <div class="drawer-subhead" data-drawer-text="stopsHead"></div>
                     <label class="ctrl-row"><span class="ctrl-label" data-drawer-text="front_stop"></span><select class="vp-select box-select" data-drawer="front_stop"><option value="removable" data-drawer-text="opt_removable"></option><option value="none" data-drawer-text="opt_none"></option></select></label>
                     <label class="ctrl-row drawer-num"><span class="ctrl-label" data-drawer-text="max_travel"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="max_travel" type="number" min="0" max="400" step="1" /><span class="ctrl-unit">mm</span></span></label>
+                    <div class="drawer-subhead" data-drawer-text="compartmentsHead"></div>
+                    <label class="ctrl-row drawer-num"><span class="ctrl-label" data-drawer-text="compartments_x"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="compartments_x" type="number" min="1" max="6" step="1" /></span></label>
+                    <label class="ctrl-row drawer-num"><span class="ctrl-label" data-drawer-text="compartments_y"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="compartments_y" type="number" min="1" max="6" step="1" /></span></label>
                     <div class="drawer-subhead" data-drawer-text="handleHead"></div>
                     <label class="ctrl-row"><span class="ctrl-label" data-drawer-text="handle"></span><select class="vp-select box-select" data-drawer="handle"><option value="recessed" data-drawer-text="opt_recessed"></option><option value="notch" data-drawer-text="opt_notch"></option><option value="none" data-drawer-text="opt_none"></option></select></label>
                     <label class="ctrl-row drawer-num"><span class="ctrl-label" data-drawer-text="handle_width"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="handle_width" type="number" min="8" max="200" step="1" /><span class="ctrl-unit">mm</span></span></label>
@@ -4916,6 +4964,7 @@ function localeFormat(english, portuguese, values, context = null) {
     clearance_profile: "pla", running_clearance: 0.3, rail_engagement: 1.6, rail_height: 5,
     max_travel: 0, front_stop: "removable", handle: "recessed",
     handle_width: 32, handle_height: 12, handle_depth: 3,
+    layout: [], compartments_x: 1, compartments_y: 1,
   };
   const DRAWER_PROFILE_CLEARANCE = { pla: 0.3, petg: 0.4, abs: 0.35 };
   const DRAWER_TEXT = {
@@ -4964,6 +5013,27 @@ function localeFormat(english, portuguese, values, context = null) {
       "The maximum opening was limited to {limit} mm so the rails stay engaged.",
       "A abertura máxima foi limitada a {limit} mm para manter os trilhos engatados.",
     ],
+    rowsLabel: ["Rows", "Linhas"],
+    columnsLabel: ["Columns", "Colunas"],
+    rowN: ["Row {n}", "Linha {n}"],
+    rowHeight: ["Height", "Altura"],
+    columnWidths: ["Column widths", "Larguras das colunas"],
+    addRow: ["+ Add row", "+ Adicionar linha"],
+    evenly: ["Distribute evenly", "Distribuir por igual"],
+    duplicateRow: ["Duplicate row", "Duplicar linha"],
+    deleteRow: ["Delete row", "Excluir linha"],
+    moveUp: ["Move up", "Mover para cima"],
+    moveDown: ["Move down", "Mover para baixo"],
+    layoutHelp: [
+      "Heights and widths are relative: widths 1, 1, 2 make the last drawer twice as wide. Click a drawer in the front view to slide only that one in the preview.",
+      "Alturas e larguras são relativas: larguras 1, 1, 2 deixam a última gaveta com o dobro da largura. Clique numa gaveta na vista frontal para deslizar só ela na visualização.",
+    ],
+    previewDrawer: ["Open in preview", "Abrir na visualização"],
+    allDrawers: ["All drawers", "Todas as gavetas"],
+    drawerN: ["Drawer {n}", "Gaveta {n}"],
+    compartmentsHead: ["Inside the drawers", "Dentro das gavetas"],
+    compartments_x: ["Compartments across", "Compartimentos na largura"],
+    compartments_y: ["Compartments front to back", "Compartimentos na profundidade"],
     keysNote: [
       "To take the drawer out: open it, push both stop keys up from underneath and lift them out.",
       "Para retirar a gaveta: abra-a, empurre as duas chaves de batente para cima por baixo e retire-as.",
@@ -4997,8 +5067,165 @@ function localeFormat(english, portuguese, values, context = null) {
     }
     const travelRow = document.querySelector('[data-drawer="max_travel"]')?.closest(".ctrl-row");
     if (travelRow) travelRow.hidden = ds.front_stop !== "removable";
+    renderDrawerLayout();
     renderDrawerReport();
   }
+  function drawerRows(ds = drawerSystem()) {
+    if (Array.isArray(ds.layout) && ds.layout.length)
+      return ds.layout.map((r) => ({ height: Number(r.height) || 1, columns: (r.columns || [1]).map((w) => Number(w) || 1) }));
+    const rows = Math.max(1, Number(ds.rows) || 1), cols = Math.max(1, Number(ds.columns) || 1);
+    return Array.from({ length: rows }, () => ({ height: 1, columns: Array(cols).fill(1) }));
+  }
+  function drawerCount(rows) {
+    return rows.reduce((n, r) => n + r.columns.length, 0);
+  }
+  function setDrawerRows(rows) {
+    // At most 6 rows, 6 columns and 16 drawers (the backend clamps the same way).
+    rows = rows.slice(0, 6).map((r) => ({ height: r.height, columns: r.columns.slice(0, 6) }));
+    while (drawerCount(rows) > 16) rows[rows.length - 1].columns.pop() || rows.pop();
+    rows = rows.filter((r) => r.columns.length);
+    if (!rows.length) rows = [{ height: 1, columns: [1] }];
+    const count = drawerCount(rows);
+    if ((INITIAL.drawer_preview_index || 0) > count) INITIAL.drawer_preview_index = 0;
+    snapshot();
+    const ds = drawerSystem();
+    ds.layout = rows;
+    ds.rows = rows.length;
+    ds.columns = Math.max(...rows.map((r) => r.columns.length));
+    p.drawer_system = ds;
+    sync();
+    requestPreview();
+  }
+  function renderDrawerLayout() {
+    const rows = drawerRows();
+    if (!$("drawer-rows-editor")) return;
+    $("drawer-rows").textContent = String(rows.length);
+    $("drawer-columns").textContent = String(Math.max(...rows.map((r) => r.columns.length)));
+    const svgNS = "http://www.w3.org/2000/svg";
+    const svg = $("drawer-front-view");
+    const W = Number(p.width_x) || 100, H = Number(p.height_z) || 60;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.replaceChildren();
+    const outline = document.createElementNS(svgNS, "rect");
+    outline.setAttribute("x", 0); outline.setAttribute("y", 0);
+    outline.setAttribute("width", W); outline.setAttribute("height", H);
+    outline.setAttribute("fill", "none"); outline.setAttribute("stroke", "currentColor");
+    outline.setAttribute("stroke-opacity", "0.4"); outline.setAttribute("stroke-width", "0.6");
+    svg.append(outline);
+    // Front view (approximate: equal frames), rows top to bottom.
+    const frame = Math.max(2, Math.min(W, H) * 0.04);
+    const totalH = rows.reduce((a, r) => a + r.height, 0);
+    let y = frame, index = 0;
+    const select = $("drawer-preview-select");
+    const chosen = INITIAL.drawer_preview_index || 0;
+    for (const row of rows) {
+      const h = (H - frame * (rows.length + 1)) * row.height / totalH;
+      const totalW = row.columns.reduce((a, w) => a + w, 0);
+      let x = frame;
+      for (const wgt of row.columns) {
+        index += 1;
+        const w = (W - frame * (row.columns.length + 1)) * wgt / totalW;
+        const r = document.createElementNS(svgNS, "rect");
+        r.setAttribute("class", "bay" + (chosen === index ? " selected" : ""));
+        r.setAttribute("x", x); r.setAttribute("y", y);
+        r.setAttribute("width", Math.max(0.5, w)); r.setAttribute("height", Math.max(0.5, h));
+        const n = index;
+        r.addEventListener("click", () => selectPreviewDrawer(chosen === n ? 0 : n));
+        const label = document.createElementNS(svgNS, "text");
+        label.setAttribute("x", x + w / 2); label.setAttribute("y", y + h / 2);
+        label.setAttribute("text-anchor", "middle"); label.setAttribute("dominant-baseline", "middle");
+        label.setAttribute("font-size", Math.max(3, Math.min(h, w) * 0.35));
+        label.textContent = String(n).padStart(2, "0");
+        svg.append(r, label);
+        x += w + frame;
+      }
+      y += h + frame;
+    }
+    select.replaceChildren();
+    const all = document.createElement("option");
+    all.value = "0"; all.textContent = drawerText("allDrawers");
+    select.append(all);
+    for (let n = 1; n <= index; n++) {
+      const o = document.createElement("option");
+      o.value = String(n);
+      o.textContent = localeFormat(DRAWER_TEXT.drawerN[0], DRAWER_TEXT.drawerN[1], { n: String(n).padStart(2, "0") }, "ui:drawers");
+      select.append(o);
+    }
+    select.value = String(chosen);
+    const editor = $("drawer-rows-editor");
+    editor.replaceChildren();
+    rows.forEach((row, ri) => {
+      const card = document.createElement("div");
+      card.className = "drawer-row-card";
+      const title = document.createElement("span");
+      title.className = "ctrl-label";
+      title.textContent = localeFormat(DRAWER_TEXT.rowN[0], DRAWER_TEXT.rowN[1], { n: ri + 1 }, "ui:drawers");
+      const steps = document.createElement("span");
+      steps.className = "divider-stepper";
+      const minus = document.createElement("button"), plus = document.createElement("button"), out = document.createElement("output");
+      for (const b of [minus, plus]) { b.type = "button"; b.className = "btn btn-soft"; }
+      minus.textContent = "−"; plus.textContent = "+"; out.textContent = String(row.columns.length);
+      minus.onclick = () => { if (row.columns.length > 1) { const next = drawerRows(); next[ri].columns.pop(); setDrawerRows(next); } };
+      plus.onclick = () => { const next = drawerRows(); next[ri].columns.push(1); setDrawerRows(next); };
+      steps.append(minus, out, plus);
+      const hLabel = document.createElement("span");
+      hLabel.className = "ctrl-label"; hLabel.textContent = drawerText("rowHeight");
+      const hInput = document.createElement("input");
+      hInput.type = "number"; hInput.min = "0.2"; hInput.max = "10"; hInput.step = "0.1";
+      hInput.className = "ctrl-num"; hInput.value = String(row.height);
+      hInput.onchange = () => { const next = drawerRows(); next[ri].height = Math.min(10, Math.max(0.2, Number(hInput.value) || 1)); setDrawerRows(next); };
+      const wLabel = document.createElement("span");
+      wLabel.className = "ctrl-label"; wLabel.textContent = drawerText("columnWidths");
+      const wInput = document.createElement("input");
+      wInput.className = "save-preset-input"; wInput.value = row.columns.join(", ");
+      wInput.onchange = () => {
+        const values = wInput.value.split(",").map((v) => Number(v.trim())).filter((v) => Number.isFinite(v) && v > 0).map((v) => Math.min(10, Math.max(0.2, v)));
+        if (!values.length) return renderDrawerLayout();
+        const next = drawerRows(); next[ri].columns = values; setDrawerRows(next);
+      };
+      const actions = document.createElement("div");
+      actions.className = "drawer-row-actions";
+      for (const [key, glyph, act] of [
+        ["moveUp", "↑", () => { if (ri > 0) { const next = drawerRows(); [next[ri - 1], next[ri]] = [next[ri], next[ri - 1]]; setDrawerRows(next); } }],
+        ["moveDown", "↓", () => { const next = drawerRows(); if (ri < next.length - 1) { [next[ri + 1], next[ri]] = [next[ri], next[ri + 1]]; setDrawerRows(next); } }],
+        ["duplicateRow", "⧉", () => { const next = drawerRows(); next.splice(ri + 1, 0, JSON.parse(JSON.stringify(next[ri]))); setDrawerRows(next); }],
+        ["deleteRow", "×", () => { const next = drawerRows(); if (next.length > 1) { next.splice(ri, 1); setDrawerRows(next); } }],
+      ]) {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "btn btn-soft"; b.textContent = glyph;
+        b.title = drawerText(key); b.setAttribute("aria-label", drawerText(key));
+        b.onclick = act;
+        actions.append(b);
+      }
+      card.append(title, steps, hLabel, hInput, wLabel, wInput, actions);
+      editor.append(card);
+    });
+  }
+  function selectPreviewDrawer(index) {
+    INITIAL.drawer_preview_index = index;
+    renderDrawerLayout();
+    if (typeof render === "function") render();
+  }
+  document.querySelectorAll("[data-drawer-grid]").forEach((button) =>
+    button.addEventListener("click", () => {
+      const ds = drawerSystem();
+      const rows = drawerRows(ds);
+      const r = rows.length + (button.dataset.drawerGrid === "rows" ? Number(button.dataset.delta) : 0);
+      const c = Math.max(...rows.map((x) => x.columns.length)) + (button.dataset.drawerGrid === "columns" ? Number(button.dataset.delta) : 0);
+      if (r < 1 || r > 6 || c < 1 || c > 6) return;
+      // Automatic layout: a regular grid of equal drawers.
+      setDrawerRows(Array.from({ length: r }, () => ({ height: 1, columns: Array(c).fill(1) })));
+    }),
+  );
+  $("drawer-add-row").addEventListener("click", () => {
+    const rows = drawerRows();
+    rows.push({ height: 1, columns: [1] });
+    setDrawerRows(rows);
+  });
+  $("drawer-even").addEventListener("click", () => {
+    setDrawerRows(drawerRows().map((r) => ({ height: 1, columns: r.columns.map(() => 1) })));
+  });
+  $("drawer-preview-select").addEventListener("change", (event) => selectPreviewDrawer(Number(event.target.value) || 0));
   function renderDrawerReport() {
     const report = INITIAL.drawer_report;
     const target = $("drawer-report");
@@ -6154,6 +6381,7 @@ function localeFormat(english, portuguese, values, context = null) {
       // up to its real mechanical travel; the cabinet and stop keys stay put.
       const info = INITIAL.drawer_motion[part];
       if (!info) return frame;
+      if (INITIAL.drawer_preview_index && info.index !== INITIAL.drawer_preview_index) return frame;
       const travel = Math.max(0, Math.min(1, opening)) * info.travel;
       return mult(frame, translateM(info.axis[0] * travel, info.axis[1] * travel, info.axis[2] * travel));
     }
