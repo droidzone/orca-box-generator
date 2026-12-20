@@ -210,6 +210,14 @@
     "ui:latchesEngaged::Latches engaged · lid closed": "Západky zajištěny · víko zavřeno",
     "ui:sealing::TPU gasket": "Těsnění z TPU",
     "ui:gasketOnly::TPU gasket": "Těsnění TPU",
-    "ui:lid::Lid thickness": "Tloušťka víka"
+    "ui:lid::Lid thickness": "Tloušťka víka",
+    "ui:dividers::Draw": "Kreslit",
+    "ui:dividers::Draw dividers on the preview": "Kreslit přepážky v náhledu",
+    "ui:dividers::Compartments along X": "Přihrádky podél X",
+    "ui:dividers::Compartments along Y": "Přihrádky podél Y",
+    "ui:dividers::Clear": "Vymazat",
+    "ui:dividers::Remove": "Odebrat",
+    "ui:dividers::Use +/− for equal compartments, or ✎ Draw and drag across the box floor in the 3D preview or the top view. A stroke along X adds a Y divider; a stroke along Y adds an X divider. Tap a divider to remove it. Esc stops drawing.": "Tlačítky +/− vytvoříte stejné přihrádky. Nebo zvolte ✎ Kreslit a táhněte po dně krabice ve 3D náhledu nebo v pohledu shora. Tah podél X přidá přepážku Y, podél Y přepážku X. Klepnutím na přepážku ji odeberete. Esc kreslení ukončí.",
+    "ui:dividers::Drawing dividers: drag across the floor. Esc or ✎ to stop.": "Kreslení přepážek: táhněte po dně. Esc nebo ✎ pro ukončení."
   }
 }

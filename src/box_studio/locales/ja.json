@@ -205,6 +205,14 @@
     "Rugged": "頑丈",
     "Sliding": "スライド式",
     "Screw": "ねじ止め式",
-    "Off": "オフ"
+    "Off": "オフ",
+    "ui:dividers::Draw": "描画",
+    "ui:dividers::Draw dividers on the preview": "プレビューに仕切りを描く",
+    "ui:dividers::Compartments along X": "X方向の区画数",
+    "ui:dividers::Compartments along Y": "Y方向の区画数",
+    "ui:dividers::Clear": "クリア",
+    "ui:dividers::Remove": "削除",
+    "ui:dividers::Use +/− for equal compartments, or ✎ Draw and drag across the box floor in the 3D preview or the top view. A stroke along X adds a Y divider; a stroke along Y adds an X divider. Tap a divider to remove it. Esc stops drawing.": "+/− で等間隔の区画を作るか、✎ 描画 を選んで3DプレビューまたはトップビューでBOXの底面をドラッグします。X方向のストロークでY仕切り、Y方向のストロークでX仕切りを追加します。仕切りをタップすると削除します。Escで描画を終了します。",
+    "ui:dividers::Drawing dividers: drag across the floor. Esc or ✎ to stop.": "仕切りを描画中：底面をドラッグしてください。Escまたは✎で終了。"
   }
 }

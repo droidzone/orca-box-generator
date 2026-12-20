@@ -176,6 +176,14 @@
     "ui:latchesEngaged::Latches engaged · lid closed": "Fechos presos · tampa fechada",
     "ui:sealing::TPU gasket": "Vedação TPU",
     "ui:gasketOnly::TPU gasket": "Junta TPU",
-    "ui:lid::Lid thickness": "Espessura tampa"
+    "ui:lid::Lid thickness": "Espessura tampa",
+    "ui:dividers::Draw": "Desenhar",
+    "ui:dividers::Draw dividers on the preview": "Desenhar divisórias na visualização",
+    "ui:dividers::Compartments along X": "Compartimentos em X",
+    "ui:dividers::Compartments along Y": "Compartimentos em Y",
+    "ui:dividers::Clear": "Limpar",
+    "ui:dividers::Remove": "Remover",
+    "ui:dividers::Use +/− for equal compartments, or ✎ Draw and drag across the box floor in the 3D preview or the top view. A stroke along X adds a Y divider; a stroke along Y adds an X divider. Tap a divider to remove it. Esc stops drawing.": "Use +/− para compartimentos iguais, ou ✎ Desenhar e arraste sobre o fundo da caixa na visualização 3D ou na vista superior. Um traço ao longo de X cria uma divisória Y; ao longo de Y, uma divisória X. Toque numa divisória para removê-la. Esc encerra o desenho.",
+    "ui:dividers::Drawing dividers: drag across the floor. Esc or ✎ to stop.": "Desenhando divisórias: arraste sobre o fundo. Esc ou ✎ para parar."
   }
 }

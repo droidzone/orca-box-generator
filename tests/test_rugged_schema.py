@@ -40,7 +40,7 @@ class RuggedSchemaTests(unittest.TestCase):
 
     def test_unsupported_features_and_targets_fail_without_discarding_requests(self):
         for changes in ({"standoffs": [{"x": 0, "y": 0}]}, {"cutouts": [{"z": 15}]},
-                        {"dividers_x": [0]}, {"dividers_y": [0]}, {"gasket_enabled": True},
+                        {"dividers_x": [70]}, {"dividers_y": [40]}, {"gasket_enabled": True},
                         {"export_target": "gasket"}, {"export_target": "fit_test_kit"}):
             with self.subTest(changes=changes):
                 p = normalize_params({"style": "rugged_box", **changes})

@@ -35,9 +35,10 @@ class LanguagePackTests(unittest.TestCase):
     def test_current_translations_and_contexts_preserve_pre_modular_text(self):
         reference=json.loads((ROOT/'tests/fixtures/1.4.0-translation-digests.json').read_text(encoding='utf-8'))
         for code, old in reference['catalogs'].items():
-            # Keep the frozen pre-modular catalog exact while adding the support label.
+            # Keep the frozen pre-modular catalog exact while adding the support label
+            # and contextual "ui:...::" entries for newer controls.
             baseline = {key: value for key, value in TRANSLATIONS[code].items()
-                        if key != 'Support this project'}
+                        if key != 'Support this project' and '::' not in key}
             self.assertTrue(TRANSLATIONS[code]['Support this project'])
             raw=json.dumps(baseline,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode('utf-8')
             self.assertEqual(len(baseline),old['entries'])

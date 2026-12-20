@@ -210,6 +210,14 @@
     "ui:latchesEngaged::Latches engaged · lid closed": "Защёлки зафиксированы · крышка закрыта",
     "ui:sealing::TPU gasket": "Уплотнение TPU",
     "ui:gasketOnly::TPU gasket": "Прокладка TPU",
-    "ui:lid::Lid thickness": "Толщина крышки"
+    "ui:lid::Lid thickness": "Толщина крышки",
+    "ui:dividers::Draw": "Рисовать",
+    "ui:dividers::Draw dividers on the preview": "Рисовать перегородки в предпросмотре",
+    "ui:dividers::Compartments along X": "Отсеков по X",
+    "ui:dividers::Compartments along Y": "Отсеков по Y",
+    "ui:dividers::Clear": "Очистить",
+    "ui:dividers::Remove": "Удалить",
+    "ui:dividers::Use +/− for equal compartments, or ✎ Draw and drag across the box floor in the 3D preview or the top view. A stroke along X adds a Y divider; a stroke along Y adds an X divider. Tap a divider to remove it. Esc stops drawing.": "Кнопки +/− создают равные отсеки. Или нажмите ✎ Рисовать и проведите по дну коробки в 3D-предпросмотре или на виде сверху. Линия вдоль X добавляет перегородку Y, вдоль Y — перегородку X. Нажмите на перегородку, чтобы удалить её. Esc завершает рисование.",
+    "ui:dividers::Drawing dividers: drag across the floor. Esc or ✎ to stop.": "Рисование перегородок: проведите по дну. Esc или ✎ — завершить."
   }
 }

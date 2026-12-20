@@ -945,6 +945,62 @@ input[type="range"].orca-slider::-webkit-slider-thumb:hover {
   color: var(--text-main);
   border-color: var(--border-strong);
 }
+/* Divider pencil and compartment controls */
+.divider-pencil.active,
+.divider-pencil[aria-pressed="true"] {
+  background: var(--orca-accent);
+  border-color: var(--orca-accent);
+  color: #ffffff;
+}
+#gl-canvas.pencil-mode,
+#curve-canvas.pencil-mode {
+  cursor: crosshair;
+}
+.divider-count-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 2px 0 4px;
+}
+.divider-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.divider-stepper output {
+  min-width: 22px;
+  text-align: center;
+  font-weight: 700;
+  color: var(--text-main);
+}
+.divider-stepper .btn {
+  padding: 0 8px;
+  min-width: 26px;
+}
+.divider-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 0 6px;
+}
+.divider-chip {
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--orca-accent-border, var(--border-subtle));
+  background: var(--bg-hud);
+  color: var(--text-main);
+  font-size: 11px;
+  cursor: pointer;
+}
+.divider-chip:hover {
+  border-color: #ff5d5d;
+}
+.divider-actions {
+  display: flex;
+  gap: 6px;
+  margin: 2px 0 6px;
+}
 .vp-chip.active {
   background: var(--orca-accent);
   border-color: var(--orca-accent);
@@ -1956,6 +2012,14 @@ body[data-mode="dock"][data-dock-tab="print"] #card-textures {
             >
               Enquadrar
             </button>
+            <button
+              class="vp-chip divider-pencil"
+              id="vp-divider-pencil"
+              type="button"
+              aria-pressed="false"
+            >
+              ✎ <span data-divider-text="draw">Draw</span>
+            </button>
           </div>
 
           <!-- Bottom Dual Section Inspector Slider (Vertical Profile Y + Horizontal Plan Slice Z) -->
@@ -2152,13 +2216,43 @@ body[data-mode="dock"][data-dock-tab="print"] #card-textures {
                 </div>
                 <div class="tex-body" id="ports"></div>
               </div>
-              <div class="tex-card expanded">
+              <div class="tex-card expanded" id="dividers-card">
                 <div class="tex-head">
                   <span class="tex-title-wrap" data-i18n="dividers"
                     >Divisórias</span
+                  ><button
+                    id="divider-pencil"
+                    class="btn btn-soft divider-pencil"
+                    type="button"
+                    aria-pressed="false"
+                    style="padding: 2px 6px"
                   >
+                    ✎ <span data-divider-text="draw">Draw</span>
+                  </button>
                 </div>
                 <div class="tex-body">
+                  <div class="divider-count-row">
+                    <span class="ctrl-label" data-divider-text="countX">Compartments along X</span
+                    ><span class="divider-stepper"
+                      ><button class="btn btn-soft" type="button" data-divider-step="dividers_x" data-delta="-1">−</button
+                      ><output id="divider-count-x">1</output
+                      ><button class="btn btn-soft" type="button" data-divider-step="dividers_x" data-delta="1">+</button></span
+                    >
+                  </div>
+                  <div class="divider-chips" id="divider-chips-x"></div>
+                  <div class="divider-count-row">
+                    <span class="ctrl-label" data-divider-text="countY">Compartments along Y</span
+                    ><span class="divider-stepper"
+                      ><button class="btn btn-soft" type="button" data-divider-step="dividers_y" data-delta="-1">−</button
+                      ><output id="divider-count-y">1</output
+                      ><button class="btn btn-soft" type="button" data-divider-step="dividers_y" data-delta="1">+</button></span
+                    >
+                  </div>
+                  <div class="divider-chips" id="divider-chips-y"></div>
+                  <div class="divider-actions">
+                    <button id="divider-clear" class="btn btn-soft" type="button" style="padding: 2px 8px" data-divider-text="clear">Clear</button>
+                  </div>
+                  <p class="helper-note" data-divider-text="help"></p>
                   <label class="ctrl-row"
                     ><span class="ctrl-label" data-i18n="dividerX"></span
                     ><input
@@ -2864,6 +2958,11 @@ function localeFormat(english, portuguese, values) {
         }[id] || id,
       ),
     clone = (o) => JSON.parse(JSON.stringify(o));
+  // Divider pencil state (see "Dividers" below).
+  let pencil = false,
+    penStroke = null,
+    penHover = null,
+    pencilOpening = null;
   let p = clone(INITIAL.params),
     lang = normalizeLanguage(INITIAL.lang || p.lang || "pt"),
     theme = INITIAL.theme || "dark",
@@ -3348,6 +3447,7 @@ function localeFormat(english, portuguese, values) {
     document
       .querySelectorAll("[data-pt]")
       .forEach((e) => (e.textContent = localeText(e.dataset.en, e.dataset.pt)));
+    if (typeof dividerTexts === "function") dividerTexts();
     updatePreviewText();
     updateClearanceLabels();
     updateOpeningCaption();
@@ -3499,6 +3599,7 @@ function localeFormat(english, portuguese, values) {
       $(key).checked = p[key];
     $("dividers_x").value = p.dividers_x.join(", ");
     $("dividers_y").value = p.dividers_y.join(", ");
+    if (typeof renderDividerControls === "function") renderDividerControls();
     $("target").value = p.export_target;
     document
       .querySelectorAll(".rugged")
@@ -3629,6 +3730,10 @@ function localeFormat(english, portuguese, values) {
         : "";
     if (tag === "INPUT" || tag === "TEXTAREA" || e.target?.isContentEditable)
       return;
+    if (e.key === "Escape" && pencil) {
+      setPencil(false);
+      return;
+    }
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
       e.preventDefault();
       (e.shiftKey ? $("redo") : $("undo")).click();
@@ -3873,6 +3978,281 @@ function localeFormat(english, portuguese, values) {
     sync();
     requestPreview();
   };
+  // ---- Dividers: compartment steppers, chips and the pencil tool ----
+  const DIVIDER_TEXT = {
+    draw: ["Draw", "Desenhar"],
+    drawTitle: ["Draw dividers on the preview", "Desenhar divisórias na visualização"],
+    countX: ["Compartments along X", "Compartimentos em X"],
+    countY: ["Compartments along Y", "Compartimentos em Y"],
+    clear: ["Clear", "Limpar"],
+    remove: ["Remove", "Remover"],
+    help: [
+      "Use +/− for equal compartments, or ✎ Draw and drag across the box floor in the 3D preview or the top view. A stroke along X adds a Y divider; a stroke along Y adds an X divider. Tap a divider to remove it. Esc stops drawing.",
+      "Use +/− para compartimentos iguais, ou ✎ Desenhar e arraste sobre o fundo da caixa na visualização 3D ou na vista superior. Um traço ao longo de X cria uma divisória Y; ao longo de Y, uma divisória X. Toque numa divisória para removê-la. Esc encerra o desenho.",
+    ],
+    drawing: [
+      "Drawing dividers: drag across the floor. Esc or ✎ to stop.",
+      "Desenhando divisórias: arraste sobre o fundo. Esc ou ✎ para parar.",
+    ],
+  };
+  const dividerText = (key) =>
+    localeText(DIVIDER_TEXT[key][0], DIVIDER_TEXT[key][1], lang, "ui:dividers");
+  function dividerTexts() {
+    document
+      .querySelectorAll("[data-divider-text]")
+      .forEach((e) => (e.textContent = dividerText(e.dataset.dividerText)));
+    for (const id of ["divider-pencil", "vp-divider-pencil"]) {
+      $(id).title = dividerText("drawTitle");
+      $(id).setAttribute("aria-label", dividerText("drawTitle"));
+    }
+    renderDividerControls();
+  }
+  function shapeParams() {
+    return typeof meshParams === "undefined" ? p : meshParams;
+  }
+  function innerSpan(key, shape = p) {
+    return (
+      (key === "dividers_x" ? shape.width_x : shape.depth_y) -
+      2 * shape.wall_thickness
+    );
+  }
+  function setDividers(key, values) {
+    const list = [...new Set(values.map((v) => Math.round(v * 10) / 10))]
+      .filter(Number.isFinite)
+      .sort((a, b) => a - b);
+    change(key, list);
+  }
+  function equalDividers(key, compartments) {
+    const span = innerSpan(key),
+      t = p.wall_thickness,
+      n = Math.max(1, Math.min(13, compartments)),
+      clear = (span - (n - 1) * t) / n;
+    const values = [];
+    for (let k = 1; k < n; k++)
+      values.push(-span / 2 + k * (clear + t) - t / 2);
+    return values;
+  }
+  function renderDividerControls() {
+    for (const [key, axis] of [
+      ["dividers_x", "x"],
+      ["dividers_y", "y"],
+    ]) {
+      const values = p[key] || [];
+      $("divider-count-" + axis).textContent = String(values.length + 1);
+      const chips = $("divider-chips-" + axis);
+      chips.replaceChildren();
+      values.forEach((value) => {
+        const chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "divider-chip";
+        chip.textContent = axis.toUpperCase() + " " + value + " mm ×";
+        chip.title = dividerText("remove");
+        chip.onclick = () =>
+          setDividers(
+            key,
+            values.filter((v) => v !== value),
+          );
+        chips.append(chip);
+      });
+    }
+  }
+  document.querySelectorAll("[data-divider-step]").forEach(
+    (button) =>
+      (button.onclick = () => {
+        const key = button.dataset.dividerStep,
+          count = (p[key] || []).length + 1 + Number(button.dataset.delta);
+        if (count < 1 || count > 13) return;
+        setDividers(key, equalDividers(key, count));
+      }),
+  );
+  $("divider-clear").onclick = () => {
+    if (!p.dividers_x.length && !p.dividers_y.length) return;
+    snapshot();
+    p.dividers_x = [];
+    p.dividers_y = [];
+    sync();
+    requestPreview();
+  };
+  function setPencil(on) {
+    pencil = on;
+    penStroke = null;
+    penHover = null;
+    for (const id of ["divider-pencil", "vp-divider-pencil"]) {
+      $(id).classList.toggle("active", on);
+      $(id).setAttribute("aria-pressed", String(on));
+    }
+    $("gl").classList.toggle("pencil-mode", on);
+    $("plan").classList.toggle("pencil-mode", on);
+    if (on) {
+      // Look straight down into the open box so the floor is reachable.
+      const open = $("open");
+      if (!open.disabled) {
+        pencilOpening = open.value;
+        open.value = open.max;
+        openingLabel();
+      }
+      zoom = 1;
+      yaw = -Math.PI / 2;
+      pitch = Math.PI / 2 - 0.0001;
+      status(dividerText("drawing"));
+    } else if (pencilOpening !== null) {
+      $("open").value = pencilOpening;
+      pencilOpening = null;
+      openingLabel();
+    }
+    render();
+    drawPlan();
+  }
+  for (const id of ["divider-pencil", "vp-divider-pencil"])
+    $(id).onclick = () => setPencil(!pencil);
+  function floorHit(e) {
+    const shape = shapeParams(),
+      base = meshes.find((m) => m.part === "base");
+    if (!lastFrame?.axes || !base) return null;
+    const r = $("gl").getBoundingClientRect(),
+      nx = ((e.clientX - r.left) / r.width) * 2 - 1,
+      ny = 1 - ((e.clientY - r.top) / r.height) * 2,
+      a = lastFrame.axes,
+      dir = [0, 1, 2].map(
+        (i) =>
+          -a.z[i] + nx * a.tanHalf * a.aspect * a.x[i] + ny * a.tanHalf * a.y[i],
+      );
+    const floorZ =
+      (shape.style === "stackable_bin" ? shape.stack_foot_height || 0 : 0) +
+      shape.floor_thickness;
+    const origin = transformPoint(
+      partTransform("base", openingFraction(), base.preview_offset),
+      0,
+      0,
+      floorZ,
+    );
+    if (dir[2] > -1e-6) return null;
+    const t = (origin[2] - lastFrame.eye[2]) / dir[2];
+    if (t <= 0) return null;
+    const x = lastFrame.eye[0] + t * dir[0] - origin[0],
+      y = lastFrame.eye[1] + t * dir[1] - origin[1];
+    if (
+      Math.abs(x) > shape.width_x / 2 - shape.wall_thickness ||
+      Math.abs(y) > shape.depth_y / 2 - shape.wall_thickness
+    )
+      return null;
+    return { x, y, origin };
+  }
+  function planHit(e, clamp = false) {
+    const r = $("plan").getBoundingClientRect(),
+      w = $("plan").width,
+      h = $("plan").height,
+      s = Math.min((w - 45) / p.width_x, (h - 45) / p.depth_y);
+    let x = (((e.clientX - r.left) * w) / r.width - w / 2) / s,
+      y = (h / 2 - ((e.clientY - r.top) * h) / r.height) / s;
+    const hx = p.width_x / 2 - p.wall_thickness,
+      hy = p.depth_y / 2 - p.wall_thickness;
+    if (!clamp && (Math.abs(x) > hx || Math.abs(y) > hy)) return null;
+    x = Math.max(-hx, Math.min(hx, x));
+    y = Math.max(-hy, Math.min(hy, y));
+    return { x, y };
+  }
+  // A stroke along X becomes a Y divider and vice versa; a tap removes the
+  // nearest divider. Positions snap to whole millimetres.
+  function strokeLine(stroke) {
+    const dx = stroke.cur.x - stroke.start.x,
+      dy = stroke.cur.y - stroke.start.y;
+    if (Math.hypot(dx, dy) < 4) {
+      let best = null;
+      for (const [key, coord] of [
+        ["dividers_x", "x"],
+        ["dividers_y", "y"],
+      ])
+        for (const value of p[key] || []) {
+          const distance = Math.abs(stroke.start[coord] - value);
+          if (distance < Math.max(3, p.wall_thickness) && (!best || distance < best.distance))
+            best = { key, value, distance };
+        }
+      return best
+        ? {
+            ...best,
+            remove: true,
+            label: "− " + (best.key === "dividers_x" ? "X " : "Y ") + best.value + " mm",
+          }
+        : null;
+    }
+    const key = Math.abs(dx) >= Math.abs(dy) ? "dividers_y" : "dividers_x",
+      value = Math.round(key === "dividers_x" ? stroke.start.x : stroke.start.y);
+    return {
+      key,
+      value,
+      remove: false,
+      label: "+ " + (key === "dividers_x" ? "X " : "Y ") + value + " mm",
+    };
+  }
+  function commitStroke(stroke) {
+    const line = strokeLine(stroke);
+    if (!line) return;
+    const values = p[line.key] || [];
+    if (line.remove)
+      setDividers(
+        line.key,
+        values.filter((v) => v !== line.value),
+      );
+    else if (!values.some((v) => Math.abs(v - line.value) < 0.5))
+      setDividers(line.key, [...values, line.value]);
+  }
+  function drawPencilOverlay(ctx, r) {
+    if (!pencil || !lastFrame) return;
+    const shape = shapeParams(),
+      color = theme === "light" ? "#b35c00" : "#ffcf77";
+    const point = penStroke?.source === "view" ? penStroke.start : penHover;
+    if (!point) return;
+    const project = (x, y) =>
+      projectWorldToScreen(
+        x + point.origin[0],
+        y + point.origin[1],
+        point.origin[2],
+        lastFrame.mvp,
+        r.width,
+        r.height,
+      );
+    ctx.save();
+    ctx.lineWidth = 2;
+    ctx.font = "600 12px system-ui, sans-serif";
+    const line = penStroke?.source === "view" ? strokeLine(penStroke) : null;
+    if (line) {
+      const hx = shape.width_x / 2 - shape.wall_thickness,
+        hy = shape.depth_y / 2 - shape.wall_thickness;
+      const a =
+          line.key === "dividers_x" ? project(line.value, -hy) : project(-hx, line.value),
+        b =
+          line.key === "dividers_x" ? project(line.value, hy) : project(hx, line.value);
+      ctx.strokeStyle = line.remove ? "#ff5d5d" : color;
+      ctx.setLineDash([8, 5]);
+      if (a && b) {
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+        ctx.fillStyle = ctx.strokeStyle;
+        ctx.fillText(line.label, (a.x + b.x) / 2 + 8, (a.y + b.y) / 2 - 8);
+      }
+    } else {
+      const q = project(point.x, point.y);
+      if (q) {
+        ctx.strokeStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(q.x - 9, q.y);
+        ctx.lineTo(q.x + 9, q.y);
+        ctx.moveTo(q.x, q.y - 9);
+        ctx.lineTo(q.x, q.y + 9);
+        ctx.stroke();
+        ctx.fillStyle = color;
+        ctx.fillText(
+          "X " + Math.round(point.x) + " · Y " + Math.round(point.y) + " mm",
+          q.x + 12,
+          q.y - 10,
+        );
+      }
+    }
+    ctx.restore();
+  }
   function drawPlan() {
     const canvas = $("plan"),
       c = canvas.getContext("2d"),
@@ -3961,6 +4341,25 @@ function localeFormat(english, portuguese, values) {
       c.fillStyle = "#ffcf77";
       c.fillText(String(i + 1), cx + q.x * s + 8, cy - q.y * s - 8);
     });
+    const stroke = penStroke?.source === "plan" ? strokeLine(penStroke) : null;
+    if (stroke) {
+      c.save();
+      c.strokeStyle = stroke.remove ? "#ff5d5d" : "#ffcf77";
+      c.lineWidth = 2;
+      c.setLineDash([6, 4]);
+      c.beginPath();
+      if (stroke.key === "dividers_x") {
+        c.moveTo(cx + stroke.value * s, cy - (p.depth_y * s) / 2);
+        c.lineTo(cx + stroke.value * s, cy + (p.depth_y * s) / 2);
+      } else {
+        c.moveTo(cx - (p.width_x * s) / 2, cy - stroke.value * s);
+        c.lineTo(cx + (p.width_x * s) / 2, cy - stroke.value * s);
+      }
+      c.stroke();
+      c.restore();
+      c.fillStyle = c.strokeStyle;
+      c.fillText(stroke.label, 12, h - 10);
+    }
   }
   $("plan").onpointerdown = (e) => {
     const r = $("plan").getBoundingClientRect(),
@@ -3976,9 +4375,22 @@ function localeFormat(english, portuguese, values) {
       snapshot();
       drag = i;
       $("plan").setPointerCapture(e.pointerId);
+    } else if (pencil) {
+      const hit = planHit(e);
+      if (hit) {
+        penStroke = { start: hit, cur: hit, source: "plan" };
+        $("plan").setPointerCapture(e.pointerId);
+        drawPlan();
+      }
     }
   };
   $("plan").onpointermove = (e) => {
+    if (penStroke?.source === "plan") {
+      const hit = planHit(e, true);
+      if (hit) penStroke.cur = hit;
+      drawPlan();
+      return;
+    }
     if (drag === null) return;
     requestPreview(false);
     const r = $("plan").getBoundingClientRect(),
@@ -3992,6 +4404,13 @@ function localeFormat(english, portuguese, values) {
     drawPlan();
   };
   $("plan").onpointerup = () => {
+    if (penStroke?.source === "plan") {
+      const stroke = penStroke;
+      penStroke = null;
+      commitStroke(stroke);
+      drawPlan();
+      return;
+    }
     if (drag !== null) {
       drag = null;
       features();
@@ -4702,6 +5121,8 @@ function localeFormat(english, portuguese, values) {
     const lo = [Infinity, Infinity, Infinity],
       hi = [-Infinity, -Infinity, -Infinity];
     for (const mesh of meshes) {
+      if (typeof pencil !== "undefined" && pencil && mesh.part !== "base" && meshes.some((m) => m.part === "base"))
+        continue;
       const m = partTransform(mesh.part, opening, mesh.preview_offset),
         b = mesh.bounds;
       for (const x of [b.min[0], b.max[0]])
@@ -4786,6 +5207,7 @@ function localeFormat(english, portuguese, values) {
       bounds: b,
       distance,
       target,
+      axes: { x, y, z, tanHalf: Math.tan(fov / 2), aspect },
     };
   }
   function decode(s, ctor) {
@@ -5017,6 +5439,9 @@ function localeFormat(english, portuguese, values) {
       MATERIAL_PRESETS[$("xray").checked ? "xray" : material] ||
       MATERIAL_PRESETS.emerald_silk;
     for (const m of meshes) {
+      // While drawing dividers only the base is shown, so the floor is visible.
+      if (typeof pencil !== "undefined" && pencil && m.part !== "base" && meshes.some((x) => x.part === "base"))
+        continue;
       const model = partTransform(m.part, openingFraction(), m.preview_offset);
       gl.useProgram(program);
       gl.uniformMatrix4fv(
@@ -5232,6 +5657,7 @@ function localeFormat(english, portuguese, values) {
     if (cv.height !== height) cv.height = height;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, r.width, r.height);
+    drawPencilOverlay(ctx, r);
     if (!calipers || !lastFrame || !meshes.length) return;
     const b = sceneBounds(),
       lo = b.min,
@@ -5274,10 +5700,26 @@ function localeFormat(english, portuguese, values) {
   }
 
   $("gl").onpointerdown = (e) => {
+    if (pencil) {
+      const hit = floorHit(e);
+      if (hit) {
+        penStroke = { start: hit, cur: hit, source: "view" };
+        $("gl").setPointerCapture(e.pointerId);
+        renderCalipers();
+        return;
+      }
+    }
     orbit = [e.clientX, e.clientY];
     $("gl").setPointerCapture(e.pointerId);
   };
   $("gl").onpointermove = (e) => {
+    if (pencil && !orbit) {
+      const hit = floorHit(e);
+      penHover = hit;
+      if (penStroke?.source === "view" && hit) penStroke.cur = hit;
+      renderCalipers();
+      return;
+    }
     if (!orbit) return;
     yaw -= (e.clientX - orbit[0]) * 0.008;
     pitch = Math.max(
@@ -5287,7 +5729,20 @@ function localeFormat(english, portuguese, values) {
     orbit = [e.clientX, e.clientY];
     render();
   };
-  $("gl").onpointerup = () => (orbit = null);
+  $("gl").onpointerup = () => {
+    orbit = null;
+    if (penStroke?.source === "view") {
+      const stroke = penStroke;
+      penStroke = null;
+      commitStroke(stroke);
+      renderCalipers();
+    }
+  };
+  $("gl").onpointerleave = () => {
+    if (!pencil) return;
+    penHover = null;
+    renderCalipers();
+  };
   $("gl").onwheel = (e) => {
     e.preventDefault();
     zoom = Math.max(0.35, Math.min(4, zoom * Math.exp(-e.deltaY * 0.001)));

@@ -44,9 +44,9 @@ The animation separates latch release from lid opening. It shows rigid motion wi
 
 ## Compatibilidade / Compatibility
 
-Este modelo básico não aceita torres, recortes, divisórias, junta TPU ou kit genérico Lip Snap. Recursos incompatíveis geram uma explicação e permanecem nos parâmetros, para o usuário removê-los ou voltar a outro estilo. O estojo `clamshell_pip` continua independente e mantém sua impressão articulada já aberta.
+Divisórias X/Y são aceitas na base: têm a espessura da parede, vão do fundo até 1 mm abaixo do friso em V (a tampa fecha sem tocá-las), seguem o chanfro interno e ficam nas paredes retas, longe dos cantos arredondados. Este modelo básico não aceita torres, recortes, junta TPU ou kit genérico Lip Snap. Recursos incompatíveis geram uma explicação e permanecem nos parâmetros, para o usuário removê-los ou voltar a outro estilo. O estojo `clamshell_pip` continua independente e mantém sua impressão articulada já aberta.
 
-This standard model does not support posts, cutouts, dividers, TPU gaskets or the generic Lip Snap calibration kit. Incompatible requested features remain in the parameters and produce an explanation. Remove them or return to a compatible style. The independent `clamshell_pip` style retains its open print-in-place assembly.
+X/Y dividers are supported in the base: wall-thick, from the floor to 1 mm below the V rim (the lid closes without touching them), following the internal chamfer and meeting the straight walls, clear of the rounded corners. This standard model does not support posts, cutouts, TPU gaskets or the generic Lip Snap calibration kit. Incompatible requested features remain in the parameters and produce an explanation. Remove them or return to a compatible style. The independent `clamshell_pip` style retains its open print-in-place assembly.
 
 Presets pessoais do Rugged anterior, com esquema 1, são preservados e identificados como legados. Não são convertidos silenciosamente para uma geometria de fabricação diferente. Para usar o novo desenho, selecione **Caixa reforçada · SnapLock** na galeria.
 
