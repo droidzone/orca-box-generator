@@ -780,6 +780,9 @@
     "msg::Holder group {n} overlaps holder group {m}.": "Halter-Gruppe {n} überschneidet sich mit Halter-Gruppe {m}.",
     "msg::Holder group {n} crosses divider {k} of tray {t}; move the group or the divider.": "Halter-Gruppe {n} kreuzt Trennwand {k} von Einsatz {t}; Gruppe oder Trennwand verschieben.",
     "msg::Holder group {n} reaches a standoff; move it.": "Halter-Gruppe {n} berührt einen Abstandshalter; verschieben.",
-    "msg::Holder group {n} crosses a box divider; move it.": "Halter-Gruppe {n} kreuzt eine Trennwand der Box; verschieben."
+    "msg::Holder group {n} crosses a box divider; move it.": "Halter-Gruppe {n} kreuzt eine Trennwand der Box; verschieben.",
+    "ui:typography::Print in a second filament": "Mit einem zweiten Filament drucken",
+    "ui:typography::The raised text exports as a second part (filament 2) of the same object.": "Der erhabene Text wird als zweites Teil (Filament 2) desselben Objekts exportiert.",
+    "ui:typography::The raised text is merged into the part and prints in the same filament.": "Der erhabene Text wird mit dem Teil verschmolzen und im selben Filament gedruckt."
   }
 }

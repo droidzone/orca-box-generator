@@ -785,6 +785,9 @@
     "msg::Holder group {n} overlaps holder group {m}.": "Группа держателей {n} перекрывает группу держателей {m}.",
     "msg::Holder group {n} crosses divider {k} of tray {t}; move the group or the divider.": "Группа держателей {n} пересекает перегородку {k} лотка {t}; переместите группу или перегородку.",
     "msg::Holder group {n} reaches a standoff; move it.": "Группа держателей {n} задевает стойку; переместите её.",
-    "msg::Holder group {n} crosses a box divider; move it.": "Группа держателей {n} пересекает перегородку коробки; переместите её."
+    "msg::Holder group {n} crosses a box divider; move it.": "Группа держателей {n} пересекает перегородку коробки; переместите её.",
+    "ui:typography::Print in a second filament": "Печатать вторым филаментом",
+    "ui:typography::The raised text exports as a second part (filament 2) of the same object.": "Выпуклый текст экспортируется как вторая часть (филамент 2) того же объекта.",
+    "ui:typography::The raised text is merged into the part and prints in the same filament.": "Выпуклый текст объединяется с деталью и печатается тем же филаментом."
   }
 }
