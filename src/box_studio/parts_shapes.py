@@ -15,8 +15,8 @@ from typing import Any
 
 import numpy as np
 
-from .shape_import import (MaskGrid, circle_loop, offset_mask, orient_contours)
-from .symbols import symbol_contours, symbol_ids
+from .shape_import import MaskGrid, ShapeImportError, circle_loop, import_shape, offset_mask, orient_contours
+from .symbols import symbol_catalog, symbol_contours, symbol_ids
 from .typography import DEFAULT_TEXT_OBJECT, layout_text
 from .typography_geometry import (ArtworkError, _dilate, _erode, _point_in_loop, signed_area, simplify_closed,
                                   trace_mask, triangulate)
@@ -688,6 +688,33 @@ def build_stamp(p: dict[str, Any]) -> ShapePart:
 
 
 # ---------------------------------------------------------------------------
+# messages of the artwork control (shapes_ui)
+
+SHAPE_MESSAGES = ("shape_symbols", "shape_outline", "shape_import")
+
+
+def shape_message(msg: dict[str, Any]) -> dict[str, Any]:
+    """The reply to one ``shape_*`` message; never raises for bad files."""
+    action = msg.get("type")
+    if action == "shape_symbols":
+        return {"type": "shape_symbols_result", "categories": symbol_catalog()}
+    reply = {"type": "shape_outline_result" if action == "shape_outline" else "shape_import_result",
+             "request_id": msg.get("request_id"), "ok": True}
+    try:
+        if action == "shape_outline":
+            reply["contours"] = symbol_contours(str(msg.get("id")), 20.0)
+        else:
+            reply.update(import_shape(msg))
+    except KeyError:
+        reply.update(ok=False, message="This symbol is not available.")
+    except ShapeImportError as exc:
+        reply.update(ok=False, message=str(exc))
+    except (ArithmeticError, IndexError, MemoryError, RecursionError, ValueError):
+        reply.update(ok=False, message="This file could not be read.")
+    return reply
+
+
+# ---------------------------------------------------------------------------
 # part definitions
 
 
@@ -713,7 +740,7 @@ _RING_FIELDS = [
     _number("hole_diameter", "Hole diameter", 4.0, 2.0, 15.0, 0.5, show_if={"hole": [True]}),
     _number("hole_wall", "Material around the hole", 2.5, 1.2, 8.0, 0.1, show_if={"hole": [True]}),
 ]
-_STYLE_OPTIONS = [("raised", "Raised"), ("engraved", "Engraved"), ("inlay", "Flush, second colour")]
+_STYLE_OPTIONS = [("raised", "Raised"), ("engraved", "Engraved"), ("inlay", "Flush, second color")]
 _PLATE_OPTIONS = [("contour", "Follows the shape"), ("rectangle", "Rectangle"), ("circle", "Circle")]
 _ART_DEFAULT = {"source": "symbol", "id": "heart"}
 
