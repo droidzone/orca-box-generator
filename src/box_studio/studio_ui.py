@@ -1524,7 +1524,7 @@ body[data-mode="dock"][data-dock-tab="print"] #card-typography {
 
 /* Typography & Graphics Studio */
 .typo-count { margin-left: 6px; padding: 1px 7px; border-radius: 10px; background: var(--orca-accent-soft); color: var(--orca-accent); font-size: 11px; font-weight: 700; }
-#typo-add.active, .vp-chip[data-typo-add].active { background: var(--orca-accent); color: #fff; border-color: var(--orca-accent); }
+#typo-add-shape.active, #typo-add.active, .vp-chip[data-typo-add].active { background: var(--orca-accent); color: #fff; border-color: var(--orca-accent); }
 #typo-list { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
 .typo-row { display: flex; align-items: center; gap: 6px; padding: 5px 6px; border-radius: var(--radius-sm); border: 1px solid var(--border-subtle); background: var(--bg-input); cursor: pointer; }
 .typo-row:hover { background: var(--bg-card-hover); }
@@ -1576,6 +1576,8 @@ body[data-mode="dock"][data-dock-tab="print"] #card-typography {
 .typo-font-svg { width: 100%; height: 34px; }
 .typo-font-svg path { fill: var(--text-main); }
 .typo-modal-foot { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.typo-shape-picks { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.typo-shape-pick { min-width: 30px; font-size: 15px; line-height: 1; padding: 4px 6px; }
 .typo-font-note { margin: 6px 0 0; font-size: 11px; opacity: 0.75; line-height: 1.35; }
 
 @media (max-width: 960px) {
@@ -2448,7 +2450,7 @@ body[data-mode="dock"][data-dock-tab="print"] #card-typography {
             <div id="card-typography" class="studio-card">
               <div class="card-head">
                 <span class="card-title"><span data-typo-text="Typography &amp; Graphics">Typography &amp; Graphics</span><span id="typo-count" class="typo-count">0</span></span>
-                <button id="typo-add" class="btn btn-soft" style="padding: 2px 8px" >+ <span data-typo-text="Add text">Add text</span></button>
+                <span class="typo-inline"><button id="typo-add" class="btn btn-soft" style="padding: 2px 8px" >+ <span data-typo-text="Add text">Add text</span></button><button id="typo-add-shape" class="btn btn-soft" style="padding: 2px 8px" >+ <span data-typo-text="Add shape">Add shape</span></button></span>
               </div>
               <div id="typo-list"></div>
               <div id="typo-props"></div>
@@ -7144,6 +7146,41 @@ function localeFormat(english, portuguese, values, context = null) {
     "Centre": "Centro",
     "Right": "Direita",
     "Rotation (°)": "Rotação (°)",
+    "The raised shapes export as a second part (filament 2) of the same object.": "As formas em relevo são exportadas como segunda peça (filamento 2) do mesmo objeto.",
+    "The raised shapes are merged into the part and print in the same filament.": "As formas em relevo são unidas à peça e impressas no mesmo filamento.",
+    "Add shape": "Adicionar forma",
+    "Click anywhere on the model to place the shape. Esc cancels.": "Clique em qualquer lugar do modelo para colocar a forma. Esc cancela.",
+    "Shape": "Forma",
+    "Circle": "Círculo",
+    "Oval": "Oval",
+    "Hexagon": "Hexágono",
+    "Square": "Quadrado",
+    "Rectangle": "Retângulo",
+    "Triangle": "Triângulo",
+    "Diamond": "Losango",
+    "Star": "Estrela",
+    "Imported shape": "Forma importada",
+    "Grid": "Grade",
+    "Staggered": "Intercalado",
+    "Single": "Única",
+    "Engraved shape": "Forma gravada",
+    "Inlay shape": "Forma embutida",
+    "Raised shape": "Forma em relevo",
+    "Size (mm)": "Tamanho (mm)",
+    "Width (mm)": "Largura (mm)",
+    "Corner radius (mm)": "Raio do canto (mm)",
+    "Points": "Pontas",
+    "Keep proportions": "Manter proporções",
+    "Shape angle (°)": "Ângulo da forma (°)",
+    "Pattern": "Padrão",
+    "Pattern width (mm)": "Largura do padrão (mm)",
+    "Pattern height (mm)": "Altura do padrão (mm)",
+    "Pattern area": "Área do padrão",
+    "Gap between shapes (mm)": "Espaço entre formas (mm)",
+    "Make the shapes holes in a plate (lattice)": "Fazer das formas furos numa placa (treliça)",
+    "Nothing to place: the shape has no outline.": "Nada para colocar: a forma não tem contorno.",
+    "The pattern would need more than {max} shapes. Make the shapes bigger or the area smaller.": "O padrão precisaria de mais de {max} formas. Aumente as formas ou diminua a área.",
+    "No shape fits in the pattern area. Make the area bigger or the shapes smaller.": "Nenhuma forma cabe na área do padrão. Aumente a área ou diminua as formas.",
     "Direction": "Direção",
     "Horizontal": "Horizontal",
     "Vertical": "Vertical",
@@ -7220,6 +7257,7 @@ function localeFormat(english, portuguese, values, context = null) {
     tt(english).replace(/\{(\w+)\}/g, (_, key) => String(values?.[key] ?? "{" + key + "}"));
   let typoSelected = null,
     typoPlacing = false,
+    typoPlacingKind = "text",
     typoReports = {},
     typoPartCenters = {},
     typoFacePick = null,
@@ -7453,8 +7491,10 @@ function localeFormat(english, portuguese, values, context = null) {
   }
   function typoAdd(at) {
     const id = "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const shape = typoPlacingKind === "shape";
+    typoPlacingKind = "text";
     const obj = {
-      id, kind: "text", name: "", visible: true, text: "TEXT",
+      id, kind: shape ? "shape" : "text", name: "", visible: true, text: shape ? "" : "TEXT",
       font_family: typoLastFont, font_style: "", bold: false, italic: false,
       size: 8, size_unit: "mm", depth: 0.6, operation: "emboss",
       tracking: 0, line_spacing: 1.2, align: "center", rotation: 0, direction: "horizontal",
@@ -7462,6 +7502,7 @@ function localeFormat(english, portuguese, values, context = null) {
       u: Math.round(at.u * 100) / 100, v: Math.round(at.v * 100) / 100,
       anchor: at.anchor || null, anchor_normal: at.anchor_normal || null, separate: true,
     };
+    if (shape) Object.assign(obj, { ...TYPO_SHAPE_DEFAULTS, size: 8, depth: 0.6 });
     snapshot();
     typoObjects().push(obj);
     typoSelected = id;
@@ -7469,12 +7510,16 @@ function localeFormat(english, portuguese, values, context = null) {
     typoFacePick = null;
     $("gl").classList.remove("typo-placing");
     typoCommit(0);
-    const area = $("typo-content");
+    const area = shape ? null : $("typo-content");
     if (area) {
       area.focus();
       area.select();
     }
   }
+  const TYPO_SHAPE_DEFAULTS = {
+    shape: "circle", shape_height: 8, corner: 1, star_points: 5, shape_rotation: 0, keep_aspect: true,
+    contours: null, pattern: "single", area_width: 40, area_height: 30, area_shape: "rect", gap: 2, invert: false,
+  };
   function typoSet(id, patch, delay = 450, remember = true) {
     const obj = typoFind(id);
     if (!obj) return;
@@ -7483,14 +7528,17 @@ function localeFormat(english, portuguese, values, context = null) {
     if (patch.font_family) typoLastFont = patch.font_family;
     typoCommit(delay);
   }
-  function typoStartPlacing() {
+  function typoStartPlacing(kind) {
+    const wanted = kind === "shape" ? "shape" : "text";
     if (typoFacePick) {
+      typoPlacingKind = wanted;
       typoAdd(typoFacePick);
       return;
     }
-    typoPlacing = !typoPlacing;
+    typoPlacing = typoPlacing && typoPlacingKind === wanted ? false : true;
+    typoPlacingKind = wanted;
     $("gl").classList.toggle("typo-placing", typoPlacing);
-    if (typoPlacing) status(tt("Click a face of the box to place the text. Esc cancels."));
+    if (typoPlacing) status(wanted === "shape" ? tt("Click anywhere on the model to place the shape. Esc cancels.") : tt("Click a face of the box to place the text. Esc cancels."));
     renderTypoPanel();
   }
   function typoPointerDown(e) {
@@ -7760,73 +7808,21 @@ function localeFormat(english, portuguese, values, context = null) {
     patch.anchor = null;
     typoSet(obj.id, patch, 0);
   }
+  function typoTitle(obj) {
+    if (obj.name) return obj.name.slice(0, 32);
+    if (obj.kind === "shape") return tt(TYPO_SHAPE_NAMES[obj.shape] || "Shape") + (obj.pattern !== "single" ? " · " + tt(obj.pattern === "grid" ? "Grid" : "Staggered") : "");
+    return (obj.text.split("\n")[0] || "—").slice(0, 32);
+  }
+  const TYPO_SHAPE_NAMES = { circle: "Circle", oval: "Oval", hexagon: "Hexagon", square: "Square", rectangle: "Rectangle", triangle: "Triangle", diamond: "Diamond", star: "Star", custom: "Imported shape" };
   function typoKindLabel(obj) {
-    const kind = obj.operation === "engrave" ? "Engraved text" : obj.operation === "inlay" ? "Inlay text" : "Embossed text";
+    const kind = obj.kind === "shape"
+      ? (obj.operation === "engrave" ? "Engraved shape" : obj.operation === "inlay" ? "Inlay shape" : "Raised shape")
+      : obj.operation === "engrave" ? "Engraved text" : obj.operation === "inlay" ? "Inlay text" : "Embossed text";
     const rep = typoReports[obj.id];
     const depth = rep?.ok && rep.depth_used != null ? rep.depth_used : obj.depth;
     return tt(kind) + " · " + Number(depth).toFixed(1) + " mm";
   }
-  function renderTypoPanel() {
-    const list = $("typo-list"), props = $("typo-props");
-    if (!list || !props) return;
-    const objects = typoObjects();
-    $("typo-count").textContent = String(objects.length);
-    $("typo-add").classList.toggle("active", typoPlacing);
-    $("typo-add").setAttribute("aria-pressed", typoPlacing ? "true" : "false");
-    for (const b of document.querySelectorAll("[data-typo-add]")) b.classList.toggle("active", typoPlacing);
-    list.replaceChildren();
-    if (!objects.length) list.append(typoEl("p", "helper-note", tt("No text yet. Click a face in the preview, then Add text.")));
-    for (const obj of objects) {
-      const row = typoEl("div", "typo-row" + (obj.id === typoSelected ? " selected" : "") + (obj.visible ? "" : " hidden-obj"));
-      const rep = typoReports[obj.id];
-      const eye = typoEl("button", "typo-icon", obj.visible ? "👁" : "◌");
-      eye.type = "button";
-      eye.title = obj.visible ? tt("Hide") : tt("Show");
-      eye.onclick = (ev) => { ev.stopPropagation(); typoSet(obj.id, { visible: !obj.visible }, 0); };
-      const label = typoEl("div", "typo-row-text");
-      label.append(typoEl("b", "", (obj.name || obj.text.split("\n")[0] || "—").slice(0, 32)));
-      label.append(typoEl("span", "", typoKindLabel(obj)));
-      const state = typoEl("span", "typo-state", rep && !rep.ok ? "⚠" : "");
-      if (rep && !rep.ok) state.title = typoMessage(rep.code, rep.message, rep.values);
-      const dup = typoEl("button", "typo-icon", "⧉");
-      dup.type = "button";
-      dup.title = tt("Duplicate");
-      dup.onclick = (ev) => {
-        ev.stopPropagation();
-        snapshot();
-        const copy = { ...clone(obj), id: "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), v: Math.round((obj.v - (obj.size_unit === "pt" ? obj.size * 0.35 : obj.size) * 1.6) * 100) / 100 };
-        objects.splice(objects.indexOf(obj) + 1, 0, copy);
-        typoSelected = copy.id;
-        typoCommit(0);
-      };
-      const del = typoEl("button", "typo-icon", "✕");
-      del.type = "button";
-      del.title = tt("Delete");
-      del.onclick = (ev) => {
-        ev.stopPropagation();
-        snapshot();
-        objects.splice(objects.indexOf(obj), 1);
-        if (typoSelected === obj.id) typoSelected = null;
-        typoCommit(0);
-      };
-      row.append(eye, label, state, dup, del);
-      row.onclick = () => { typoSelected = obj.id; renderTypoPanel(); renderCalipers(); };
-      list.append(row);
-    }
-    props.replaceChildren();
-    const obj = typoFind(typoSelected);
-    if (!obj) return;
-    const rep = typoReports[obj.id];
-    if (rep && !rep.ok) props.append(typoEl("p", "typo-error", typoMessage(rep.code, rep.message, rep.values)));
-    if (!rep && !meshes.some((m) => m.part === obj.part)) props.append(typoEl("p", "helper-note", tt("Not shown: this part is not in the current export target.")));
-    for (const w of rep?.warnings || []) {
-      const text = w.code === "depth_capped" ? ttf("Engraving reduced to {depth} mm to keep {keep} mm of wall.", w.values)
-        : w.code === "thin_strokes" ? ttf("Some strokes are thinner than the {width} mm line width and may not print.", w.values)
-        : w.code === "missing_glyphs" ? ttf("Missing in this font: {chars}", w.values)
-        : w.code === "bed_face" ? tt("Raised text on a face that prints on the bed needs supports or a different orientation.")
-        : w.code;
-      props.append(typoEl("p", "typo-warning", text));
-    }
+  function typoTextFields(obj, props, list) {
     const content = typoEl("label", "typo-block");
     content.append(typoEl("span", "ctrl-label", tt("Content")));
     const area = typoEl("textarea", "save-preset-input typo-text");
@@ -7839,7 +7835,7 @@ function localeFormat(english, portuguese, values, context = null) {
       if (!editing) { snapshot(); editing = true; }
       obj.text = area.value;
       const head = list.querySelector(".typo-row.selected b");
-      if (head) head.textContent = (obj.name || obj.text.split("\n")[0] || "—").slice(0, 32);
+      if (head) head.textContent = typoTitle(obj);
     };
     // Rebuild the geometry only once editing ends (blur, or Ctrl/Cmd+Enter),
     // never per keystroke: a preview blocks the host while it runs.
@@ -7898,6 +7894,131 @@ function localeFormat(english, portuguese, values, context = null) {
     };
     sizeRow.append(unit);
     props.append(sizeRow);
+  }
+  function typoShapeFields(obj, props) {
+    const shapeRow = typoEl("div", "typo-block");
+    shapeRow.append(typoEl("span", "ctrl-label", tt("Shape")));
+    const picks = typoEl("div", "typo-shape-picks");
+    const icons = { circle: "●", oval: "⬮", hexagon: "⬢", square: "■", rectangle: "▬", triangle: "▲", diamond: "◆", star: "★" };
+    const kinds = Object.keys(icons).concat(obj.shape === "custom" ? ["custom"] : []);
+    for (const k of kinds) {
+      const b = typoEl("button", "filter-chip typo-shape-pick" + (obj.shape === k ? " active" : ""), icons[k] || "✦");
+      b.type = "button";
+      b.title = tt(TYPO_SHAPE_NAMES[k]);
+      b.setAttribute("aria-label", tt(TYPO_SHAPE_NAMES[k]));
+      b.dataset.shape = k;
+      b.onclick = () => typoSet(obj.id, { shape: k }, 0);
+      picks.append(b);
+    }
+    shapeRow.append(picks);
+    props.append(shapeRow);
+    const square = ["circle", "hexagon", "square", "triangle", "star"].includes(obj.shape);
+    props.append(typoNumberRow(square ? tt("Size (mm)") : tt("Width (mm)"), obj.size, 0.5, 200, 0.5, (x) => typoSet(obj.id, { size: x }, 0), "typo-shape-size"));
+    if (!square) props.append(typoNumberRow(tt("Height (mm)"), obj.shape_height, 0.5, 200, 0.5, (x) => typoSet(obj.id, { shape_height: x }, 0)));
+    if (obj.shape === "square" || obj.shape === "rectangle")
+      props.append(typoNumberRow(tt("Corner radius (mm)"), obj.corner, 0, 100, 0.5, (x) => typoSet(obj.id, { corner: x }, 0)));
+    if (obj.shape === "star") props.append(typoNumberRow(tt("Points"), obj.star_points, 3, 24, 1, (x) => typoSet(obj.id, { star_points: Math.round(x) }, 0)));
+    if (obj.shape === "custom") {
+      const keep = typoEl("label", "typo-inline");
+      const cb = typoEl("input");
+      cb.type = "checkbox";
+      cb.checked = obj.keep_aspect !== false;
+      cb.onchange = () => typoSet(obj.id, { keep_aspect: cb.checked }, 0);
+      keep.append(cb, typoEl("span", "", tt("Keep proportions")));
+      props.append(keep);
+    }
+    props.append(typoNumberRow(tt("Shape angle (°)"), obj.shape_rotation, -360, 360, 5, (x) => typoSet(obj.id, { shape_rotation: x }, 0)));
+    const patRow = typoEl("div", "ctrl-row");
+    patRow.append(typoEl("span", "ctrl-label", tt("Pattern")));
+    patRow.append(typoSegment([["single", tt("Single")], ["grid", tt("Grid")], ["staggered", tt("Staggered")]], obj.pattern,
+      (k) => typoSet(obj.id, { pattern: k }, 0)));
+    props.append(patRow);
+    if (obj.pattern !== "single") {
+      props.append(typoNumberRow(tt("Pattern width (mm)"), obj.area_width, 1, 400, 1, (x) => typoSet(obj.id, { area_width: x }, 0), "typo-area-w"));
+      props.append(typoNumberRow(tt("Pattern height (mm)"), obj.area_height, 1, 400, 1, (x) => typoSet(obj.id, { area_height: x }, 0), "typo-area-h"));
+      const areaRow = typoEl("div", "ctrl-row");
+      areaRow.append(typoEl("span", "ctrl-label", tt("Pattern area")));
+      areaRow.append(typoSegment([["rect", tt("Rectangle")], ["ellipse", tt("Oval")]], obj.area_shape, (k) => typoSet(obj.id, { area_shape: k }, 0)));
+      props.append(areaRow);
+      props.append(typoNumberRow(tt("Gap between shapes (mm)"), obj.gap, 0.2, 100, 0.1, (x) => typoSet(obj.id, { gap: x }, 0), "typo-gap"));
+      const inv = typoEl("label", "typo-inline");
+      const cb = typoEl("input");
+      cb.type = "checkbox";
+      cb.id = "typo-invert";
+      cb.checked = !!obj.invert;
+      cb.onchange = () => typoSet(obj.id, { invert: cb.checked }, 0);
+      inv.append(cb, typoEl("span", "", tt("Make the shapes holes in a plate (lattice)")));
+      props.append(inv);
+    }
+    props.append(typoNumberRow(tt("Rotation (°)"), obj.rotation, -360, 360, 1, (x) => typoSet(obj.id, { rotation: x }, 0)));
+  }
+  function renderTypoPanel() {
+    const list = $("typo-list"), props = $("typo-props");
+    if (!list || !props) return;
+    const objects = typoObjects();
+    $("typo-count").textContent = String(objects.length);
+    $("typo-add").classList.toggle("active", typoPlacing && typoPlacingKind === "text");
+    $("typo-add").setAttribute("aria-pressed", typoPlacing && typoPlacingKind === "text" ? "true" : "false");
+    if ($("typo-add-shape")) {
+      $("typo-add-shape").classList.toggle("active", typoPlacing && typoPlacingKind === "shape");
+      $("typo-add-shape").setAttribute("aria-pressed", typoPlacing && typoPlacingKind === "shape" ? "true" : "false");
+    }
+    for (const b of document.querySelectorAll("[data-typo-add]")) b.classList.toggle("active", typoPlacing);
+    list.replaceChildren();
+    if (!objects.length) list.append(typoEl("p", "helper-note", tt("No text yet. Click a face in the preview, then Add text.")));
+    for (const obj of objects) {
+      const row = typoEl("div", "typo-row" + (obj.id === typoSelected ? " selected" : "") + (obj.visible ? "" : " hidden-obj"));
+      const rep = typoReports[obj.id];
+      const eye = typoEl("button", "typo-icon", obj.visible ? "👁" : "◌");
+      eye.type = "button";
+      eye.title = obj.visible ? tt("Hide") : tt("Show");
+      eye.onclick = (ev) => { ev.stopPropagation(); typoSet(obj.id, { visible: !obj.visible }, 0); };
+      const label = typoEl("div", "typo-row-text");
+      label.append(typoEl("b", "", typoTitle(obj)));
+      label.append(typoEl("span", "", typoKindLabel(obj)));
+      const state = typoEl("span", "typo-state", rep && !rep.ok ? "⚠" : "");
+      if (rep && !rep.ok) state.title = typoMessage(rep.code, rep.message, rep.values);
+      const dup = typoEl("button", "typo-icon", "⧉");
+      dup.type = "button";
+      dup.title = tt("Duplicate");
+      dup.onclick = (ev) => {
+        ev.stopPropagation();
+        snapshot();
+        const copy = { ...clone(obj), id: "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), v: Math.round((obj.v - (obj.size_unit === "pt" ? obj.size * 0.35 : obj.size) * 1.6) * 100) / 100 };
+        objects.splice(objects.indexOf(obj) + 1, 0, copy);
+        typoSelected = copy.id;
+        typoCommit(0);
+      };
+      const del = typoEl("button", "typo-icon", "✕");
+      del.type = "button";
+      del.title = tt("Delete");
+      del.onclick = (ev) => {
+        ev.stopPropagation();
+        snapshot();
+        objects.splice(objects.indexOf(obj), 1);
+        if (typoSelected === obj.id) typoSelected = null;
+        typoCommit(0);
+      };
+      row.append(eye, label, state, dup, del);
+      row.onclick = () => { typoSelected = obj.id; renderTypoPanel(); renderCalipers(); };
+      list.append(row);
+    }
+    props.replaceChildren();
+    const obj = typoFind(typoSelected);
+    if (!obj) return;
+    const rep = typoReports[obj.id];
+    if (rep && !rep.ok) props.append(typoEl("p", "typo-error", typoMessage(rep.code, rep.message, rep.values)));
+    if (!rep && !meshes.some((m) => m.part === obj.part)) props.append(typoEl("p", "helper-note", tt("Not shown: this part is not in the current export target.")));
+    for (const w of rep?.warnings || []) {
+      const text = w.code === "depth_capped" ? ttf("Engraving reduced to {depth} mm to keep {keep} mm of wall.", w.values)
+        : w.code === "thin_strokes" ? ttf("Some strokes are thinner than the {width} mm line width and may not print.", w.values)
+        : w.code === "missing_glyphs" ? ttf("Missing in this font: {chars}", w.values)
+        : w.code === "bed_face" ? tt("Raised text on a face that prints on the bed needs supports or a different orientation.")
+        : w.code;
+      props.append(typoEl("p", "typo-warning", text));
+    }
+    if (obj.kind === "shape") typoShapeFields(obj, props);
+    else typoTextFields(obj, props, list);
     const opRow = typoEl("div", "ctrl-row");
     opRow.append(typoEl("span", "ctrl-label", tt("Operation")));
     opRow.append(typoSegment([["emboss", tt("Emboss")], ["engrave", tt("Engrave")], ["inlay", tt("Inlay")]], obj.operation,
@@ -7917,33 +8038,36 @@ function localeFormat(english, portuguese, values, context = null) {
       sep.onchange = () => typoSet(obj.id, { separate: sep.checked }, 0);
       sepRow.append(sep, typoEl("span", "", tt("Print in a second filament")));
       props.append(sepRow);
+      const shapeObj = obj.kind === "shape";
       props.append(typoEl("p", "helper-note", obj.separate !== false
-        ? tt("The raised text exports as a second part (filament 2) of the same object.")
-        : tt("The raised text is merged into the part and prints in the same filament.")));
+        ? (shapeObj ? tt("The raised shapes export as a second part (filament 2) of the same object.") : tt("The raised text exports as a second part (filament 2) of the same object."))
+        : (shapeObj ? tt("The raised shapes are merged into the part and print in the same filament.") : tt("The raised text is merged into the part and prints in the same filament."))));
     }
-    const layout = typoEl("details", "typo-details");
-    layout.open = !!renderTypoPanel.layoutOpen;
-    layout.ontoggle = () => (renderTypoPanel.layoutOpen = layout.open);
-    layout.append(typoEl("summary", "", tt("Layout")));
-    layout.append(typoNumberRow(tt("Character spacing (mm)"), obj.tracking, -5, 20, 0.1, (x) => typoSet(obj.id, { tracking: x }, 0)));
-    layout.append(typoNumberRow(tt("Line spacing"), obj.line_spacing, 0.6, 3, 0.05, (x) => typoSet(obj.id, { line_spacing: x }, 0)));
-    const alignRow = typoEl("div", "ctrl-row");
-    alignRow.append(typoEl("span", "ctrl-label", tt("Alignment")));
-    alignRow.append(typoSegment([["left", tt("Left")], ["center", tt("Centre")], ["right", tt("Right")]], obj.align, (k) => typoSet(obj.id, { align: k }, 0)));
-    layout.append(alignRow);
-    const rot = typoNumberRow(tt("Rotation (°)"), obj.rotation, -360, 360, 1, (x) => typoSet(obj.id, { rotation: x }, 0));
-    for (const [label, delta] of [["⟲", 90], ["⟳", -90]]) {
-      const b = typoEl("button", "btn btn-soft typo-mini", label);
-      b.type = "button";
-      b.onclick = (ev) => { ev.preventDefault(); typoSet(obj.id, { rotation: ((obj.rotation + delta + 540) % 360) - 180 }, 0); };
-      rot.append(b);
+    if (obj.kind !== "shape") {
+      const layout = typoEl("details", "typo-details");
+      layout.open = !!renderTypoPanel.layoutOpen;
+      layout.ontoggle = () => (renderTypoPanel.layoutOpen = layout.open);
+      layout.append(typoEl("summary", "", tt("Layout")));
+      layout.append(typoNumberRow(tt("Character spacing (mm)"), obj.tracking, -5, 20, 0.1, (x) => typoSet(obj.id, { tracking: x }, 0)));
+      layout.append(typoNumberRow(tt("Line spacing"), obj.line_spacing, 0.6, 3, 0.05, (x) => typoSet(obj.id, { line_spacing: x }, 0)));
+      const alignRow = typoEl("div", "ctrl-row");
+      alignRow.append(typoEl("span", "ctrl-label", tt("Alignment")));
+      alignRow.append(typoSegment([["left", tt("Left")], ["center", tt("Centre")], ["right", tt("Right")]], obj.align, (k) => typoSet(obj.id, { align: k }, 0)));
+      layout.append(alignRow);
+      const rot = typoNumberRow(tt("Rotation (°)"), obj.rotation, -360, 360, 1, (x) => typoSet(obj.id, { rotation: x }, 0));
+      for (const [label, delta] of [["⟲", 90], ["⟳", -90]]) {
+        const b = typoEl("button", "btn btn-soft typo-mini", label);
+        b.type = "button";
+        b.onclick = (ev) => { ev.preventDefault(); typoSet(obj.id, { rotation: ((obj.rotation + delta + 540) % 360) - 180 }, 0); };
+        rot.append(b);
+      }
+      layout.append(rot);
+      const dirRow = typoEl("div", "ctrl-row");
+      dirRow.append(typoEl("span", "ctrl-label", tt("Direction")));
+      dirRow.append(typoSegment([["horizontal", tt("Horizontal")], ["vertical", tt("Vertical")]], obj.direction, (k) => typoSet(obj.id, { direction: k }, 0)));
+      layout.append(dirRow);
+      props.append(layout);
     }
-    layout.append(rot);
-    const dirRow = typoEl("div", "ctrl-row");
-    dirRow.append(typoEl("span", "ctrl-label", tt("Direction")));
-    dirRow.append(typoSegment([["horizontal", tt("Horizontal")], ["vertical", tt("Vertical")]], obj.direction, (k) => typoSet(obj.id, { direction: k }, 0)));
-    layout.append(dirRow);
-    props.append(layout);
     const pos = typoEl("details", "typo-details");
     pos.open = !!renderTypoPanel.positionOpen;
     pos.ontoggle = () => (renderTypoPanel.positionOpen = pos.open);
@@ -8164,8 +8288,9 @@ function localeFormat(english, portuguese, values, context = null) {
   }
   function setupTypography() {
     if (!$("typo-add")) return;
-    $("typo-add").onclick = typoStartPlacing;
-    for (const b of document.querySelectorAll("[data-typo-add]")) b.onclick = typoStartPlacing;
+    $("typo-add").onclick = () => typoStartPlacing("text");
+    if ($("typo-add-shape")) $("typo-add-shape").onclick = () => typoStartPlacing("shape");
+    for (const b of document.querySelectorAll("[data-typo-add]")) b.onclick = () => typoStartPlacing("text");
     $("typo-font-close").onclick = closeFontBrowser;
     $("typo-font-browser").onclick = (e) => { if (e.target === $("typo-font-browser")) closeFontBrowser(); };
     $("typo-font-search").oninput = () => { typoFontFilter.query = $("typo-font-search").value; renderFontList(); };

@@ -71,6 +71,7 @@ MODULE_ORDER: list[str] = [
     "typography_fonts.py",
     "typography_geometry.py",
     "typography_surface.py",
+    "typography_shapes.py",
     "typography.py",
     "threaded_ui.py",
     "studio_ui.py",

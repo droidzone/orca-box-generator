@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import shutil
@@ -401,6 +402,88 @@ class CurvedSurfaceTests(unittest.TestCase):
         base = container_mesh(tc_layout(p))
         part = generate_tc_part(p, "container")
         self.assertGreater(part.volume_cm3, base.volume_cm3)
+
+
+class ShapeTests(unittest.TestCase):
+    def shape(self, **kw):
+        raw = {"kind": "shape", "normal": [0, -1, 0]}
+        raw.update(kw)
+        return normalize_design_objects([raw])[0]
+
+    def test_every_built_in_shape_lays_out_at_its_size(self):
+        from box_studio.typography import layout_object
+        from box_studio.typography_shapes import SHAPES
+
+        for name in SHAPES:
+            if name == "custom":
+                continue
+            o = self.shape(shape=name, size=10, shape_height=6)
+            box = layout_object(o).box
+            self.assertAlmostEqual(box[2] - box[0], 10.0, delta=0.05, msg=name)
+
+    def test_staggered_hexagons_keep_the_gap_and_stay_inside_the_area(self):
+        from box_studio.typography import layout_object
+
+        o = self.shape(shape="hexagon", size=5, pattern="staggered", gap=1.5, area_width=40, area_height=30)
+        loops = layout_object(o).loops
+        self.assertGreater(len(loops), 20)
+        pts = np.vstack(loops)
+        self.assertLessEqual(np.abs(pts[:, 0]).max(), 20 + 1e-6)
+        self.assertLessEqual(np.abs(pts[:, 1]).max(), 15 + 1e-6)
+        centres = np.array([l.mean(axis=0) for l in loops])
+        d = np.linalg.norm(centres[:, None] - centres[None], axis=2)
+        np.fill_diagonal(d, np.inf)
+        self.assertAlmostEqual(float(d.min()), 6.5, delta=0.05)  # flats 5 + gap 1.5
+
+    def test_lattice_turns_the_shapes_into_holes(self):
+        o = self.shape(shape="circle", size=4, pattern="grid", gap=2, area_width=30, area_height=20, invert=True)
+        art = build_artwork(__import__("box_studio.typography", fromlist=["x"]).layout_object(o).loops)
+        self.assertEqual(len(art.loops), 1 + 4 * 3)  # plate + 4x3 holes
+        area = sum(signed_area(l) for l in art.loops)
+        self.assertAlmostEqual(area, 30 * 20 - 12 * math.pi * 4, delta=6)
+
+    def test_patterns_go_on_flat_and_curved_faces(self):
+        from box_studio.typography import decorate_part
+
+        for op in ("emboss", "engrave", "inlay"):
+            o = self.shape(shape="hexagon", size=5, pattern="staggered", gap=1.2, area_width=40, area_height=20,
+                           operation=op)
+            d = decorate_part(cube(), "base", [o], 0.42)
+            self.assertTrue(d.design_reports[0]["ok"], (op, d.design_reports[0]))
+            self.assertTrue(mesh_is_closed(d.triangles, len(d.vertices)))
+        a = 0.3
+        o = self.shape(shape="circle", size=3, pattern="staggered", gap=1, area_width=30, area_height=20,
+                       area_shape="ellipse", anchor=[30 * np.cos(a), 30 * np.sin(a), 30],
+                       anchor_normal=[np.cos(a), np.sin(a), 0])
+        d = decorate_part(tube(), "base", [o], 0.42)
+        r = d.design_reports[0]
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(r["surface"]["kind"], "cylinder")
+        name, piece, _ = d.inlays[0]
+        self.assertIn("shape)", name)
+        self.assertTrue(mesh_is_closed(piece.triangles, len(piece.vertices)))
+
+    def test_imported_outlines_become_a_shape_object(self):
+        from box_studio.typography import decorate_part, shape_object
+
+        frame = [[[0, 0], [10, 0], [10, 10], [0, 10]], [[3, 3], [3, 7], [7, 7], [7, 3]]]
+        o = shape_object(frame, "Frame", 15, normal=[0, -1, 0])
+        self.assertEqual((o["kind"], o["shape"], o["size"], o["shape_height"]), ("shape", "custom", 15.0, 15.0))
+        d = decorate_part(cube(), "base", [o], 0.42)
+        self.assertTrue(d.design_reports[0]["ok"])
+        self.assertEqual(d.inlays[0][0], "Frame (Base shape)")
+
+    def test_too_many_or_no_shapes_are_reported(self):
+        from box_studio.typography import decorate_part
+
+        many = self.shape(shape="circle", size=0.5, pattern="grid", gap=0.2, area_width=300, area_height=300)
+        none = self.shape(shape="circle", size=50, pattern="grid", area_width=20, area_height=20)
+        d = decorate_part(cube(200, 50, 200), "base", [many, none], 0.42)
+        self.assertEqual([r["code"] for r in d.design_reports], ["too_many", "pattern_empty"])
+
+    def test_text_objects_ignore_shape_fields(self):
+        o = normalize_design_objects([{"text": "A", "contours": [[[0, 0], [1, 0], [0, 1]]]}])[0]
+        self.assertEqual((o["kind"], o["contours"]), ("text", None))
 
 
 class UiTests(unittest.TestCase):
