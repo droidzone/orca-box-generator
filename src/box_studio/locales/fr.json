@@ -929,6 +929,10 @@
     "ui:drawers::Two side by side": "Deux côte à côte",
     "ui:drawers::2 × 2 cabinet": "Caisson 2 × 2",
     "ui:drawers::Two small over one wide": "Deux petits sur un large",
-    "ui:drawers::3 × 3 parts organiser": "Organiseur de pièces 3 × 3"
+    "ui:drawers::3 × 3 parts organiser": "Organiseur de pièces 3 × 3",
+    "ui:drawers::Pull tab": "Poignée en saillie",
+    "ui:drawers::Pull projection": "Saillie de la poignée",
+    "ui:drawers::Stackable (rails on top, grooves underneath)": "Empilable (rails dessus, rainures dessous)",
+    "ui:drawers::Stackable: slide the next cabinet on from the front and push it back until it stops; each one adds {pitch} mm. Lift the stop keys out only when nothing is stacked on top.": "Empilable : glissez le caisson suivant par l'avant et poussez-le vers l'arrière jusqu'à la butée ; chacun ajoute {pitch} mm. Ne retirez les clés d'arrêt que lorsque rien n'est empilé dessus."
   }
 }

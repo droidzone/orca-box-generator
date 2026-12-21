@@ -820,6 +820,15 @@ body.drawer-cabinet-mode #card-silhouette .curve-hint,
 body.drawer-cabinet-mode [data-slider="lid_height"] {
   display: none !important;
 }
+body:not(.drawer-cabinet-mode) .drawer-cabinet-only {
+  display: none !important;
+}
+.drawer-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
 #card-drawers > .helper-note {
   margin: 0 0 6px;
 }
@@ -1974,6 +1983,12 @@ body[data-mode="dock"][data-dock-tab="print"] #card-typography {
                   step="0.2"
                 />
               </div>
+              <div class="ctrl-row drawer-cabinet-only drawer-toggle-row">
+                <span class="ctrl-label" data-drawer-text="stackable">Stackable</span
+                ><label class="toggle-switch"
+                  ><input id="drawer_stackable" type="checkbox" data-drawer="stackable" /><span class="toggle-track"></span
+                ></label>
+              </div>
               <div class="ctrl-row">
                 <div class="ctrl-top">
                   <span class="ctrl-label" data-i18n="open">Abrir</span
@@ -2490,10 +2505,11 @@ body[data-mode="dock"][data-dock-tab="print"] #card-typography {
                     <div class="ctrl-row" data-drawer-slider="compartments_x"><label class="ctrl-top"><span class="ctrl-label" data-drawer-text="compartments_x"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="compartments_x" type="number" min="1" max="6" step="1" /></span></label><input class="orca-slider" data-drawer-range="compartments_x" type="range" min="1" max="6" step="1" /></div>
                     <div class="ctrl-row" data-drawer-slider="compartments_y"><label class="ctrl-top"><span class="ctrl-label" data-drawer-text="compartments_y"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="compartments_y" type="number" min="1" max="6" step="1" /></span></label><input class="orca-slider" data-drawer-range="compartments_y" type="range" min="1" max="6" step="1" /></div>
                     <div class="drawer-subhead" data-drawer-text="handleHead"></div>
-                    <label class="ctrl-row"><span class="ctrl-label" data-drawer-text="handle"></span><select class="vp-select box-select" data-drawer="handle"><option value="recessed" data-drawer-text="opt_recessed"></option><option value="notch" data-drawer-text="opt_notch"></option><option value="none" data-drawer-text="opt_none"></option></select></label>
+                    <label class="ctrl-row"><span class="ctrl-label" data-drawer-text="handle"></span><select class="vp-select box-select" data-drawer="handle"><option value="pull" data-drawer-text="opt_pull"></option><option value="recessed" data-drawer-text="opt_recessed"></option><option value="notch" data-drawer-text="opt_notch"></option><option value="none" data-drawer-text="opt_none"></option></select></label>
                     <div class="ctrl-row" data-drawer-slider="handle_width"><label class="ctrl-top"><span class="ctrl-label" data-drawer-text="handle_width"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="handle_width" type="number" min="8" max="200" step="1" /><span class="ctrl-unit">mm</span></span></label><input class="orca-slider" data-drawer-range="handle_width" type="range" min="8" max="150" step="1" /></div>
                     <div class="ctrl-row" data-drawer-slider="handle_height"><label class="ctrl-top"><span class="ctrl-label" data-drawer-text="handle_height"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="handle_height" type="number" min="4" max="60" step="1" /><span class="ctrl-unit">mm</span></span></label><input class="orca-slider" data-drawer-range="handle_height" type="range" min="4" max="60" step="1" /></div>
                     <div class="ctrl-row" data-drawer-slider="handle_depth"><label class="ctrl-top"><span class="ctrl-label" data-drawer-text="handle_depth"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="handle_depth" type="number" min="1" max="8" step="0.5" /><span class="ctrl-unit">mm</span></span></label><input class="orca-slider" data-drawer-range="handle_depth" type="range" min="1" max="8" step="0.5" /></div>
+                    <div class="ctrl-row" data-drawer-slider="pull_projection"><label class="ctrl-top"><span class="ctrl-label" data-drawer-text="pull_projection"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="pull_projection" type="number" min="3" max="20" step="0.5" /><span class="ctrl-unit">mm</span></span></label><input class="orca-slider" data-drawer-range="pull_projection" type="range" min="3" max="20" step="0.5" /></div>
                     <p id="drawer-report" class="helper-note" aria-live="polite"></p>
               </div>
             </div>
@@ -4970,8 +4986,8 @@ function localeFormat(english, portuguese, values, context = null) {
     enabled: false, mount: "standalone", mechanism: "side_rails", rows: 1, columns: 1,
     wall_thickness: 1.6, floor_thickness: 1.2, corner_radius: 2, front_thickness: 5,
     clearance_profile: "pla", running_clearance: 0.3, rail_engagement: 1.6, rail_height: 5,
-    max_travel: 0, front_stop: "removable", handle: "recessed",
-    handle_width: 32, handle_height: 12, handle_depth: 3,
+    max_travel: 0, front_stop: "removable", handle: "pull",
+    handle_width: 32, handle_height: 12, handle_depth: 3, pull_projection: 8, stackable: true,
     layout: [], compartments_x: 1, compartments_y: 1,
   };
   const DRAWER_PROFILE_CLEARANCE = { pla: 0.3, petg: 0.4, abs: 0.35 };
@@ -5011,6 +5027,13 @@ function localeFormat(english, portuguese, values, context = null) {
     max_travel: ["Maximum opening (0 = auto)", "Abertura máxima (0 = auto)"],
     handleHead: ["Handle", "Puxador"],
     handle: ["Handle type", "Tipo de puxador"],
+    opt_pull: ["Pull tab", "Puxador saliente"],
+    pull_projection: ["Pull projection", "Saliência do puxador"],
+    stackable: ["Stackable (rails on top, grooves underneath)", "Empilhável (trilhos em cima, ranhuras embaixo)"],
+    stackNote: [
+      "Stackable: slide the next cabinet on from the front and push it back until it stops; each one adds {pitch} mm. Lift the stop keys out only when nothing is stacked on top.",
+      "Empilhável: encaixe o próximo gaveteiro pela frente e empurre-o para trás até parar; cada um soma {pitch} mm. Retire as chaves de batente só sem nada empilhado em cima.",
+    ],
     opt_recessed: ["Integrated recessed finger pull", "Puxador embutido rebaixado"],
     opt_notch: ["Finger notch", "Entalhe para o dedo"],
     handle_width: ["Handle width", "Largura do puxador"],
@@ -5079,9 +5102,12 @@ function localeFormat(english, portuguese, values, context = null) {
     if (ds.enabled) $("style").value = "drawer_cabinet";
     const custom = document.querySelector('[data-drawer="running_clearance"]');
     if (custom) custom.disabled = ds.clearance_profile !== "custom";
-    for (const key of ["handle_width", "handle_height", "handle_depth"]) {
+    for (const key of ["handle_width", "handle_height", "handle_depth", "pull_projection"]) {
       const row = document.querySelector('[data-drawer="' + key + '"]')?.closest(".ctrl-row");
-      if (row) row.hidden = ds.handle === "none" || (key === "handle_depth" && ds.handle !== "recessed");
+      if (row)
+        row.hidden = ds.handle === "none" ||
+          (key === "handle_depth" && ds.handle !== "recessed") ||
+          (key === "pull_projection" && ds.handle !== "pull");
     }
     const travelRow = document.querySelector('[data-drawer="max_travel"]')?.closest(".ctrl-row");
     if (travelRow) travelRow.hidden = ds.front_stop !== "removable";
@@ -5263,6 +5289,8 @@ function localeFormat(english, portuguese, values, context = null) {
     if (report.travel_limited)
       lines.push(localeFormat(DRAWER_TEXT.limited[0], DRAWER_TEXT.limited[1], { limit: report.travel_limit }, "ui:drawers"));
     if (drawerSystem().front_stop === "removable") lines.push(drawerText("keysNote"));
+    if (report.stack_pitch)
+      lines.push(localeFormat(DRAWER_TEXT.stackNote[0], DRAWER_TEXT.stackNote[1], { pitch: report.stack_pitch }, "ui:drawers"));
     target.textContent = lines.join("\n");
   }
   function changeDrawer(key, value) {

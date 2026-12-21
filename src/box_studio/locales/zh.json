@@ -934,6 +934,10 @@
     "ui:drawers::Two side by side": "左右两个",
     "ui:drawers::2 × 2 cabinet": "2 × 2 抽屉柜",
     "ui:drawers::Two small over one wide": "上两小下一宽",
-    "ui:drawers::3 × 3 parts organiser": "3 × 3 零件收纳柜"
+    "ui:drawers::3 × 3 parts organiser": "3 × 3 零件收纳柜",
+    "ui:drawers::Pull tab": "凸出拉手",
+    "ui:drawers::Pull projection": "拉手凸出量",
+    "ui:drawers::Stackable (rails on top, grooves underneath)": "可堆叠（顶部导轨，底部凹槽）",
+    "ui:drawers::Stackable: slide the next cabinet on from the front and push it back until it stops; each one adds {pitch} mm. Lift the stop keys out only when nothing is stacked on top.": "堆叠：将下一个柜子从前方滑入并向后推到底；每个增加 {pitch} mm。上面没有堆叠时才取出止动键。"
   }
 }

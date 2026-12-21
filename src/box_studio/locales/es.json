@@ -929,6 +929,10 @@
     "ui:drawers::Two side by side": "Dos lado a lado",
     "ui:drawers::2 × 2 cabinet": "Cajonera 2 × 2",
     "ui:drawers::Two small over one wide": "Dos pequeños sobre uno ancho",
-    "ui:drawers::3 × 3 parts organiser": "Organizador de piezas 3 × 3"
+    "ui:drawers::3 × 3 parts organiser": "Organizador de piezas 3 × 3",
+    "ui:drawers::Pull tab": "Tirador saliente",
+    "ui:drawers::Pull projection": "Saliente del tirador",
+    "ui:drawers::Stackable (rails on top, grooves underneath)": "Apilable (guías arriba, ranuras abajo)",
+    "ui:drawers::Stackable: slide the next cabinet on from the front and push it back until it stops; each one adds {pitch} mm. Lift the stop keys out only when nothing is stacked on top.": "Apilable: desliza la siguiente cajonera desde el frente y empújala hacia atrás hasta que se detenga; cada una suma {pitch} mm. Saca las llaves de tope solo cuando no haya nada apilado encima."
   }
 }

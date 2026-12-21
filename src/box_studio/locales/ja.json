@@ -929,6 +929,10 @@
     "ui:drawers::Two side by side": "横並び2個",
     "ui:drawers::2 × 2 cabinet": "2 × 2 キャビネット",
     "ui:drawers::Two small over one wide": "小2個＋幅広1個",
-    "ui:drawers::3 × 3 parts organiser": "3 × 3 パーツ整理棚"
+    "ui:drawers::3 × 3 parts organiser": "3 × 3 パーツ整理棚",
+    "ui:drawers::Pull tab": "つまみ（突起）",
+    "ui:drawers::Pull projection": "つまみの出幅",
+    "ui:drawers::Stackable (rails on top, grooves underneath)": "積み重ね可能（上面にレール、底面に溝）",
+    "ui:drawers::Stackable: slide the next cabinet on from the front and push it back until it stops; each one adds {pitch} mm. Lift the stop keys out only when nothing is stacked on top.": "積み重ね：次のキャビネットを前から差し込み、止まるまで奥へ押します。1台ごとに {pitch} mm 高くなります。ストップキーは上に何も載っていないときだけ外してください。"
   }
 }

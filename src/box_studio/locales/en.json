@@ -934,6 +934,10 @@
     "ui:drawers::Two side by side": "Two side by side",
     "ui:drawers::2 × 2 cabinet": "2 × 2 cabinet",
     "ui:drawers::Two small over one wide": "Two small over one wide",
-    "ui:drawers::3 × 3 parts organiser": "3 × 3 parts organiser"
+    "ui:drawers::3 × 3 parts organiser": "3 × 3 parts organiser",
+    "ui:drawers::Pull tab": "Pull tab",
+    "ui:drawers::Pull projection": "Pull projection",
+    "ui:drawers::Stackable (rails on top, grooves underneath)": "Stackable (rails on top, grooves underneath)",
+    "ui:drawers::Stackable: slide the next cabinet on from the front and push it back until it stops; each one adds {pitch} mm. Lift the stop keys out only when nothing is stacked on top.": "Stackable: slide the next cabinet on from the front and push it back until it stops; each one adds {pitch} mm. Lift the stop keys out only when nothing is stacked on top."
   }
 }

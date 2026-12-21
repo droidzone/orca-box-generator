@@ -934,6 +934,10 @@
     "ui:drawers::Two side by side": "Dva vedle sebe",
     "ui:drawers::2 × 2 cabinet": "Skříňka 2 × 2",
     "ui:drawers::Two small over one wide": "Dva malé nad jedním širokým",
-    "ui:drawers::3 × 3 parts organiser": "Organizér na součástky 3 × 3"
+    "ui:drawers::3 × 3 parts organiser": "Organizér na součástky 3 × 3",
+    "ui:drawers::Pull tab": "Vystouplé madlo",
+    "ui:drawers::Pull projection": "Přesah madla",
+    "ui:drawers::Stackable (rails on top, grooves underneath)": "Stohovatelná (lišty nahoře, drážky dole)",
+    "ui:drawers::Stackable: slide the next cabinet on from the front and push it back until it stops; each one adds {pitch} mm. Lift the stop keys out only when nothing is stacked on top.": "Stohování: další skříňku nasuňte zepředu a zatlačte dozadu až na doraz; každá přidá {pitch} mm. Zarážky vyjímejte, jen když na skříňce nic nestojí."
   }
 }

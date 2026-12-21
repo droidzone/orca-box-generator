@@ -929,6 +929,10 @@
     "ui:drawers::Two side by side": "Zwei nebeneinander",
     "ui:drawers::2 × 2 cabinet": "Schrank 2 × 2",
     "ui:drawers::Two small over one wide": "Zwei kleine über einer breiten",
-    "ui:drawers::3 × 3 parts organiser": "Teile-Organizer 3 × 3"
+    "ui:drawers::3 × 3 parts organiser": "Teile-Organizer 3 × 3",
+    "ui:drawers::Pull tab": "Griffleiste",
+    "ui:drawers::Pull projection": "Grifftiefe nach vorn",
+    "ui:drawers::Stackable (rails on top, grooves underneath)": "Stapelbar (Schienen oben, Nuten unten)",
+    "ui:drawers::Stackable: slide the next cabinet on from the front and push it back until it stops; each one adds {pitch} mm. Lift the stop keys out only when nothing is stacked on top.": "Stapelbar: den nächsten Schrank von vorn aufschieben und bis zum Anschlag nach hinten drücken; jeder fügt {pitch} mm hinzu. Die Anschlagkeile nur herausnehmen, wenn nichts darauf gestapelt ist."
   }
 }

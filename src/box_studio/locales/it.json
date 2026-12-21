@@ -929,6 +929,10 @@
     "ui:drawers::Two side by side": "Due affiancati",
     "ui:drawers::2 × 2 cabinet": "Cassettiera 2 × 2",
     "ui:drawers::Two small over one wide": "Due piccoli sopra uno largo",
-    "ui:drawers::3 × 3 parts organiser": "Organizer per minuteria 3 × 3"
+    "ui:drawers::3 × 3 parts organiser": "Organizer per minuteria 3 × 3",
+    "ui:drawers::Pull tab": "Maniglia sporgente",
+    "ui:drawers::Pull projection": "Sporgenza della maniglia",
+    "ui:drawers::Stackable (rails on top, grooves underneath)": "Impilabile (guide sopra, scanalature sotto)",
+    "ui:drawers::Stackable: slide the next cabinet on from the front and push it back until it stops; each one adds {pitch} mm. Lift the stop keys out only when nothing is stacked on top.": "Impilabile: infila la cassettiera successiva dal davanti e spingila indietro fino all'arresto; ognuna aggiunge {pitch} mm. Togli le chiavi di arresto solo quando sopra non c'è nulla."
   }
 }

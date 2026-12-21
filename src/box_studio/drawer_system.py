@@ -16,8 +16,15 @@ Mechanism (phase 1, "side_rails"):
   under the cabinet ceiling and meet the tongues of two removable stop keys.
   The keys drop into dovetail pockets in the cabinet's front edge. Lifting the
   keys out lets the drawer come out completely.
-* The front panel is part of the drawer and carries an integrated recessed
-  finger pull.
+* The front panel is part of the drawer and carries the handle: by default a
+  pull tab (flat top, 45-degree underside, prints without support), or a
+  recessed finger pull / top notch.
+* Stacking: a stackable cabinet carries two dovetail rails on its top, running
+  front to back, and matching dovetail grooves in its floor (open at the
+  back, closed near the front). The next cabinet slides on from the front and
+  is pushed back until its grooves' closed ends meet the rails' front ends, so
+  fronts line up and any number of cabinets lock into one column. The
+  cabinet prints on its back, so rails and grooves are vertical extrusions.
 """
 
 from __future__ import annotations
@@ -28,7 +35,7 @@ from typing import Any
 
 MECHANISMS = ("side_rails",)
 FRONT_STOPS = ("removable", "none")
-HANDLES = ("recessed", "notch", "none")
+HANDLES = ("pull", "recessed", "notch", "none")
 MOUNTS = ("standalone",)
 
 CLEARANCE_PROFILES = {"pla": 0.30, "petg": 0.40, "abs": 0.35, "custom": None}
@@ -52,10 +59,12 @@ DEFAULT_DRAWER_SYSTEM: dict[str, Any] = {
     "rail_height": 5.0,
     "max_travel": 0.0,  # 0 = automatic (70 % of drawer depth)
     "front_stop": "removable",
-    "handle": "recessed",
+    "handle": "pull",
     "handle_width": 32.0,
     "handle_height": 12.0,
-    "handle_depth": 3.0,
+    "handle_depth": 3.0,  # recessed pull depth into the front panel
+    "pull_projection": 8.0,  # how far the pull tab stands out from the front
+    "stackable": True,
 }
 
 # Fixed design constants (mm). Kept here so tests and validation share them.
@@ -73,6 +82,10 @@ FLOOR_GAP = 0.5  # drawer underside to cabinet floor (rails carry the drawer)
 MIN_ENGAGED_FRACTION = 0.30  # rail length still engaged at full travel
 CHANNEL_FLARE = 0.5  # 45-degree entry flare at the channel mouths
 PANEL_MARGIN = 0.6  # front panel edge to frame edge (and half the gap between fronts)
+STACK_RAIL_BASE = 6.0  # dovetail rail width where it meets the cabinet top
+STACK_RAIL_HEIGHT = 2.0  # rail height; flanks flare out at 45 degrees
+STACK_SETBACK = 6.0  # rails and grooves stop this far behind the front face
+PULL_MIN_TIP = 2.0  # thinnest vertical edge left at the tip of a pull tab
 MAX_ROWS = 6
 MAX_COLUMNS = 6
 MAX_DRAWERS = 16
@@ -93,6 +106,8 @@ def normalize_drawer_system(raw: Any) -> dict[str, Any]:
     source = raw if isinstance(raw, dict) else {}
     d = copy.deepcopy(DEFAULT_DRAWER_SYSTEM)
     d["enabled"] = source.get("enabled") is True or source.get("enabled") == 1
+    stackable = source.get("stackable", DEFAULT_DRAWER_SYSTEM["stackable"])
+    d["stackable"] = stackable is True or stackable == 1
     for key, choices in (
         ("mount", MOUNTS),
         ("mechanism", MECHANISMS),
@@ -114,6 +129,7 @@ def normalize_drawer_system(raw: Any) -> dict[str, Any]:
         ("handle_width", 8.0, 200.0),
         ("handle_height", 4.0, 60.0),
         ("handle_depth", 1.0, 8.0),
+        ("pull_projection", 3.0, 20.0),
     ):
         d[key] = round(_number(source.get(key, d[key]), DEFAULT_DRAWER_SYSTEM[key], lo, hi), 3)
     for key, hi in (("rows", MAX_ROWS), ("columns", MAX_COLUMNS),
@@ -262,6 +278,8 @@ def _drawer_in_bay(ds, cab, bay, c, e, rh, retained):
         "handle": {
             "type": ds["handle"], "width": hw, "height": hh,
             "depth": ds["handle_depth"], "top": handle_top,
+            # Pull tab: never so far out that its tip gets thinner than PULL_MIN_TIP.
+            "projection": max(0.0, min(ds["pull_projection"], hh - PULL_MIN_TIP)),
         },
     }
 
@@ -286,7 +304,11 @@ def drawer_layout(p: dict[str, Any]) -> dict[str, Any]:
     side = max(p["wall_thickness"], e + flare + MIN_FEATURE)
     partition = 2 * (e + flare) + MIN_FEATURE
     back = p["wall_thickness"]
+    stack_clearance = max(0.25, p["fit_clearance"])
+    groove_depth = STACK_RAIL_HEIGHT + stack_clearance
     floor = p["floor_thickness"]
+    if ds["stackable"]:
+        floor = max(floor, groove_depth + MIN_FEATURE)
     top = max(p["wall_thickness"], KEY_LEDGE + 2.0 if retained else 0.0)
     shelf = top
     radius = min(p["corner_radius"], side + back, W / 4, D / 4)
@@ -327,6 +349,17 @@ def drawer_layout(p: dict[str, Any]) -> dict[str, Any]:
             item.update(index=len(drawers) + 1, x_center=x + width / 2, bay=bay)
             drawers.append(item)
             x += width + partition
+    stack = None
+    if ds["stackable"]:
+        # Two rails at the quarter points (one in the middle on narrow cabinets).
+        rails_x = [-W / 4, W / 4] if W >= 60 else [0.0]
+        groove_front = -D / 2 + STACK_SETBACK
+        stack = {
+            "rails_x": rails_x, "base": STACK_RAIL_BASE, "height": STACK_RAIL_HEIGHT,
+            "clearance": stack_clearance, "groove_depth": groove_depth,
+            "groove_front": groove_front, "rail_front": groove_front + stack_clearance,
+            "pitch": H,
+        }
     first = drawers[0]
     # Single-drawer aliases (bay faces of the first drawer).
     cab["inner_x"] = first["bay"]["half"]
@@ -338,6 +371,7 @@ def drawer_layout(p: dict[str, Any]) -> dict[str, Any]:
         "rail_height": rh,
         "retained": retained,
         "cabinet": cab,
+        "stack": stack,
         "drawers": drawers,
         **{k: first[k] for k in ("drawer", "rail", "panel", "stop", "handle")},
     }
@@ -439,6 +473,7 @@ def mechanical_report(p: dict[str, Any], index: int = 1) -> dict[str, Any]:
         "travel_limit": round(st["travel_limit"], 2),
         "front_gap": FRONT_GAP,
         "rear_gap": REAR_GAP,
+        "stack_pitch": L["stack"]["pitch"] if L["stack"] else None,
     }
 
 
@@ -459,7 +494,7 @@ DRAWER_GALLERY: tuple[tuple[str, str, tuple[float, float, float], list[dict[str,
      [{"height": 1, "columns": [1, 1]}, {"height": 1.4, "columns": [1]}], {}),
     ("drawers_parts", "3 × 3 parts organiser", (160, 100, 105),
      [{"height": 1, "columns": [1, 1, 1]}] * 3,
-     {"handle": "notch", "handle_width": 22, "compartments_y": 2}),
+     {"handle_width": 22, "handle_height": 9, "pull_projection": 6, "compartments_y": 2}),
 )
 
 

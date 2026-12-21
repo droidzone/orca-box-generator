@@ -900,6 +900,10 @@
     "ui:drawers::Two side by side": "Duas lado a lado",
     "ui:drawers::2 × 2 cabinet": "Gaveteiro 2 × 2",
     "ui:drawers::Two small over one wide": "Duas pequenas sobre uma larga",
-    "ui:drawers::3 × 3 parts organiser": "Organizador de peças 3 × 3"
+    "ui:drawers::3 × 3 parts organiser": "Organizador de peças 3 × 3",
+    "ui:drawers::Pull tab": "Puxador saliente",
+    "ui:drawers::Pull projection": "Saliência do puxador",
+    "ui:drawers::Stackable (rails on top, grooves underneath)": "Empilhável (trilhos em cima, ranhuras embaixo)",
+    "ui:drawers::Stackable: slide the next cabinet on from the front and push it back until it stops; each one adds {pitch} mm. Lift the stop keys out only when nothing is stacked on top.": "Empilhável: encaixe o próximo gaveteiro pela frente e empurre-o para trás até parar; cada um soma {pitch} mm. Retire as chaves de batente só sem nada empilhado em cima."
   }
 }
