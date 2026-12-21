@@ -101,6 +101,53 @@ def _dovetail_field(xc, key_x, half_front, widen, y0, depth, z0, z1, y_open=None
     return field
 
 
+def _stack_rail_field(xr, base, height, z_top, y_front, y_back):
+    """Dovetail rail on the cabinet top: base wide at the surface, flanks
+    flaring out at 45 degrees, front end slanted to match the groove end."""
+
+    def field(v):
+        t = v[:, 2] - z_top  # height above the cabinet top
+        flank = (np.abs(v[:, 0] - xr) - base / 2 - t) / SQRT2
+        front = (y_front + t - v[:, 1]) / SQRT2
+        return np.maximum.reduce((flank, front, t - height, -0.05 - t, v[:, 1] - y_back))
+
+    return field
+
+
+def _stack_groove_field(xr, base, clearance, depth, y_front, y_back):
+    """Matching dovetail groove in the cabinet floor, open at the back. Its
+    closed front end rises at 45 degrees (no bridge when printed on the back)."""
+
+    def field(v):
+        t = v[:, 2]  # depth into the floor from the underside
+        # Flanks and front slope run on below the underside (outside the part)
+        # so no kink of the field lies on the cabinet's bottom face.
+        flank = (np.abs(v[:, 0] - xr) - base / 2 - clearance - t) / SQRT2
+        # The slope stops 0.3 mm short of the groove roof so three faces never
+        # meet in one lattice point (that corner meshed as a sliver); the 0.3 mm
+        # step left there bridges trivially.
+        front = (y_front + np.minimum(t, depth - 0.3) - v[:, 1]) / SQRT2
+        return np.maximum.reduce((flank, front, t - depth, -2.0 - t, v[:, 1] - y_back))
+
+    return field
+
+
+def _pull_tab_field(hw, hh, projection, top, y_face):
+    """Pull tab on the front panel: flat top, 45-degree underside rising to a
+    vertical tip, rounded ends in plan. Prints without supports with the
+    drawer standing on its floor."""
+    radius = min(2.0, projection / 2, hw / 4)
+
+    def field(v):
+        u = y_face - v[:, 1]  # distance out from the front face
+        plan = _round2(v[:, 0], u - projection / 2, hw / 2, projection / 2, radius)
+        plan = np.maximum(plan, -1.0 - u)  # reaches 1 mm into the panel
+        underside = ((top - hh) + np.maximum(u, 0.0) - v[:, 2]) / SQRT2
+        return np.maximum.reduce((plan, v[:, 2] - top, underside))
+
+    return field
+
+
 def _new_registry():
     return {"planes": [[], [], []], "circles": [], "rectangles": []}
 
@@ -198,8 +245,27 @@ def cabinet_field(p: dict[str, Any]):
                                  kx + KEY_FRONT_WIDTH / 2 + KEY_DOVETAIL + 0.4)
                 sy += _dense(cab["front_y"], cab["front_y"] + KEY_DEPTH + kc + 0.2)
                 levels += [ledge]
+        stack = L["stack"]
+        z_max = H
+        if stack:
+            base, sh, sc, gd = stack["base"], stack["height"], stack["clearance"], stack["groove_depth"]
+            rails = []
+            for xr in stack["rails_x"]:
+                rails.append(_stack_rail_field(xr, base, sh, H, stack["rail_front"], D / 2))
+                cuts.append(_stack_groove_field(xr, base, sc, gd, stack["groove_front"], D / 2 + 1.0))
+                for s in (-1, 1):
+                    _planes(0, xr + s * (base / 2 + sh),
+                            xr + s * (base / 2 + sc + gd))
+                    sx += _dense(xr + s * (base / 2 - 0.2), xr + s * (base / 2 + sc + gd + 0.2), 0.6)
+            _planes(1, stack["rail_front"], stack["rail_front"] + sh,
+                    stack["groove_front"], stack["groove_front"] + gd)
+            sy += _dense(stack["groove_front"] - 0.2, stack["rail_front"] + gd + 0.2, 0.6)
+            sz += _dense(-0.1, gd + 0.2, 0.6) + _dense(H - 0.1, H + sh + 0.2, 0.6)
+            levels += [gd, H + sh]
+            outer = _union(outer, *rails)
+            z_max = H + sh
         field = _difference(outer, *cuts)
-        bounds = (-W / 2 - 1.5, W / 2 + 1.5, -D / 2 - 1.5, D / 2 + 1.5, -1.5, H + 1.5)
+        bounds = (-W / 2 - 1.5, W / 2 + 1.5, -D / 2 - 1.5, D / 2 + 1.5, -1.5, z_max + 1.5)
         return field, bounds, _hints(p, registry, levels, sx, sy, sz)
     finally:
         _GEOMETRY_HINTS.reset(token)
@@ -270,7 +336,20 @@ def drawer_body_field(p: dict[str, Any], index: int = 1):
             sz += _dense(z1 - LUG_INWARD - 0.2, top + 0.2)
             levels += [top]
         cuts = [interior]
-        if hd["type"] == "recessed":
+        reach = 0.0
+        if hd["type"] == "pull" and hd["projection"] > 0:
+            hw, hh, proj, htop = hd["width"], hd["height"], hd["projection"], hd["top"]
+            solids.append(_pull_tab_field(hw, hh, proj, htop, yf))
+            reach = proj
+            radius = min(2.0, proj / 2, hw / 4)
+            _planes(0, -hw / 2, hw / 2)
+            _planes(1, yf - proj)
+            for xc in (-hw / 2 + radius, hw / 2 - radius):
+                sx += _dense(xc - radius, xc + radius, 0.6)
+            sy += _dense(yf - proj - 0.2, yf + 0.1, 0.6)
+            sz += _dense(htop - hh - 0.2, htop - hh + proj + 0.2, 0.6)
+            levels += [htop - hh, htop - hh + proj, htop]
+        elif hd["type"] == "recessed":
             hw, hh, depth, htop = hd["width"], hd["height"], hd["depth"], hd["top"]
             zlo = htop - hh
             zmid = htop - hh / 2
@@ -309,7 +388,7 @@ def drawer_body_field(p: dict[str, Any], index: int = 1):
         field = _difference(_union(*solids), *cuts)
         if dividers:
             field = _union(field, *dividers)
-        bounds = (-panel["left"] - 1.5, panel["right"] + 1.5, yf - 1.5, yr + 1.5, z0 - 1.5,
+        bounds = (-panel["left"] - 1.5, panel["right"] + 1.5, yf - reach - 1.5, yr + 1.5, z0 - 1.5,
                   max(panel["z1"], st["lug_top"]) + 1.5)
         sx += [-v for v in sx]
         hints = _hints(p, registry, levels, sx, sy, sz)
@@ -375,10 +454,105 @@ PART_FIELDS = {
 }
 
 
+def _float32_degenerate(v: np.ndarray, t: np.ndarray) -> np.ndarray:
+    """Triangles with zero area once stored as float32 (what the exporters check)."""
+    p32 = v.astype(np.float32)
+    tri = p32[t].astype(np.float64)
+    a64 = np.linalg.norm(np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0]), axis=1)
+    t32 = p32[t]
+    a32 = np.linalg.norm(np.cross(t32[:, 1] - t32[:, 0], t32[:, 2] - t32[:, 0]), axis=1)
+    return np.flatnonzero((a64 <= 0) | (a32 <= 0) | ~np.isfinite(a64))
+
+
+def _repair_float32_slivers(v: np.ndarray, t: np.ndarray):
+    """Collapse the shortest edge of every triangle that degenerates in float32.
+
+    Where many features share the global lattice, a sloped face can cross a
+    lattice node almost exactly and leave a needle triangle with an edge of
+    ~1e-6 mm. Which needles vanish in float32 depends on the pose, so this
+    runs on the coordinates that are actually exported. An edge is collapsed
+    only when its two vertices share exactly the two opposite neighbours (the
+    link condition), so the surface stays a closed, oriented 2-manifold.
+    Returns (vertices, triangles, changed)."""
+    v = np.asarray(v, dtype=np.float64)
+    t = np.asarray(t, dtype=np.int64).copy()
+    changed_any = False
+    for _ in range(6):
+        bad = _float32_degenerate(v, t)
+        if not len(bad):
+            break
+        order = np.argsort(t.ravel(), kind="stable")
+        starts = np.searchsorted(t.ravel()[order], np.arange(len(v) + 1))
+        incident: dict[int, set[int]] = {}
+
+        def faces(vertex: int) -> set[int]:
+            if vertex not in incident:
+                incident[vertex] = set((order[starts[vertex]:starts[vertex + 1]] // 3).tolist())
+            return incident[vertex]
+
+        alive = np.ones(len(t), dtype=bool)
+        changed = False
+        for k in bad.tolist():
+            if not alive[k]:
+                continue
+            tri = t[k]
+            pairs = sorted(
+                ((tri[i], tri[(i + 1) % 3]) for i in range(3)),
+                key=lambda e: float(np.linalg.norm(v[e[0]] - v[e[1]])),
+            )
+            for a, b in pairs:
+                a, b = int(a), int(b)
+                fa, fb = faces(a), faces(b)
+                shared = fa & fb
+                if a == b or len(shared) != 2:
+                    continue
+                ring_a = {int(x) for f_ in fa for x in t[f_]} - {a, b}
+                ring_b = {int(x) for f_ in fb for x in t[f_]} - {a, b}
+                opposite = {int(x) for f_ in shared for x in t[f_]} - {a, b}
+                if len(opposite) != 2 or ring_a & ring_b != opposite:
+                    continue
+                for f_ in shared:
+                    alive[f_] = False
+                for f_ in fb - shared:
+                    t[f_][t[f_] == b] = a
+                incident[a] = (fa | fb) - shared
+                incident[b] = set()
+                for o in opposite:
+                    faces(o).difference_update(shared)
+                changed = True
+                break
+        if not changed:
+            break
+        changed_any = True
+        t = t[alive]
+        used, t = np.unique(t, return_inverse=True)
+        t = t.reshape(-1, 3)
+        v = v[used]
+    return v, t, changed_any
+
+
+def _repair_mesh(mesh: MeshData) -> MeshData:
+    v, t, changed = _repair_float32_slivers(mesh.vertices, mesh.triangles)
+    if not changed:
+        return mesh
+    t = t.astype(np.asarray(mesh.triangles).dtype)
+    tri = v[t]
+    normal = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    norm = np.linalg.norm(normal, axis=1)
+    normals = (normal / np.maximum(norm, 1e-300)[:, None]).astype(np.float32)
+    volume = float(np.einsum("ij,ij->i", tri[:, 0], np.cross(tri[:, 1], tri[:, 2])).sum() / 6000)
+    low, high = v.min(axis=0), v.max(axis=0)
+    return MeshData(
+        v.astype(np.asarray(mesh.vertices).dtype), t, normals,
+        {"min": low.tolist(), "max": high.tolist(), "size": (high - low).tolist()},
+        volume, mesh.part, mesh.interface_error_mm,
+    )
+
+
 def generate_drawer_part(p: dict[str, Any], part: str) -> MeshData:
     """Canonical (assembled, drawers closed) mesh of one drawer-system part."""
     field, bounds, hints = part_field(p, part)
-    return mesh_field(field, bounds, hints, part)
+    return _repair_mesh(mesh_field(field, bounds, hints, part))
 
 
 def orient_drawer_part(vertices: np.ndarray, triangles: np.ndarray, part: str):
@@ -399,4 +573,8 @@ def orient_drawer_part(vertices: np.ndarray, triangles: np.ndarray, part: str):
         v[:, 0] -= np.sign(v[:, 0]) * shift
     elif part.endswith("_body"):
         v[:, 0] -= (v[:, 0].min() + v[:, 0].max()) / 2
-    return v, t
+    # Final placement on the bed (the caller's own shift is then a no-op), so
+    # the float32 sliver repair sees exactly the coordinates that are exported.
+    v[:, 2] -= v[:, 2].min()
+    v, t, _ = _repair_float32_slivers(v, t)
+    return v, t.astype(np.asarray(triangles).dtype)
