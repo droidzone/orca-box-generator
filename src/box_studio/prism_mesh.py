@@ -11,7 +11,9 @@ from __future__ import annotations
 
 import math
 
-from .mesh_generator import MeshData, np
+import numpy as np
+
+from .mesh_generator import MeshData
 
 _TOL = 2e-4
 PRISM_CHORD = 0.02  # largest distance between a curve and its outline

@@ -1,75 +1,66 @@
 """Desk & cable organizers: pen cup, cable clips, desk-edge cable holder, power strip box.
 
-Every part is a pure function of a params dict. ``build`` returns named meshes in
-print orientation; the meshes also carry the translation to their assembled place.
-All shapes are vertical prisms in print orientation (cable clips and the desk-edge
-holder lie on their side), so nothing here needs support material.
+Every part is made of vertical prisms in print orientation (the clips and the
+desk-edge holder lie on their side), so nothing here needs support material.
 """
 
 from __future__ import annotations
 
 import math
-from typing import Any
 
-from .mesh_generator import MeshData, np
+import numpy as np
+
+from .parts_core import fp_item, fp_msg, fp_pose
 from .prism_mesh import PrismStack, prism_box, prism_circle, prism_rounded
 
 DESK_FAMILY = "Desk & cables"
 _SQRT3 = math.sqrt(3.0)
-SEAM_GAP = 0.1  # half the gap between two box pieces
-PILLAR_DEPTH = 8.0
-PILLAR_HALF = 10.0
-PILLAR_AXIS = 3.7  # dovetail centre, measured from the inner wall face
-TONGUE_LENGTH = 4.0
-TONGUE_NECK = 1.5
-TONGUE_TIP = 2.7
-LID_LIP = 6.0
-LID_LIP_WALL = 1.6
-VENT_WIDTH = 3.0
-VENT_PITCH = 8.0
-VENT_MAX_HEIGHT = 45.0
+_SEAM_GAP = 0.1  # half the gap between two box pieces
+_PILLAR_DEPTH = 8.0
+_PILLAR_HALF = 10.0
+_PILLAR_AXIS = 3.7  # dovetail centre, measured from the inner wall face
+_TONGUE_LENGTH = 4.0
+_TONGUE_NECK = 1.5
+_TONGUE_TIP = 2.7
+_LID_LIP = 6.0
+_LID_LIP_WALL = 1.6
+_VENT_WIDTH = 3.0
+_VENT_PITCH = 8.0
+_VENT_MAX_HEIGHT = 45.0
+_STRONG = {"spiral_mode": "0", "wall_loops": "4"}
 
 
-def _num(key, label, default, lo, hi, step=1.0, unit="mm", hint="", show_if=None, integer=False):
-    f = {"key": key, "label": label, "type": "number", "default": default, "min": lo, "max": hi, "step": step}
-    if unit:
-        f["unit"] = unit
-    if hint:
-        f["hint"] = hint
-    if show_if:
-        f["show_if"] = show_if
-    if integer:
-        f["integer"] = True
-    return f
+def _num(key, label, default, lo, hi, step=1.0, unit="mm", **kw):
+    return {"key": key, "label": label, "type": "number", "default": default, "min": lo, "max": hi,
+            "step": step, "unit": unit, **kw}
 
 
-def _sel(key, label, default, options, hint="", show_if=None):
-    f = {"key": key, "label": label, "type": "select", "default": default,
-         "options": [{"value": v, "label": t} for v, t in options]}
-    if hint:
-        f["hint"] = hint
-    if show_if:
-        f["show_if"] = show_if
-    return f
+def _count(key, label, default, lo, hi, **kw):
+    return {"key": key, "label": label, "type": "integer", "default": default, "min": lo, "max": hi, **kw}
 
 
-def _flag(key, label, default, hint=""):
-    f = {"key": key, "label": label, "type": "bool", "default": default}
-    if hint:
-        f["hint"] = hint
-    return f
+def _sel(key, label, default, options, **kw):
+    return {"key": key, "label": label, "type": "select", "default": default, "options": options, **kw}
+
+
+def _flag(key, label, default, **kw):
+    return {"key": key, "label": label, "type": "toggle", "default": default, **kw}
+
+
+def _sizes(*values):
+    return " × ".join(f"{v:.1f}".rstrip("0").rstrip(".") for v in values) + " mm"
 
 
 PEN_CUP_FIELDS = [
-    _sel("shape", "Shape", "rect", [("rect", "Rectangle"), ("round", "Round"), ("hex", "Hexagon")]),
+    _sel("shape", "Shape", "rect", [["rect", "Rectangle"], ["round", "Round"], ["hex", "Hexagon"]]),
     _num("width", "Width", 80.0, 30.0, 250.0, hint="Outside size. For a hexagon, measured across the flats."),
     _num("depth", "Depth", 80.0, 30.0, 250.0, show_if={"shape": "rect"}),
     _num("height", "Height", 100.0, 20.0, 220.0),
     _num("corner", "Corner radius", 8.0, 0.0, 40.0, 0.5, show_if={"shape": "rect"}),
     _num("wall", "Wall thickness", 2.0, 0.8, 6.0, 0.1),
     _num("floor", "Floor thickness", 2.0, 0.8, 8.0, 0.1),
-    _num("cols", "Compartments across", 2, 1, 6, 1, "", integer=True),
-    _num("rows", "Compartments deep", 2, 1, 6, 1, "", integer=True),
+    _count("cols", "Compartments across", 2, 1, 6),
+    _count("rows", "Compartments deep", 2, 1, 6),
     _num("divider_drop", "Dividers below the rim", 15.0, 0.0, 150.0),
     _num("tray_depth", "Front tray depth", 0.0, 0.0, 120.0, show_if={"shape": "rect"},
          hint="A low tray in front for clips and erasers. 0 leaves it out."),
@@ -78,7 +69,7 @@ PEN_CUP_FIELDS = [
 
 CABLE_CLIP_FIELDS = [
     _num("cable", "Cable diameter", 5.0, 2.0, 25.0, 0.1, hint="Measure the cable itself, not its plug."),
-    _num("count", "Number of cables", 4, 1, 12, 1, "", integer=True),
+    _count("count", "Number of cables", 4, 1, 12),
     _num("clearance", "Room around the cable", 0.4, 0.0, 2.0, 0.1),
     _num("opening", "Opening", 75.0, 50.0, 100.0, 1.0, "%",
          hint="Width of the slot as a share of the cable. Smaller holds tighter."),
@@ -86,14 +77,15 @@ CABLE_CLIP_FIELDS = [
     _num("gap", "Space between clips", 3.0, 0.0, 30.0, 0.5),
     _num("length", "Length along the cable", 12.0, 5.0, 60.0),
     _num("base", "Base thickness", 2.4, 1.2, 8.0, 0.1),
-    _sel("mount", "Mounting", "tape", [("tape", "Adhesive tape"), ("screw", "Screws")]),
+    _sel("mount", "Mounting", "tape", [["tape", "Adhesive tape"], ["screw", "Screws"]]),
     _num("screw", "Screw diameter", 4.0, 2.0, 8.0, 0.1, show_if={"mount": "screw"}),
+    _count("quantity", "Copies", 1, 1, 24),
 ]
 
 DESK_EDGE_FIELDS = [
     _num("desk", "Desk thickness", 25.0, 8.0, 80.0, 0.5),
     _num("cable", "Cable diameter", 5.0, 2.0, 15.0, 0.1, hint="Measure the cable itself, not its plug."),
-    _num("count", "Number of cables", 4, 1, 10, 1, "", integer=True),
+    _count("count", "Number of cables", 4, 1, 10),
     _num("spacing", "Distance between cables", 16.0, 6.0, 60.0, 0.5),
     _num("opening", "Opening", 80.0, 50.0, 100.0, 1.0, "%",
          hint="Width of the slot as a share of the cable. Smaller holds tighter."),
@@ -104,50 +96,27 @@ DESK_EDGE_FIELDS = [
 ]
 
 POWER_BOX_FIELDS = [
-    _num("strip_length", "Power strip length", 300.0, 80.0, 700.0),
-    _num("strip_width", "Power strip width", 55.0, 30.0, 150.0),
-    _num("strip_height", "Power strip height", 40.0, 15.0, 100.0),
+    _num("strip_length", "Power strip length", 300.0, 80.0, 700.0, group="Power strip"),
+    _num("strip_width", "Power strip width", 55.0, 30.0, 150.0, group="Power strip"),
+    _num("strip_height", "Power strip height", 40.0, 15.0, 100.0, group="Power strip"),
     _num("plug_height", "Room above for plugs", 60.0, 20.0, 150.0,
-         hint="Height of the tallest charger or plug, plus its cable bend."),
-    _num("side_room", "Room on each side", 10.0, 2.0, 80.0),
-    _num("end_room", "Room at each end", 35.0, 2.0, 120.0),
+         hint="Height of the tallest charger or plug, plus its cable bend.", group="Power strip"),
+    _num("side_room", "Room on each side", 10.0, 2.0, 80.0, group="Power strip"),
+    _num("end_room", "Room at each end", 35.0, 2.0, 120.0, group="Power strip"),
     _sel("ends", "Cord openings at the ends", "both",
-         [("both", "Both ends"), ("left", "Left end"), ("right", "Right end"), ("none", "None")]),
-    _num("back_exits", "Openings along the back", 2, 0, 8, 1, "", integer=True),
-    _num("exit_width", "Opening width", 25.0, 6.0, 60.0),
-    _num("exit_depth", "Opening depth", 30.0, 10.0, 100.0, hint="Measured down from the rim."),
-    _flag("vents", "Ventilation slots", True),
-    _flag("lid", "Lid", True),
-    _num("wall", "Wall thickness", 2.4, 1.6, 6.0, 0.1),
-    _num("floor", "Floor thickness", 2.4, 1.2, 6.0, 0.1),
-    _num("corner", "Corner radius", 8.0, 0.0, 30.0, 0.5),
-    _num("clearance", "Fit clearance", 0.25, 0.1, 0.8, 0.05),
+         [["both", "Both ends"], ["left", "Left end"], ["right", "Right end"], ["none", "None"]], group="Openings"),
+    _count("back_exits", "Openings along the back", 2, 0, 8, group="Openings"),
+    _num("exit_width", "Opening width", 25.0, 6.0, 60.0, group="Openings"),
+    _num("exit_depth", "Opening depth", 30.0, 10.0, 100.0, hint="Measured down from the rim.", group="Openings"),
+    _flag("vents", "Ventilation slots", True, group="Openings"),
+    _flag("lid", "Lid", True, group="Box and printing"),
+    _num("wall", "Wall thickness", 2.4, 1.6, 6.0, 0.1, group="Box and printing"),
+    _num("floor", "Floor thickness", 2.4, 1.2, 6.0, 0.1, group="Box and printing"),
+    _num("corner", "Corner radius", 8.0, 0.0, 30.0, 0.5, group="Box and printing"),
+    _num("clearance", "Fit clearance", 0.25, 0.1, 0.8, 0.05, group="Box and printing"),
     _num("bed", "Longest piece your printer fits", 250.0, 100.0, 1000.0, 5.0,
-         hint="A longer box is split into pieces that slide together."),
+         hint="A longer box is split into pieces that slide together.", group="Box and printing"),
 ]
-
-
-def _values(fields, raw):
-    raw = raw or {}
-    out = {}
-    for f in fields:
-        value = raw.get(f["key"], f["default"])
-        if f["type"] == "number":
-            try:
-                value = float(value)
-            except (TypeError, ValueError):
-                value = float(f["default"])
-            if not math.isfinite(value):
-                value = float(f["default"])
-            value = min(max(value, f["min"]), f["max"])
-            if f.get("integer"):
-                value = int(round(value))
-        elif f["type"] == "bool":
-            value = value.lower() in ("1", "true", "yes", "on") if isinstance(value, str) else bool(value)
-        elif value not in [o["value"] for o in f["options"]]:
-            value = f["default"]
-        out[f["key"]] = value
-    return out
 
 
 def _round_bands(centre, r, peaked=False, step=0.15):
@@ -164,19 +133,6 @@ def _round_bands(centre, r, peaked=False, step=0.15):
         half = top - mid if peaked and mid > r / math.sqrt(2) else math.sqrt(max(r * r - mid * mid, 0.0))
         bands.append((centre + a, centre + b, half))
     return bands
-
-
-def _part(mesh, name, move=(0.0, 0.0, 0.0), flip=False):
-    """``flip``: the assembled pose is the print pose turned upside down (about X), then moved."""
-    return {"name": name, "mesh": mesh, "move": tuple(float(v) for v in move), "flip": flip}
-
-
-def assembled_vertices(part) -> Any:
-    v = np.asarray(part["mesh"].vertices, dtype=float).copy()
-    if part["flip"]:
-        v[:, 1] *= -1
-        v[:, 2] *= -1
-    return v + np.asarray(part["move"])
 
 
 # --- pen cup -----------------------------------------------------------------
@@ -200,8 +156,7 @@ def _cup_inner(p):
     return p["width"] - 2 * p["wall"], d - 2 * p["wall"]
 
 
-def check_pen_cup(raw=None):
-    p = _values(PEN_CUP_FIELDS, raw)
+def check_pen_cup(p):
     errors, warnings = [], []
     iw, idp = _cup_inner(p)
     cw = (iw - (p["cols"] - 1) * p["wall"]) / p["cols"]
@@ -209,7 +164,8 @@ def check_pen_cup(raw=None):
     depth = p["width"] if p["shape"] != "rect" else p["depth"]
     tray = p["tray_depth"] if p["shape"] == "rect" else 0.0
     if min(cw, cd) < 9.0:
-        errors.append(f"Compartments are {min(cw, cd):.1f} mm wide: a pen needs at least 9 mm. Use fewer compartments or a bigger cup.")
+        errors.append(fp_msg("Compartments are {size} mm wide: a pen needs at least 9 mm. Use fewer compartments or a bigger cup.",
+                             size=round(min(cw, cd), 1)))
     if p["shape"] == "rect" and p["corner"] > min(p["width"], p["depth"]) / 2:
         errors.append("The corner radius is larger than half the cup.")
     if p["floor"] >= p["height"] - 5:
@@ -218,20 +174,18 @@ def check_pen_cup(raw=None):
         errors.append("The dividers are too low: raise them closer to the rim.")
     if tray:
         if tray < 2 * p["wall"] + 8:
-            errors.append(f"The front tray needs at least {2 * p['wall'] + 8:.1f} mm of depth.")
+            errors.append(fp_msg("The front tray needs at least {size} mm of depth.", size=round(2 * p["wall"] + 8, 1)))
         if p["tray_height"] > p["height"]:
             errors.append("The front tray is taller than the cup.")
         elif p["tray_height"] < p["floor"] + 3:
             errors.append("The front tray is too low for this floor thickness.")
     if p["height"] > 2.5 * min(p["width"], depth + tray):
         warnings.append("This cup is tall and narrow and may tip over with long pens.")
-    # The tray overlaps the cup's front corners so both share one solid wall.
-    total_depth = depth + tray
-    report = {"outer_mm": [round(p["width"] * (2 / _SQRT3 if p["shape"] == "hex" else 1), 2),
-                           round(total_depth, 2), p["height"]],
-              "compartments": p["cols"] * p["rows"],
-              "compartment_mm": [round(cw, 1), round(cd, 1)]}
-    return {"errors": errors, "warnings": warnings, "report": report}
+    across = p["width"] * (2 / _SQRT3 if p["shape"] == "hex" else 1)
+    facts = [("Overall size", _sizes(across, depth + tray, p["height"]))]
+    if p["cols"] * p["rows"] > 1:
+        facts.append(("Compartment size", _sizes(cw, cd)))
+    return {"errors": errors, "warnings": warnings, "facts": facts}
 
 
 def _build_pen_cup(p):
@@ -261,7 +215,7 @@ def _build_pen_cup(p):
     for i in range(1, p["rows"]):
         y = -idp / 2 + i * cd + (i - 1) * t
         s.add(prism_box(-w, w, y, y + t), 0.0, top, middle)
-    return [_part(s.mesh("pen_cup"), "Pen_Cup")]
+    return [fp_item("Pen cup", s.mesh("pen_cup"))]
 
 
 # --- cable clips ---------------------------------------------------------------
@@ -289,25 +243,26 @@ def _clip_height(p, L):
     return L["axis"] + up
 
 
-def check_cable_clip(raw=None):
-    p = _values(CABLE_CLIP_FIELDS, raw)
+def check_cable_clip(p):
     L = _clip_layout(p)
     errors, warnings = [], []
     if p["mount"] == "screw" and p["length"] < 2 * p["screw"] + 2:
-        errors.append(f"For this screw the clip must be at least {2 * p['screw'] + 2:.1f} mm long.")
+        errors.append(fp_msg("For this screw the clip must be at least {size} mm long.", size=round(2 * p["screw"] + 2, 1)))
     # Each arm is treated as a cantilever along its arc, bent by half the difference.
     push = max(0.0, (p["cable"] - L["slot"]) / 2)
     arm = (L["r"] + p["wall"] / 2) * (math.pi - math.asin(min(1.0, L["slot"] / (2 * L["r"]))))
     strain = 1.5 * p["wall"] * push / arm**2 * 100
     if strain > 4:
-        warnings.append(f"The clip arms bend about {strain:.1f} % and may snap. Use a wider opening or a thinner wall.")
+        warnings.append(fp_msg("The clip arms bend about {strain} % and may snap. Use a wider opening or a thinner wall.",
+                               strain=round(strain, 1)))
     elif strain > 2:
-        warnings.append(f"The clip arms bend about {strain:.1f} %: print them in PETG rather than PLA.")
+        warnings.append(fp_msg("The clip arms bend about {strain} %: print them in PETG rather than PLA.",
+                               strain=round(strain, 1)))
     if L["slot"] >= p["cable"]:
         warnings.append("The opening is as wide as the cable, so the clip will not hold it.")
     return {"errors": errors, "warnings": warnings,
-            "report": {"outer_mm": [round(L["width"], 2), p["length"], round(_clip_height(p, L), 2)],
-                       "slot_mm": round(L["slot"], 2), "bend_percent": round(strain, 2)}}
+            "facts": [("Overall size", _sizes(L["width"], p["length"], _clip_height(p, L))),
+                      ("Slot width", _sizes(L["slot"]))]}
 
 
 def _build_cable_clip(p):
@@ -334,7 +289,8 @@ def _build_cable_clip(p):
         for x in (-half + L["ear"] / 2, half - L["ear"] / 2):
             for z0, z1, w in _round_bands(zl / 2, p["screw"] / 2 + 0.2, peaked=True):
                 s.cut(prism_box(x - w, x + w, -1.0, p["base"] + 1.0), z0, z1)
-    return [_part(s.mesh("cable_clip"), "Cable_Clip")]
+    # Lying on its side in print; standing on its base in the preview.
+    return [fp_item("Cable clips", s.mesh("cable_clip"), count=p["quantity"], assembled=fp_pose(rx=90))]
 
 
 # --- desk-edge holder ----------------------------------------------------------
@@ -348,20 +304,18 @@ def _edge_layout(p):
             "zs": [p["wall"] + r + i * p["spacing"] for i in range(p["count"])]}
 
 
-def check_desk_edge(raw=None):
-    p = _values(DESK_EDGE_FIELDS, raw)
+def check_desk_edge(p):
     L = _edge_layout(p)
     errors, warnings = [], []
     if p["spacing"] < 2 * L["r"] + 2:
-        errors.append(f"The cables are too close: use a distance of at least {2 * L['r'] + 2:.1f} mm.")
+        errors.append(fp_msg("The cables are too close: use a distance of at least {size} mm.", size=round(2 * L["r"] + 2, 1)))
     if p["grip"] > p["reach"] / 12:
         warnings.append("The clamp squeezes hard for its depth and may crack. Lower the squeeze or make it deeper.")
     if L["slot"] >= p["cable"]:
         warnings.append("The opening is as wide as the cable, so only the plug keeps it from sliding down.")
     return {"errors": errors, "warnings": warnings,
-            "report": {"outer_mm": [round(L["width"], 2), round(p["reach"] + p["wall"] + L["nose"], 2),
-                                    round(p["desk"] + 2 * p["wall"], 2)],
-                       "slot_mm": round(L["slot"], 2)}}
+            "facts": [("Overall size", _sizes(L["width"], p["reach"] + p["wall"] + L["nose"], p["desk"] + 2 * p["wall"])),
+                      ("Slot width", _sizes(L["slot"]))]}
 
 
 def _build_desk_edge(p):
@@ -383,24 +337,27 @@ def _build_desk_edge(p):
         for z0, z1, w in _round_bands(z, r):
             s.cut(prism_box(cx - w, cx + w, y0, y1), z0, z1)
         s.cut(prism_box(front - 1, cx, y0, y1), z - slot, z + slot)
-    return [_part(s.mesh("desk_edge"), "Desk_Edge_Cable_Holder")]
+    table = PrismStack()
+    table.add(prism_box(0.05, reach + 40, 0.05, desk - 0.05), 0.0, width)
+    stand = fp_pose(rx=90)
+    return [fp_item("Desk-edge cable holder", s.mesh("desk_edge"), assembled=stand),
+            fp_item("Desk", table.mesh("desk"), assembled=stand, reference=True)]
 
 
 # --- power strip box -----------------------------------------------------------
 
 
-def power_box_layout(raw=None):
-    p = _values(POWER_BOX_FIELDS, raw)
+def power_box_layout(p):
     t = p["wall"]
     il = p["strip_length"] + 2 * p["end_room"]
     ol = il + 2 * t
-    limit = p["bed"] - TONGUE_LENGTH
+    limit = p["bed"] - _TONGUE_LENGTH
     pieces = 1 if ol <= p["bed"] else int(math.ceil(ol / limit))
     iw = p["strip_width"] + 2 * p["side_room"]
     if pieces > 1:  # the joints stand inside the box, beside the strip
-        iw = max(iw, p["strip_width"] + 2 * (PILLAR_DEPTH + 1.0))
+        iw = max(iw, p["strip_width"] + 2 * (_PILLAR_DEPTH + 1.0))
     ow = iw + 2 * t
-    lip = LID_LIP if p["lid"] else 0.0
+    lip = _LID_LIP if p["lid"] else 0.0
     h = p["floor"] + p["strip_height"] + p["plug_height"] + lip
     seams = [-ol / 2 + ol * i / pieces for i in range(1, pieces)]
     corner = min(p["corner"], ow / 2, ol / 2)
@@ -410,8 +367,8 @@ def power_box_layout(raw=None):
     per = [p["back_exits"] // pieces + (1 if i < p["back_exits"] % pieces else 0) for i in range(pieces)]
     crowded = False
     for i, n in enumerate(per):
-        lo = edges[i] + (PILLAR_HALF + 2 if i else 2)
-        hi = edges[i + 1] - (PILLAR_HALF + 2 if i < pieces - 1 else 2)
+        lo = edges[i] + (_PILLAR_HALF + 2 if i else 2)
+        hi = edges[i + 1] - (_PILLAR_HALF + 2 if i < pieces - 1 else 2)
         if n and (hi - lo) < n * (p["exit_width"] + 6):
             crowded = True
         exits += [lo + (hi - lo) * (k + 0.5) / n for k in range(n)]
@@ -419,18 +376,18 @@ def power_box_layout(raw=None):
             "corner": corner, "exits": exits, "crowded": crowded, "lip": lip}
 
 
-def check_power_box(raw=None):
-    L = power_box_layout(raw)
-    p = L["p"]
+def check_power_box(p):
+    L = power_box_layout(p)
     errors, warnings = [], []
     if L["pieces"] > 6:
         errors.append("The box would need more than 6 pieces. Shorten it or raise the longest piece.")
-    elif L["pieces"] > 1 and L["ol"] / L["pieces"] < 2 * PILLAR_HALF + 40:
+    elif L["pieces"] > 1 and L["ol"] / L["pieces"] < 2 * _PILLAR_HALF + 40:
         errors.append("The pieces are too short to join. Raise the longest piece.")
     if L["crowded"]:
         errors.append("The openings along the back do not fit. Use fewer or narrower openings.")
     if p["exit_depth"] < L["lip"] + 6 and (p["ends"] != "none" or p["back_exits"]):
-        errors.append(f"The openings must be at least {L['lip'] + 6:.0f} mm deep so a cable passes under the lid.")
+        errors.append(fp_msg("The openings must be at least {size} mm deep so a cable passes under the lid.",
+                             size=L["lip"] + 6))
     if p["exit_depth"] > L["h"] - p["floor"] - 5:
         errors.append("The openings are deeper than the box.")
     if p["ends"] != "none" and p["exit_width"] > L["ow"] - 2 * max(L["corner"], p["wall"]) - 2:
@@ -440,34 +397,34 @@ def check_power_box(raw=None):
     if not p["vents"]:
         warnings.append("Without ventilation slots, chargers inside the box can overheat.")
     warnings.append("Print it in PETG, ABS or ASA: chargers get warm and PLA softens. Do not run heaters or other heavy loads from a strip in a box.")
-    return {"errors": errors, "warnings": warnings,
-            "report": {"outer_mm": [round(L["ol"], 1), round(L["ow"], 1),
-                                    round(L["h"] + (p["floor"] if p["lid"] else 0), 1)],
-                       "inside_mm": [round(L["il"], 1), round(L["iw"], 1), round(L["h"] - p["floor"], 1)],
-                       "pieces": L["pieces"]}}
+    facts = [("Overall size", _sizes(L["ol"], L["ow"], L["h"] + (p["floor"] if p["lid"] else 0))),
+             ("Inside size", _sizes(L["il"], L["iw"], L["h"] - p["floor"]))]
+    if L["pieces"] > 1:
+        facts.append(("Box pieces", str(L["pieces"])))
+    return {"errors": errors, "warnings": warnings, "facts": facts}
 
 
 def _vent_slots(L):
     """Slot centres along X, clear of corners and joints."""
     span = L["ol"] / 2 - max(L["corner"], L["p"]["wall"]) - 6
-    n = int(span // VENT_PITCH)
-    clear = PILLAR_HALF + VENT_WIDTH / 2 + 2
-    return [i * VENT_PITCH for i in range(-n, n + 1)
-            if all(abs(i * VENT_PITCH - s) > clear for s in L["seams"])]
+    n = int(span // _VENT_PITCH)
+    clear = _PILLAR_HALF + _VENT_WIDTH / 2 + 2
+    return [i * _VENT_PITCH for i in range(-n, n + 1)
+            if all(abs(i * _VENT_PITCH - s) > clear for s in L["seams"])]
 
 
 def _dovetail(seam, y, grow):
     """Outline of a tongue pointing to +X from ``seam``, widening towards its tip."""
-    slope = (TONGUE_TIP - TONGUE_NECK) / TONGUE_LENGTH
+    slope = (_TONGUE_TIP - _TONGUE_NECK) / _TONGUE_LENGTH
     side = grow * math.hypot(1.0, slope)
-    x0, x1 = -1.0, TONGUE_LENGTH + grow
-    w0, w1 = (TONGUE_NECK + slope * x + side for x in (x0, x1))
+    x0, x1 = -1.0, _TONGUE_LENGTH + grow
+    w0, w1 = (_TONGUE_NECK + slope * x + side for x in (x0, x1))
     return np.array([(seam + x0, y - w0), (seam + x1, y - w1), (seam + x1, y + w1), (seam + x0, y + w0)])
 
 
 def _piece_range(L, i):
-    lo = -L["ol"] / 2 if i == 0 else L["seams"][i - 1] + SEAM_GAP
-    hi = L["ol"] / 2 if i == L["pieces"] - 1 else L["seams"][i] - SEAM_GAP
+    lo = -L["ol"] / 2 if i == 0 else L["seams"][i - 1] + _SEAM_GAP
+    hi = L["ol"] / 2 if i == L["pieces"] - 1 else L["seams"][i] - _SEAM_GAP
     return lo, hi
 
 
@@ -498,7 +455,7 @@ def _box_piece(L, i, name):
         s.cut(prism_box(end - t - 1, end + 1, -ew / 2, ew / 2), z_exit, h)
     if p["vents"]:
         z0, z1 = f + 6, h - L["lip"] - 6
-        rows = max(1, int(math.ceil((z1 - z0) / (VENT_MAX_HEIGHT + 6))))
+        rows = max(1, int(math.ceil((z1 - z0) / (_VENT_MAX_HEIGHT + 6))))
         slot_h = (z1 - z0 - 6 * (rows - 1)) / rows
         for row in range(rows):
             a = z0 + row * (slot_h + 6)
@@ -511,7 +468,7 @@ def _box_piece(L, i, name):
                     b = min(a + slot_h, z_exit - 5) if near else a + slot_h
                     if b - a >= 5:
                         y0, y1 = sorted((sign * (back + 1), sign * (back - t - 1)))
-                        s.cut(prism_box(x - VENT_WIDTH / 2, x + VENT_WIDTH / 2, y0, y1), a, b)
+                        s.cut(prism_box(x - _VENT_WIDTH / 2, x + _VENT_WIDTH / 2, y0, y1), a, b)
     _trim_piece(s, L, i, h)
     top = h - L["lip"] - 0.5
     yi = L["iw"] / 2
@@ -520,11 +477,11 @@ def _box_piece(L, i, name):
         if not 0 <= k < len(L["seams"]):
             continue
         seam = L["seams"][k]
-        a, b = (seam - PILLAR_HALF, hi) if k == i else (lo, seam + PILLAR_HALF)
+        a, b = (seam - _PILLAR_HALF, hi) if k == i else (lo, seam + _PILLAR_HALF)
         for sign in (-1, 1):
-            y0, y1 = sorted((sign * (yi - PILLAR_DEPTH), sign * (yi + t / 2)))
+            y0, y1 = sorted((sign * (yi - _PILLAR_DEPTH), sign * (yi + t / 2)))
             s.add(prism_box(a, b, y0, y1), 0.0, top)
-            axis = sign * (yi - PILLAR_AXIS)
+            axis = sign * (yi - _PILLAR_AXIS)
             if k == i:
                 s.add(_dovetail(seam, axis, 0.0), 0.0, top)
             else:
@@ -538,20 +495,20 @@ def _lid_piece(L, i, name):
     p = L["p"]
     t, c, plate = p["wall"], p["clearance"], p["floor"]
     lo, hi = _piece_range(L, i)
-    top = plate + LID_LIP
+    top = plate + _LID_LIP
     s = PrismStack()
     s.add(prism_rounded(L["ol"], L["ow"], L["corner"]), 0.0, top)
     s.cut(prism_box(-L["ol"], L["ol"], -L["ow"], L["ow"]), plate, top)
     r = max(L["corner"] - t - c, 0.0)
     lw, ld = L["il"] - 2 * c, L["iw"] - 2 * c
     s.add(prism_rounded(lw, ld, r), plate, top)
-    s.cut(prism_rounded(lw - 2 * LID_LIP_WALL, ld - 2 * LID_LIP_WALL, max(r - LID_LIP_WALL, 0.0)), plate, top)
-    y = ld / 2 - LID_LIP_WALL - 8
+    s.cut(prism_rounded(lw - 2 * _LID_LIP_WALL, ld - 2 * _LID_LIP_WALL, max(r - _LID_LIP_WALL, 0.0)), plate, top)
+    y = ld / 2 - _LID_LIP_WALL - 8
     if p["vents"] and y > 6:
         for x in _vent_slots(L):
             if lo + 4 < x < hi - 4:
                 for a, b in ((-y, -2.5), (2.5, y)):
-                    s.cut(prism_box(x - VENT_WIDTH / 2, x + VENT_WIDTH / 2, a, b), 0.0, plate)
+                    s.cut(prism_box(x - _VENT_WIDTH / 2, x + _VENT_WIDTH / 2, a, b), 0.0, plate)
     _trim_piece(s, L, i, top)
     return s.mesh(name)
 
@@ -559,43 +516,40 @@ def _lid_piece(L, i, name):
 def _build_power_box(p):
     L = power_box_layout(p)
     n = L["pieces"]
-    parts = []
-    for i in range(n):
-        suffix = f"_{i + 1}" if n > 1 else ""
-        parts.append(_part(_box_piece(L, i, f"power_box{suffix}"), f"Power_Strip_Box{suffix}"))
-    if p["lid"]:
-        for i in range(n):
-            suffix = f"_{i + 1}" if n > 1 else ""
-            parts.append(_part(_lid_piece(L, i, f"power_lid{suffix}"),
-                               f"Power_Strip_Lid{suffix}", (0.0, 0.0, L["h"] + p["floor"]), True))
-    return parts
-
-
-def _builder(fields, check, make):
-    def build(raw=None):
-        problems = check(raw)["errors"]
-        if problems:
-            raise ValueError("\n".join(problems))
-        return make(_values(fields, raw))
-
-    return build
+    label = (lambda text, i: f"{text} {i + 1}") if n > 1 else (lambda text, i: text)
+    items = [fp_item(label("Power strip box", i), _box_piece(L, i, "power_box"), assembled=fp_pose())
+             for i in range(n)]
+    if p["lid"]:  # printed upside down
+        closed = fp_pose(rx=180, move=(0, 0, L["h"] + p["floor"]))
+        items += [fp_item(label("Lid", i), _lid_piece(L, i, "power_lid"), assembled=closed, color="#d9954a")
+                  for i in range(n)]
+    strip = PrismStack()
+    strip.add(prism_rounded(p["strip_length"], p["strip_width"], 6), 0.0, p["strip_height"])
+    items.append(fp_item("Power strip", strip.mesh("strip"), assembled=fp_pose(move=(0, 0, p["floor"] + 0.05)),
+                         reference=True))
+    return items
 
 
 DESK_PARTS = [
     {"id": "pen_cup", "family": DESK_FAMILY, "name": "Pen cup",
      "hint": "A cup for pens and tools, with dividers and an optional front tray.",
-     "fields": PEN_CUP_FIELDS, "check": check_pen_cup,
-     "build": _builder(PEN_CUP_FIELDS, check_pen_cup, _build_pen_cup)},
+     "icon": '<path d="M11 18h26l-3 24H14zM17 18V6h4v12M25 18l5-13 4 2-4 11"/>',
+     "fields": PEN_CUP_FIELDS, "check": check_pen_cup, "build": _build_pen_cup,
+     "presets": [
+         {"name": "Pen cup", "params": {}},
+         {"name": "Round cup", "params": {"shape": "round", "cols": 1, "rows": 1}},
+         {"name": "Desk caddy", "params": {"width": 120, "cols": 3, "rows": 2, "tray_depth": 40}},
+     ]},
     {"id": "cable_clip", "family": DESK_FAMILY, "name": "Cable clips",
      "hint": "A row of snap-in clips to tape or screw to a desk or wall.",
-     "fields": CABLE_CLIP_FIELDS, "check": check_cable_clip,
-     "build": _builder(CABLE_CLIP_FIELDS, check_cable_clip, _build_cable_clip)},
+     "icon": '<path d="M4 38h40v5H4zM16 38a9 9 0 0 1-3-15M20 23a9 9 0 0 1-3 15M34 38a9 9 0 0 1-3-15M38 23a9 9 0 0 1-3 15"/>',
+     "fields": CABLE_CLIP_FIELDS, "check": check_cable_clip, "build": _build_cable_clip, "slicer": _STRONG},
     {"id": "desk_edge", "family": DESK_FAMILY, "name": "Desk-edge cable holder",
      "hint": "Clamps onto the desk edge and keeps charging cables from falling behind it.",
-     "fields": DESK_EDGE_FIELDS, "check": check_desk_edge,
-     "build": _builder(DESK_EDGE_FIELDS, check_desk_edge, _build_desk_edge)},
+     "icon": '<path d="M6 12h38v6H18v14h26v6H12V18H6zM22 21h22v8H22z"/>',
+     "fields": DESK_EDGE_FIELDS, "check": check_desk_edge, "build": _build_desk_edge, "slicer": _STRONG},
     {"id": "power_box", "family": DESK_FAMILY, "name": "Power strip box",
      "hint": "Hides a power strip and its chargers, with cord openings, vents and a lid.",
-     "fields": POWER_BOX_FIELDS, "check": check_power_box,
-     "build": _builder(POWER_BOX_FIELDS, check_power_box, _build_power_box)},
+     "icon": '<path d="M4 12h40v5H4zM6 17h36v22H6zM13 22v12M20 22v12M27 22v12M34 22v12"/>',
+     "fields": POWER_BOX_FIELDS, "check": check_power_box, "build": _build_power_box},
 ]

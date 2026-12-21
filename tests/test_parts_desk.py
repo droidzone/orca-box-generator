@@ -8,21 +8,40 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import numpy as np
 
 from box_studio.mesh_generator import topology_report
-from box_studio.parts_desk import (
-    DESK_PARTS,
-    LID_LIP,
-    SEAM_GAP,
-    assembled_vertices,
-    power_box_layout,
-)
+from box_studio.parts_controller import fp_run_check
+from box_studio.parts_core import fp_normalize, fp_pose
+from box_studio.parts_desk import DESK_PARTS, power_box_layout
 from box_studio.prism_mesh import PrismStack, prism_box, prism_circle
 
 PARTS = {d["id"]: d for d in DESK_PARTS}
+LID_LIP = 6.0
 
 
-def section(part, z):
-    """Filled test of the assembled part at height z: returns inside(x, y) by ray casting."""
-    v = assembled_vertices(part)
+def check(part_id, **params):
+    return fp_run_check(PARTS[part_id], fp_normalize(PARTS[part_id], params))
+
+
+def layout(**params):
+    return power_box_layout(fp_normalize(PARTS["power_box"], params))
+
+
+def fact_mm(facts, label):
+    value = dict(map(tuple, facts))[label]
+    return [float(x) for x in value.removesuffix(" mm").split(" × ")]
+
+
+def assembled_vertices(item):
+    pose = item["assembled"] if item["assembled"] is not None else fp_pose()
+    return np.asarray(item["mesh"].vertices, float) @ pose[:3, :3].T + pose[:3, 3]
+
+
+def print_vertices(item):
+    return np.asarray(item["mesh"].vertices, float)
+
+
+def section(part, z, vertices=assembled_vertices):
+    """Filled test of the part at height z: returns inside(x, y) by ray casting."""
+    v = vertices(part)
     tri = v[part["mesh"].triangles]
 
     def inside(x, y):
@@ -67,9 +86,10 @@ class PrismMeshTests(unittest.TestCase):
 
 class DeskPartTests(unittest.TestCase):
     def build(self, part_id, **params):
-        report = PARTS[part_id]["check"](params)
+        report = check(part_id, **params)
         self.assertEqual(report["errors"], [])
-        parts = PARTS[part_id]["build"](params)
+        items = PARTS[part_id]["build"](fp_normalize(PARTS[part_id], params))
+        parts = [x for x in items if not x["reference"]]
         for part in parts:
             with self.subTest(part=part["name"], params=params):
                 r = topology_report(part["mesh"])
@@ -77,30 +97,14 @@ class DeskPartTests(unittest.TestCase):
                 self.assertEqual(r["components"], 1)
                 self.assertLess(r["triangles"], 60000)
                 self.assertAlmostEqual(part["mesh"].bounds_mm["min"][2], 0.0, places=5)
-        return parts, report["report"]
-
-    def test_fields_are_complete_and_defaults_are_valid(self):
-        for d in DESK_PARTS:
-            keys = [f["key"] for f in d["fields"]]
-            self.assertEqual(len(keys), len(set(keys)))
-            for f in d["fields"]:
-                if f["type"] == "number":
-                    self.assertTrue(f["min"] <= f["default"] <= f["max"], f["key"])
-                if f["type"] == "select":
-                    self.assertIn(f["default"], [o["value"] for o in f["options"]])
-                self.assertTrue(set(f.get("show_if", {})) <= set(keys))
-            self.build(d["id"])
-
-    def test_bad_values_fall_back_or_clamp(self):
-        parts, report = self.build("pen_cup", width="abc", height=float("nan"), shape="star")
-        self.assertEqual(report["outer_mm"], [80.0, 80.0, 100.0])
+        return parts, report["facts"]
 
     def test_pen_cup_variants(self):
         for params in ({"shape": "round", "cols": 1, "rows": 1}, {"shape": "hex", "cols": 3},
                        {"tray_depth": 40}, {"tray_depth": 40, "corner": 0}, {"corner": 40, "tray_depth": 30}):
-            parts, report = self.build("pen_cup", **params)
+            parts, facts = self.build("pen_cup", **params)
             size = parts[0]["mesh"].bounds_mm["size"]
-            self.assertTrue(np.allclose(size, report["outer_mm"], atol=0.02), (size, report))
+            self.assertTrue(np.allclose(size, fact_mm(facts, "Overall size"), atol=0.06), (size, facts))
 
     def test_pen_cup_front_tray_is_open_and_separate_from_the_cup(self):
         parts, _ = self.build("pen_cup", tray_depth=40, cols=1, rows=1)
@@ -111,45 +115,45 @@ class DeskPartTests(unittest.TestCase):
         self.assertFalse(section(parts[0], 30.0)(0, -79))
 
     def test_pen_cup_rejects_tiny_compartments(self):
-        self.assertTrue(PARTS["pen_cup"]["check"]({"width": 40, "cols": 6})["errors"])
-        with self.assertRaises(ValueError):
-            PARTS["pen_cup"]["build"]({"width": 40, "cols": 6})
+        self.assertTrue(check("pen_cup", width=40, cols=6)["errors"])
 
     def test_cable_clip_holds_the_cable(self):
-        parts, report = self.build("cable_clip", count=1, cable=6, clearance=0.4, opening=70)
-        at = section(parts[0], 6.0)
+        parts, facts = self.build("cable_clip", count=1, cable=6, clearance=0.4, opening=70)
+        at = section(parts[0], 6.0, print_vertices)
         axis = 2.4 + 3.2
         for angle in range(0, 360, 15):
             self.assertFalse(at(2.95 * math.cos(math.radians(angle)), axis + 2.95 * math.sin(math.radians(angle))))
-        self.assertAlmostEqual(report["slot_mm"], 4.2)
+        self.assertEqual(fact_mm(facts, "Slot width"), [4.2])
         # Just above the cable's middle the mouth is narrower than the cable.
         self.assertTrue(at(2.4, axis + 2.9))
         self.assertFalse(at(1.9, axis + 2.9))
 
     def test_cable_clips_touching_and_with_screws(self):
         for params in ({"gap": 0}, {"gap": 0, "mount": "screw", "cable": 8}, {"count": 12, "gap": 0.5}):
-            parts, report = self.build("cable_clip", **params)
-            size = parts[0]["mesh"].bounds_mm["size"]
-            self.assertTrue(np.allclose([size[0], size[2], size[1]], report["outer_mm"], atol=0.05))
-        self.assertTrue(PARTS["cable_clip"]["check"]({"mount": "screw", "length": 6})["errors"])
+            parts, facts = self.build("cable_clip", **params)
+            v = assembled_vertices(parts[0])
+            self.assertTrue(np.allclose(np.ptp(v, axis=0), fact_mm(facts, "Overall size"), atol=0.06))
+            self.assertAlmostEqual(v[:, 2].min(), 0.0, places=4)  # stands on its base
+        self.assertTrue(check("cable_clip", mount="screw", length=6)["errors"])
 
     def test_desk_edge_fits_the_desk_and_the_cables(self):
         parts, _ = self.build("desk_edge", desk=25, count=2, spacing=16, cable=5, grip=0.8)
         # On its side the desk occupies y 0..25; the lower jaw rises by the squeeze at its tip.
-        at = section(parts[0], 1.0)
+        at = section(parts[0], 1.0, print_vertices)
         self.assertFalse(at(1, 24.9))
         self.assertTrue(at(29.5, 0.7))
         self.assertFalse(at(29.5, 0.9))
         cable_x = -4 - 1.0 - 2.7
         for z in (4 + 2.7, 4 + 2.7 + 16):
-            self.assertFalse(section(parts[0], z)(cable_x, 27))
-        self.assertTrue(section(parts[0], 4 + 2.7 + 8)(cable_x, 27))
-        self.assertTrue(PARTS["desk_edge"]["check"]({"spacing": 6, "cable": 6})["errors"])
+            self.assertFalse(section(parts[0], z, print_vertices)(cable_x, 27))
+        self.assertTrue(section(parts[0], 4 + 2.7 + 8, print_vertices)(cable_x, 27))
+        self.assertTrue(check("desk_edge", spacing=6, cable=6)["errors"])
 
     def test_power_box_splits_to_fit_the_printer(self):
         for bed, pieces in ((250, 2), (150, 3), (1000, 1)):
-            parts, report = self.build("power_box", bed=bed)
-            self.assertEqual(report["pieces"], pieces)
+            parts, facts = self.build("power_box", bed=bed)
+            self.assertEqual(layout(bed=bed)["pieces"], pieces)
+            self.assertEqual(dict(map(tuple, facts)).get("Box pieces", "1"), str(pieces))
             self.assertEqual(len(parts), 2 * pieces)
             for part in parts:
                 self.assertLessEqual(part["mesh"].bounds_mm["size"][0], bed)
@@ -158,7 +162,7 @@ class DeskPartTests(unittest.TestCase):
         clearance = 0.25
         parts, _ = self.build("power_box", clearance=clearance)
         left, right = (section(p, 30.0) for p in parts[:2])
-        L = power_box_layout({})
+        L = layout()
         axis = L["iw"] / 2 - 3.7
         self.assertTrue(left(3.5, axis))
         self.assertFalse(right(3.5, axis))
@@ -169,12 +173,11 @@ class DeskPartTests(unittest.TestCase):
                 self.assertFalse(left(x, y) and right(x, y), (x, y))
         # The tongue is wider at its tip, so the halves cannot pull apart sideways.
         self.assertTrue(left(3.9, axis + 2.5) and right(0.3, axis + 2.5))
-        self.assertGreater(SEAM_GAP, 0)
 
     def test_power_box_lid_sits_on_the_rim_inside_the_walls(self):
         parts, _ = self.build("power_box", bed=1000)
         box, lid = parts
-        L = power_box_layout({"bed": 1000})
+        L = layout(bed=1000)
         v = assembled_vertices(lid)
         self.assertAlmostEqual(v[:, 2].min(), L["h"] - LID_LIP, places=4)
         self.assertAlmostEqual(v[:, 2].max(), L["h"] + 2.4, places=4)
@@ -182,11 +185,20 @@ class DeskPartTests(unittest.TestCase):
         self.assertAlmostEqual(np.abs(in_lip[:, 1]).max(), L["iw"] / 2 - 0.25, places=4)
 
     def test_power_box_limits(self):
-        check = PARTS["power_box"]["check"]
-        self.assertTrue(check({"ends": "none", "back_exits": 0})["errors"])
-        self.assertTrue(check({"back_exits": 8, "exit_width": 60})["errors"])
-        self.assertTrue(check({"exit_depth": 10})["errors"])
-        self.assertTrue(any("overheat" in w for w in check({"vents": False})["warnings"]))
+        self.assertTrue(check("power_box", ends="none", back_exits=0)["errors"])
+        self.assertTrue(check("power_box", back_exits=8, exit_width=60)["errors"])
+        self.assertTrue(check("power_box", exit_depth=10)["errors"])
+        self.assertTrue(any("overheat" in w for w in check("power_box", vents=False)["warnings"]))
+
+    def test_power_strip_fits_in_the_box(self):
+        for bed in (250, 1000):
+            params = fp_normalize(PARTS["power_box"], {"bed": bed, "side_room": 2, "end_room": 2})
+            items = PARTS["power_box"]["build"](params)
+            strip = next(x for x in items if x["reference"])
+            z = params["floor"] + 5
+            solids = [section(x, z) for x in items if not x["reference"] and "Lid" not in x["name"]]
+            for x, y in assembled_vertices(strip)[:, :2]:
+                self.assertFalse(any(s(x, y) for s in solids), (bed, x, y))
 
 
 if __name__ == "__main__":
