@@ -26,6 +26,7 @@ from box_studio.drawer_system import (  # noqa: E402
     FRONT_GAP,
     MIN_ENGAGED_FRACTION,
     REAR_GAP,
+    STACK_RAIL_HEIGHT,
     drawer_layout,
     drawer_geometry_params,
     drawer_system_active,
@@ -91,7 +92,10 @@ class DrawerParameterTests(unittest.TestCase):
                                      "running_clearance": "x", "rows": 7})
         self.assertTrue(d["enabled"])
         self.assertEqual(d["rail_engagement"], 4.0)
-        self.assertEqual(d["handle"], "recessed")
+        self.assertEqual(d["handle"], "pull")  # a pull tab you can grip is the default
+        self.assertTrue(d["stackable"])
+        self.assertFalse(normalize_drawer_system({"stackable": False})["stackable"])
+        self.assertEqual(normalize_drawer_system({"pull_projection": 99})["pull_projection"], 20.0)
         self.assertEqual(d["rows"], 6)
         self.assertEqual(set(d), set(DEFAULT_DRAWER_SYSTEM))
 
@@ -154,7 +158,7 @@ class DrawerLayoutTests(unittest.TestCase):
         self.assertIn("Drawer 1: the rail height must be at least twice the engagement plus 1 mm.",
                       validate_drawer_system(design(rail_engagement=3, rail_height=6)))
         self.assertIn("Drawer 1: the finger pull is deeper than the front panel allows; make the front thicker or the pull shallower.",
-                      validate_drawer_system(design(front_thickness=3, handle_depth=3)))
+                      validate_drawer_system(design(handle="recessed", front_thickness=3, handle_depth=3)))
         self.assertIn("Drawer 1: running clearance below 0.15 mm will bind on most FDM printers.",
                       validate_drawer_system(design(clearance_profile="custom", running_clearance=0.12)))
         with self.assertRaises(ValueError):
@@ -253,7 +257,7 @@ class DrawerMechanicsTests(unittest.TestCase):
 
 class DrawerHandleTests(unittest.TestCase):
     def test_recessed_pull_is_cut_into_the_front(self):
-        p = design()
+        p = design(handle="recessed")
         L = drawer_layout(p)
         _, body_f = parts(p)["drawer_01_body"]
         hd, dr = L["handle"], L["drawer"]
@@ -273,6 +277,110 @@ class DrawerHandleTests(unittest.TestCase):
             self.assertEqual(field(probe)[0] > 0, handle == "notch", handle)
 
 
+class DrawerPullTabTests(unittest.TestCase):
+    def test_pull_tab_stands_out_and_prints_without_support(self):
+        p = design()
+        L = drawer_layout(p)
+        hd, dr = L["handle"], L["drawer"]
+        self.assertEqual(hd["type"], "pull")
+        mesh, body_f = parts(p)["drawer_01_body"]
+        yf, top, proj = dr["y_panel_front"], hd["top"], hd["projection"]
+        self.assertGreater(proj, 5.0)
+        # Solid near the tip, air under the 45-degree underside (finger room).
+        self.assertLess(body_f(np.array([[0.0, yf - proj + 0.5, top - 0.5]]))[0], 0)
+        self.assertGreater(body_f(np.array([[0.0, yf - proj + 0.5, top - hd["height"] + 1.0]]))[0], 0)
+        self.assertAlmostEqual(float(mesh.vertices[:, 1].min()), yf - proj, delta=0.05)
+        # Drawer printed on its floor: no face of the tab points down by more than 45 degrees.
+        v, t = np.asarray(mesh.vertices, float), np.asarray(mesh.triangles)
+        n = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
+        n /= np.linalg.norm(n, axis=1, keepdims=True)
+        area = np.linalg.norm(np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]), axis=1) / 2
+        tab = v[t].max(axis=1)[:, 1] < yf - 0.2
+        self.assertGreater(area[tab].sum(), 100)
+        # Only mesher specks where the rounded ends meet the slope (< 1 mm^2).
+        self.assertLess(float(area[tab & (n[:, 2] < -0.75)].sum()), 1.0)
+
+    def test_short_fronts_keep_a_printable_tip(self):
+        p = design(handle_height=6, pull_projection=15)
+        hd = drawer_layout(p)["handle"]
+        self.assertLessEqual(hd["projection"], hd["height"] - 2.0 + 1e-9)
+
+
+class DrawerStackingTests(unittest.TestCase):
+    """Cabinets stack: the rails on top of one slide into the grooves under the next."""
+
+    def setUp(self):
+        self.p = design()
+        self.L = drawer_layout(self.p)
+        self.mesh, self.field = parts(self.p)["drawer_cabinet"]
+        self.H = self.p["height_z"]
+
+    def upper(self, dx=0.0, dy=0.0, dz=0.0):
+        offset = np.array([dx, dy, self.H + dz])
+        return lambda v: self.field(v - offset)
+
+    def rail_vertices(self):
+        v = np.asarray(self.mesh.vertices, float)
+        return v[v[:, 2] > self.H + 0.05]
+
+    def test_rails_on_top_and_grooves_underneath(self):
+        st = self.L["stack"]
+        self.assertEqual(len(st["rails_x"]), 2)
+        for xr in st["rails_x"]:
+            self.assertLess(self.field(np.array([[xr, 0.0, self.H + 1.0]]))[0], 0)  # rail
+            self.assertGreater(self.field(np.array([[xr, 0.0, 1.0]]))[0], 0)  # groove
+        self.assertAlmostEqual(float(self.mesh.vertices[:, 2].max()), self.H + STACK_RAIL_HEIGHT, delta=0.05)
+        self.assertGreaterEqual(self.L["cabinet"]["floor"], st["groove_depth"] + 1.2 - 1e-9)
+
+    def test_a_stacked_cabinet_fits_with_clearance(self):
+        rails = self.rail_vertices()
+        gap = self.L["stack"]["clearance"] / math.sqrt(2)
+        self.assertGreater(float(self.upper()(rails).min()), gap - TOL)
+
+    def test_the_joint_locks_sideways_upward_and_at_the_front(self):
+        rails = self.rail_vertices()
+        c = self.L["stack"]["clearance"]
+        # Pushed back against the groove ends, it cannot move sideways, lift
+        # off or go further back.
+        for shift in ({"dx": 2 * c + 0.3}, {"dx": -(2 * c + 0.3)}, {"dz": c + 0.5}, {"dy": c + 0.3}):
+            self.assertLess(float(self.upper(**shift)(rails).min()), 0, shift)
+        # Sliding forward along the rails is how it comes off (and goes on).
+        self.assertGreater(float(self.upper(dy=-20.0)(rails).min()), 0)
+
+    def test_fronts_line_up_when_stacked(self):
+        st = self.L["stack"]
+        self.assertAlmostEqual(st["rail_front"] - st["groove_front"], st["clearance"])
+
+    def test_cabinet_prints_on_its_back_without_overhangs(self):
+        items = dict(collect_target_meshes(self.p))
+        mesh = items["Drawer_Cabinet"]
+        v, t = np.asarray(mesh.vertices, float), np.asarray(mesh.triangles)
+        n = np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]])
+        n /= np.linalg.norm(n, axis=1, keepdims=True)
+        area = np.linalg.norm(np.cross(v[t[:, 1]] - v[t[:, 0]], v[t[:, 2]] - v[t[:, 0]]), axis=1) / 2
+        # Downward faces off the bed: only the 0.3 mm steps at the groove ends
+        # (plus the back fillets' first millimetres, which start on the bed).
+        down = (n[:, 2] < -0.75) & (v[t].min(axis=1)[:, 2] > 4.0)
+        st = self.L["stack"]
+        allowance = len(st["rails_x"]) * (st["base"] + 2 * (st["clearance"] + st["groove_depth"])) * 0.3 + 3.0
+        self.assertLess(float(area[down].sum()), allowance)
+
+    def test_every_part_exports_cleanly(self):
+        for name, (box, drawer) in CONFIGS.items():
+            for part, mesh in collect_target_meshes(design(box, **drawer)):
+                with tempfile.TemporaryDirectory() as folder:
+                    write_binary_stl(Path(folder) / "p.stl", mesh)  # raises on float32 slivers
+                self.assertTrue(topology_report(mesh)["closed"], (name, part))
+
+    def test_stacking_can_be_switched_off(self):
+        p = design(stackable=False)
+        L = drawer_layout(p)
+        self.assertIsNone(L["stack"])
+        self.assertEqual(L["cabinet"]["floor"], p["floor_thickness"])
+        field, bounds, _ = G.cabinet_field(p)
+        self.assertGreater(field(np.array([[self.L["stack"]["rails_x"][0], 0.0, p["height_z"] + 1.0]]))[0], 0)
+
+
 class DrawerExportTests(unittest.TestCase):
     def test_collects_named_parts_in_print_poses(self):
         items = collect_target_meshes(design())
@@ -282,7 +390,9 @@ class DrawerExportTests(unittest.TestCase):
         cabinet = dict(items)["Drawer_Cabinet"]
         self.assertAlmostEqual(cabinet.bounds_mm["size"][2], 80.0, places=2)  # on its back
         assembled = collect_target_meshes(design(), assembled=True)
-        self.assertAlmostEqual(dict(assembled)["Drawer_Cabinet"].bounds_mm["size"][2], 40.0, places=2)
+        # Assembled: the box height plus the stacking rails on top.
+        self.assertAlmostEqual(dict(assembled)["Drawer_Cabinet"].bounds_mm["size"][2],
+                               40.0 + STACK_RAIL_HEIGHT, places=2)
         no_keys = collect_target_meshes(design(front_stop="none"))
         self.assertEqual([n for n, _ in no_keys], ["Drawer_Cabinet", "Drawer_01_Body"])
 
