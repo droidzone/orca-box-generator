@@ -478,9 +478,6 @@
     "msg::Trays {first} and {second} collide; separate their heights.": "Přihrádky {first} a {second} kolidují; oddělte jejich výšky.",
     "msg::Tray {first} cannot be lifted past the supports of tray {second}; make it narrower.": "Přihrádku {first} nelze vyjmout kolem podpěr přihrádky {second}; zužte ji.",
     "msg::Editable CAD export does not include internal trays yet; export STL or 3MF.": "Upravitelný export CAD zatím nezahrnuje vnitřní přihrádky; exportujte STL nebo 3MF.",
-    "ui:drawers::Internal organization": "Vnitřní uspořádání",
-    "ui:drawers::Drawer System": "Systém zásuvek",
-    "ui:drawers::Turns the box into a drawer cabinet with a sliding drawer on captive 45° rails, a rear stop, removable stop keys and an integrated finger pull. Use the opening slider to slide the drawer.": "Promění krabici ve skříňku se zásuvkou na zajištěných kolejnicích 45°, zadním dorazem, vyjímatelnými zarážkami a integrovaným úchytem. Posuvníkem otevření zásuvku vysunete.",
     "ui:drawers::Drawer layout": "Rozvržení zásuvek",
     "ui:drawers::Arrangement": "Uspořádání",
     "ui:drawers::Single drawer module": "Modul s jednou zásuvkou",
@@ -925,6 +922,18 @@
     "ui:threaded::Engraved": "Vyrytý",
     "ui:threaded::Text rotation": "Otočení textu",
     "msg::The cap text does not fit on the cap top.": "Text se nevejde na vršek víčka.",
-    "msg::Raised cap text sits on the print bed when the cap prints top-down; engrave it instead.": "Vystouplý text leží při tisku víčka vzhůru nohama na podložce; použijte vyrytý text."
+    "msg::Raised cap text sits on the print bed when the cap prints top-down; engrave it instead.": "Vystouplý text leží při tisku víčka vzhůru nohama na podložce; použijte vyrytý text.",
+    "ui:drawers::Drawers": "Šuplíky",
+    "ui:drawers::Drawer cabinet": "Skříňka se šuplíky",
+    "ui:drawers::Drawers slide on captive 45° rails with a rear stop, removable stop keys and an integrated finger pull. The cabinet's outer size is under Construction; choose another style there to go back to a box.": "Šuplíky jezdí po zajištěných kolejnicích 45° se zadním dorazem, vyjímatelnými zarážkami a integrovaným úchytem pro prst. Vnější rozměr skříňky je v části Konstrukce; pro návrat ke krabičce tam zvolte jiný styl.",
+    "ui:drawers::1 drawer": "1 šuplík",
+    "ui:drawers::{n} drawers": "Šuplíků: {n}",
+    "ui:drawers::Single drawer": "Jeden šuplík",
+    "ui:drawers::Two stacked drawers": "Dva šuplíky nad sebou",
+    "ui:drawers::Three-drawer tower": "Věž se třemi šuplíky",
+    "ui:drawers::Two side by side": "Dva vedle sebe",
+    "ui:drawers::2 × 2 cabinet": "Skříňka 2 × 2",
+    "ui:drawers::Two small over one wide": "Dva malé nad jedním širokým",
+    "ui:drawers::3 × 3 parts organiser": "Organizér na součástky 3 × 3"
   }
 }

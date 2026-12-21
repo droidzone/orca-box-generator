@@ -7,7 +7,7 @@ import copy, ctypes, json, locale, os, re, sys, threading, time, types, base64, 
 from pathlib import Path
 from typing import Any, Callable
 from .schema import DEFAULT_PARAMS, normalize_params, validate_params
-from .drawer_system import drawer_layout, drawer_system_active
+from .drawer_system import drawer_gallery, drawer_layout, drawer_system_active
 from .drawer_system import mechanical_report as drawer_mechanical_report
 from .mesh_generator import (
     collect_target_meshes,
@@ -1352,6 +1352,7 @@ class BoxStudioController:
             "user_presets": load_user_presets(
                 self.get_presets_dir() / "user_presets.json"
             ),
+            "drawer_gallery": drawer_gallery(normalize_params),
             "host": ctx,
             "mode": mode,
             "lang": ctx["lang"],
