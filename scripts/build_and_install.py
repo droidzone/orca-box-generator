@@ -71,6 +71,7 @@ MODULE_ORDER: list[str] = [
     "typography_fonts.py",
     "typography_geometry.py",
     "typography_surface.py",
+    "typography_shapes.py",
     "typography.py",
     "threaded_ui.py",
     "studio_ui.py",
@@ -79,7 +80,7 @@ MODULE_ORDER: list[str] = [
     "plugin_main.py",
 ]
 
-DEFAULT_PLUGIN_VERSION = "1.4.12"
+DEFAULT_PLUGIN_VERSION = "1.4.13"
 PLUGIN_VERSION = (
     os.environ.get("ORCA_PLUGIN_VERSION", "").strip().lstrip("v")
     or DEFAULT_PLUGIN_VERSION
