@@ -64,6 +64,20 @@ DEFAULT_TEXT_OBJECT = {
     # around a cylinder or follows the surface (typography_surface).
     "anchor": None,
     "anchor_normal": None,
+    # Shape objects (kind "shape", typography_shapes): one outline or a pattern.
+    "shape": "circle",
+    "shape_height": 8.0,
+    "corner": 1.0,
+    "star_points": 5,
+    "shape_rotation": 0.0,
+    "keep_aspect": True,
+    "contours": None,
+    "pattern": "single",
+    "area_width": 40.0,
+    "area_height": 30.0,
+    "area_shape": "rect",
+    "gap": 2.0,
+    "invert": False,
 }
 
 _REGISTRY: FontRegistry | None = None
@@ -108,7 +122,7 @@ def normalize_design_objects(raw: Any) -> list[dict[str, Any]]:
             oid += "x"
         seen.add(oid)
         o["id"] = oid
-        o["kind"] = "text"
+        o["kind"] = "shape" if item.get("kind") == "shape" else "text"
         o["name"] = str(o["name"])[:80]
         o["visible"] = o["visible"] is not False
         o["separate"] = o["separate"] is not False
@@ -152,12 +166,66 @@ def normalize_design_objects(raw: Any) -> list[dict[str, Any]]:
         else:
             o["anchor"] = None
             o["anchor_normal"] = None
+        _normalize_shape(o)
         out.append(o)
     return out
 
 
+def _normalize_shape(o):
+    from .typography_shapes import AREA_SHAPES, PATTERNS, SHAPES, normalize_contours
+
+    if o["kind"] != "shape":
+        for key in ("contours",):
+            o[key] = None
+        return
+    o["shape"] = o["shape"] if o["shape"] in SHAPES else "circle"
+    if o["size_unit"] != "mm":
+        o["size_unit"] = "mm"
+        o["size"] = _num(o["size"], 8.0, 0.5, 200.0)
+    o["size"] = _num(o["size"], 8.0, 0.5, 200.0)
+    o["shape_height"] = _num(o["shape_height"], o["size"], 0.5, 200.0)
+    o["corner"] = _num(o["corner"], 1.0, 0.0, 100.0)
+    o["star_points"] = int(_num(o["star_points"], 5, 3, 24))
+    o["shape_rotation"] = _num(o["shape_rotation"], 0.0, -360.0, 360.0)
+    o["keep_aspect"] = o["keep_aspect"] is not False
+    o["contours"] = normalize_contours(o["contours"]) if o["shape"] == "custom" else None
+    if o["shape"] == "custom" and not o["contours"]:
+        o["shape"] = "circle"
+    o["pattern"] = o["pattern"] if o["pattern"] in PATTERNS else "single"
+    o["area_width"] = _num(o["area_width"], 40.0, 1.0, 400.0)
+    o["area_height"] = _num(o["area_height"], 30.0, 1.0, 400.0)
+    o["area_shape"] = o["area_shape"] if o["area_shape"] in AREA_SHAPES else "rect"
+    o["gap"] = _num(o["gap"], 2.0, 0.2, 100.0)
+    o["invert"] = o["invert"] is True
+
+
+def shape_object(contours, name="", size_mm=20.0, **fields):
+    """A design object for outlines from an importer or the symbol set.
+
+    ``contours``: closed loops in mm (see typography_shapes for the format).
+    Pass part/normal/u/v/anchor/operation etc. in ``fields``.
+    """
+    from .typography_shapes import normalize_contours
+
+    loops = normalize_contours(contours)
+    if not loops:
+        raise ArtworkError("empty", "Nothing to place: the shape has no outline.")
+    pts = np.vstack([np.asarray(l, dtype=float) for l in loops])
+    span = pts.max(axis=0) - pts.min(axis=0)
+    width = float(size_mm)
+    height = float(size_mm) * float(span[1]) / max(float(span[0]), 1e-6)
+    raw = {"kind": "shape", "shape": "custom", "contours": loops, "name": str(name)[:80],
+           "size": width, "shape_height": height, "keep_aspect": True}
+    raw.update(fields)
+    return normalize_design_objects([raw])[0]
+
+
+def _drawable(o):
+    return o["kind"] == "shape" or bool(o["text"].strip())
+
+
 def objects_for_part(objects, part):
-    return [o for o in objects if o["part"] == part and o["visible"] and o["text"].strip()]
+    return [o for o in objects if o["part"] == part and o["visible"] and _drawable(o)]
 
 
 def objects_key(objects) -> str:
@@ -258,6 +326,24 @@ def layout_text(obj: dict[str, Any], registry: FontRegistry | None = None,
                       (-half_w, -half_h, half_w, half_h))
 
 
+def layout_object(obj, registry=None):
+    """Text or shape outlines (mm, centred) for one design object."""
+    if obj.get("kind") == "shape":
+        from .typography_shapes import layout_shape
+
+        loops, box = layout_shape(obj)
+        return TextLayout(loops, [], "", box)
+    return layout_text(obj, registry)
+
+
+def object_label(o):
+    if o["name"]:
+        return o["name"]
+    if o.get("kind") == "shape":
+        return o["shape"].replace("_", " ").capitalize()
+    return o["text"].split("\n")[0]
+
+
 # ---------------------------------------------------------------------------
 # applying objects to a part mesh
 
@@ -284,15 +370,21 @@ class ObjectReport:
 
 
 def _outline_for_ui(artwork, limit=6000):
-    """Loops relative to the anchor, rounded, capped for transport."""
+    """Loops relative to the anchor, rounded, capped for transport.
+
+    The page uses them for the selection box and hit test, so a large pattern
+    keeps every loop, simplified (down to its bounding box) to fit the cap.
+    """
+    loops = [np.asarray(l) for l in artwork.loops if len(l)]
+    sizes = [min(len(l), 400) for l in loops]
+    boxes_only = sum(sizes) > limit
     out = []
-    total = 0
-    for loop in artwork.loops:
-        step = max(1, int(math.ceil(len(loop) / 400)))
-        pts = loop[::step]
-        total += len(pts)
-        if total > limit:
-            break
+    for loop, size in zip(loops, sizes):
+        if boxes_only:
+            lo, hi = loop.min(axis=0), loop.max(axis=0)
+            pts = [(lo[0], lo[1]), (hi[0], lo[1]), (hi[0], hi[1]), (lo[0], hi[1])]
+        else:
+            pts = loop[::max(1, int(math.ceil(len(loop) / size)))]
         out.append([[round(float(x), 3), round(float(y), 3)] for x, y in pts])
     return out
 
@@ -321,7 +413,7 @@ def apply_design_objects(mesh, part: str, objects: list[dict[str, Any]],
         report = ObjectReport(obj["id"])
         reports.append(report)
         try:
-            layout = layout_text(obj, registry)
+            layout = layout_object(obj, registry)
             if layout.missing:
                 report.warnings.append({"code": "missing_glyphs", "values": {"chars": "".join(layout.missing[:20])}})
             if not layout.loops:
@@ -485,10 +577,11 @@ def decorate_part(mesh, part, objects, line_width=0.42, registry=None, bed_norma
     for entry in inlays:
         o, v, t = entry[:3]
         piece = _mesh_data(v, t, part)
-        suffix = {"inlay": " inlay)", "engrave": " engraving)"}.get(o["operation"], " text)")
+        suffix = {"inlay": " inlay)", "engrave": " engraving)"}.get(
+            o["operation"], " shape)" if o.get("kind") == "shape" else " text)")
         if len(entry) > 3:
             piece.subtype = entry[3]  # "negative_part": cuts the part in the slicer
-        out.inlays.append(((o["name"] or o["text"].split("\n")[0])[:40] + " (" + label + suffix, piece, o))
+        out.inlays.append((object_label(o)[:40] + " (" + label + suffix, piece, o))
     out.overlays = [(o, _mesh_data(v, t, part)) for o, v, t in overlays]
     out.design_reports = [dict(r.as_dict(), part=part) for r in reports]
     vin = np.asarray(mesh.vertices, dtype=float)
