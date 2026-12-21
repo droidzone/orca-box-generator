@@ -75,6 +75,7 @@ def get_mounting_card_html() -> str:
 MOUNTING_CSS = """
 #card-mounting [data-mount-row][hidden] { display: none; }
 #mount-report { white-space: pre-line; }
+#card-mounting .helper-note:empty { display: none; }
 #card-mounting .mount-check { display: flex; flex-direction: row; align-items: center; justify-content: space-between; }
 #card-mounting .mount-check input { width: auto; margin: 0; }
 #mount-label-texts label { display: flex; align-items: center; gap: 8px; margin: 4px 0; }
