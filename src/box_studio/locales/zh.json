@@ -946,6 +946,11 @@
     "ui:threaded::Text relief": "文字凸起高度",
     "ui:threaded::Position around": "环向位置",
     "ui:threaded::Position up the side": "高度位置",
-    "msg::The body text does not fit on the container side here. Make it smaller or move it.": "侧面文字在此处放不下容器侧面。请缩小或移动它。"
+    "msg::The body text does not fit on the container side here. Make it smaller or move it.": "侧面文字在此处放不下容器侧面。请缩小或移动它。",
+    "ui:typography::Fonts added: {count}": "已添加字体：{count}",
+    "ui:typography::Adding fonts… {done} of {total}": "正在添加字体… {done}/{total}",
+    "ui:typography::No font files (TTF, OTF, TTC) were found there.": "那里没有找到字体文件（TTF、OTF、TTC）。",
+    "ui:typography::Add a font folder…": "添加字体文件夹…",
+    "ui:typography::To use fonts installed on this computer, add them here (for example your Fonts folder). OrcaSlicer does not let plugins read them directly.": "要使用本机已安装的字体，请在此添加（例如你的字体文件夹）。OrcaSlicer 不允许插件直接读取它们。"
   }
 }

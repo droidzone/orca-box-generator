@@ -946,6 +946,11 @@
     "ui:threaded::Text relief": "Reliéf textu",
     "ui:threaded::Position around": "Poloha po obvodu",
     "ui:threaded::Position up the side": "Poloha na výšku",
-    "msg::The body text does not fit on the container side here. Make it smaller or move it.": "Boční text se sem na stěnu nádoby nevejde. Zmenšete ho nebo ho posuňte."
+    "msg::The body text does not fit on the container side here. Make it smaller or move it.": "Boční text se sem na stěnu nádoby nevejde. Zmenšete ho nebo ho posuňte.",
+    "ui:typography::Fonts added: {count}": "Přidáno písem: {count}",
+    "ui:typography::Adding fonts… {done} of {total}": "Přidávám písma… {done} z {total}",
+    "ui:typography::No font files (TTF, OTF, TTC) were found there.": "Nebyly nalezeny žádné soubory písem (TTF, OTF, TTC).",
+    "ui:typography::Add a font folder…": "Přidat složku písem…",
+    "ui:typography::To use fonts installed on this computer, add them here (for example your Fonts folder). OrcaSlicer does not let plugins read them directly.": "Chcete-li použít písma nainstalovaná v tomto počítači, přidejte je zde (například složku Písma). OrcaSlicer nedovoluje pluginům číst je přímo."
   }
 }

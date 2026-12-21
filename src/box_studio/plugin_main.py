@@ -1083,7 +1083,11 @@ class BoxStudioController:
     def ensure_fonts(self):
         if not self._fonts_ready:
             self._fonts_ready = True
-            set_font_registry(FontRegistry(self.get_fonts_dir(), _resolve_storage_dir() / "font_index.json"))
+            # Never read the system font folders: OrcaSlicer's plugin sandbox asks
+            # permission for every file outside the plugin's storage, one dialog
+            # per font. Installed fonts come in through "Add fonts" instead.
+            set_font_registry(FontRegistry(self.get_fonts_dir(), _resolve_storage_dir() / "font_index.json",
+                                           scan_system=False))
         return font_registry()
 
     def get_presets_dir(self):
@@ -2006,20 +2010,32 @@ class BoxStudioController:
                 threading.Thread(target=previews, name="OrcaBoxStudio-FontPreview", daemon=True).start()
                 return
             if action == "import_font":
+                # One file per message. With "batch" (several files or a folder) each
+                # file only gets a small ack and the page asks for the list at the end.
+                batch = bool(msg.get("batch"))
                 name = os.path.basename(str(msg.get("name") or ""))[:120]
-                if not name.lower().endswith((".ttf", ".otf", ".ttc", ".otc")):
-                    raise ValueError("Choose a TTF, OTF or TTC font file.")
-                data = base64.b64decode(str(msg.get("data") or ""), validate=False)
-                if not data or len(data) > 40 * 1024 * 1024:
-                    raise ValueError("The font file is empty or larger than 40 MB.")
-                from .typography_fonts import Font, FontError
-
                 try:
-                    Font(data, 0)
-                except (FontError, Exception) as exc:
-                    raise ValueError("This font cannot be used: " + str(exc))
+                    if not name.lower().endswith((".ttf", ".otf", ".ttc", ".otc")):
+                        raise ValueError("Choose a TTF, OTF or TTC font file.")
+                    data = base64.b64decode(str(msg.get("data") or ""), validate=False)
+                    if not data or len(data) > 40 * 1024 * 1024:
+                        raise ValueError("The font file is empty or larger than 40 MB.")
+                    from .typography_fonts import Font, FontError
+
+                    try:
+                        Font(data, 0)
+                    except (FontError, Exception) as exc:
+                        raise ValueError("This font cannot be used: " + str(exc))
+                except ValueError:
+                    if not batch:
+                        raise
+                    send_fn({"type": "font_import_ack", "ok": False, "name": name})
+                    return
                 target_path = self.get_fonts_dir() / name
                 target_path.write_bytes(data)
+                if batch:
+                    send_fn({"type": "font_import_ack", "ok": True, "name": name})
+                    return
                 registry = self.ensure_fonts()
                 registry.faces(refresh=True)
                 send_fn({"type": "fonts_result", "ok": True, "families": registry.families(),

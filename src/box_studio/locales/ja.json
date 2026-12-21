@@ -941,6 +941,11 @@
     "ui:threaded::Text relief": "文字の高さ",
     "ui:threaded::Position around": "周方向の位置",
     "ui:threaded::Position up the side": "高さ方向の位置",
-    "msg::The body text does not fit on the container side here. Make it smaller or move it.": "この位置では側面テキストが容器の側面に収まりません。小さくするか移動してください。"
+    "msg::The body text does not fit on the container side here. Make it smaller or move it.": "この位置では側面テキストが容器の側面に収まりません。小さくするか移動してください。",
+    "ui:typography::Fonts added: {count}": "追加したフォント: {count}",
+    "ui:typography::Adding fonts… {done} of {total}": "フォントを追加中… {done} / {total}",
+    "ui:typography::No font files (TTF, OTF, TTC) were found there.": "フォントファイル（TTF、OTF、TTC）が見つかりませんでした。",
+    "ui:typography::Add a font folder…": "フォントフォルダーを追加…",
+    "ui:typography::To use fonts installed on this computer, add them here (for example your Fonts folder). OrcaSlicer does not let plugins read them directly.": "このコンピューターにインストールされたフォントを使うには、ここで追加してください（例：フォントフォルダー）。OrcaSlicer ではプラグインが直接読み込むことはできません。"
   }
 }

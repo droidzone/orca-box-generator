@@ -946,6 +946,11 @@
     "ui:threaded::Text relief": "Text relief",
     "ui:threaded::Position around": "Position around",
     "ui:threaded::Position up the side": "Position up the side",
-    "msg::The body text does not fit on the container side here. Make it smaller or move it.": "The body text does not fit on the container side here. Make it smaller or move it."
+    "msg::The body text does not fit on the container side here. Make it smaller or move it.": "The body text does not fit on the container side here. Make it smaller or move it.",
+    "ui:typography::Fonts added: {count}": "Fonts added: {count}",
+    "ui:typography::Adding fonts… {done} of {total}": "Adding fonts… {done} of {total}",
+    "ui:typography::No font files (TTF, OTF, TTC) were found there.": "No font files (TTF, OTF, TTC) were found there.",
+    "ui:typography::Add a font folder…": "Add a font folder…",
+    "ui:typography::To use fonts installed on this computer, add them here (for example your Fonts folder). OrcaSlicer does not let plugins read them directly.": "To use fonts installed on this computer, add them here (for example your Fonts folder). OrcaSlicer does not let plugins read them directly."
   }
 }

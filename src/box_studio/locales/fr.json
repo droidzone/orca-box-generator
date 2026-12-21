@@ -941,6 +941,11 @@
     "ui:threaded::Text relief": "Relief du texte",
     "ui:threaded::Position around": "Position autour",
     "ui:threaded::Position up the side": "Position en hauteur",
-    "msg::The body text does not fit on the container side here. Make it smaller or move it.": "Le texte latéral ne tient pas sur le côté du contenant ici. Réduisez-le ou déplacez-le."
+    "msg::The body text does not fit on the container side here. Make it smaller or move it.": "Le texte latéral ne tient pas sur le côté du contenant ici. Réduisez-le ou déplacez-le.",
+    "ui:typography::Fonts added: {count}": "Polices ajoutées : {count}",
+    "ui:typography::Adding fonts… {done} of {total}": "Ajout des polices… {done} sur {total}",
+    "ui:typography::No font files (TTF, OTF, TTC) were found there.": "Aucun fichier de police (TTF, OTF, TTC) trouvé ici.",
+    "ui:typography::Add a font folder…": "Ajouter un dossier de polices…",
+    "ui:typography::To use fonts installed on this computer, add them here (for example your Fonts folder). OrcaSlicer does not let plugins read them directly.": "Pour utiliser les polices installées sur cet ordinateur, ajoutez-les ici (par exemple votre dossier Polices). OrcaSlicer ne permet pas aux plugins de les lire directement."
   }
 }

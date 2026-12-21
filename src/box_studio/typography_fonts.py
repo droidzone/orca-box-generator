@@ -1052,7 +1052,7 @@ class FontRegistry:
     """Lists bundled, user-imported and installed faces; caches parsed fonts."""
 
     def __init__(self, user_font_dir: Path | None = None, cache_path: Path | None = None,
-                 scan_system: bool = True):
+                 scan_system: bool = False):
         self.user_font_dir = user_font_dir
         self.cache_path = cache_path
         self.scan_system = scan_system
@@ -1085,7 +1085,7 @@ class FontRegistry:
                 try:
                     found = scan_font_file(path)
                 except Exception:
-                    found = []
+                    continue  # unreadable now (denied, offline): try again next time, never cache it
                 cache[key] = {"token": token, "faces": found}
             for face in found:
                 faces.append({**face, "source": source})

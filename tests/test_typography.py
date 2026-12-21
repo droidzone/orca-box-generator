@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import zipfile
 from pathlib import Path
@@ -179,6 +180,31 @@ class MergeTests(unittest.TestCase):
         self.assertNotIn("bed_face", codes[(0, -1, 0)])
 
 
+class RegistryTests(unittest.TestCase):
+    def test_unreadable_font_files_are_not_cached_as_empty(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp) / "fonts"
+            folder.mkdir()
+            font = folder / "Later.ttf"
+            font.write_bytes(read_font_bytes(bundled_faces()[0]["path"]))
+            from box_studio import typography_fonts
+
+            original = typography_fonts.scan_font_file
+
+            def denied(path):
+                raise PermissionError("audit permission required")
+
+            typography_fonts.scan_font_file = denied
+            try:
+                FontRegistry(user_font_dir=folder, cache_path=Path(tmp) / "index.json").faces()
+            finally:
+                typography_fonts.scan_font_file = original
+            index = Path(tmp) / "index.json"
+            self.assertNotIn(str(font), json.loads(index.read_text())["files"])
+            FontRegistry(user_font_dir=folder, cache_path=index).faces()
+            self.assertTrue(json.loads(index.read_text())["files"][str(font)]["faces"])
+
+
 class NormalizeTests(unittest.TestCase):
     def test_values_are_clamped_and_count_is_limited(self):
         objs = normalize_design_objects([{"text": "x", "size": 9999, "depth": -1, "normal": [0, 0, 5]}] * 50)
@@ -271,6 +297,35 @@ class ControllerTests(unittest.TestCase):
         out = self.run_message({"type": "export_file", "params": p, "format": "stl"})
         self.assertTrue(out[-1]["ok"], out[-1].get("message"))
         self.assertIn("STL cannot cut engraving into a curved surface", out[-1]["message"])
+
+    def test_fonts_never_read_the_system_font_folders(self):
+        # OrcaSlicer's plugin sandbox asks permission for each file outside the
+        # plugin's storage, so the plugin must not scan installed fonts itself.
+        from box_studio import typography_fonts
+
+        calls = []
+        original = typography_fonts.system_font_dirs
+        typography_fonts.system_font_dirs = lambda *a: calls.append(a) or []
+        try:
+            self.run_message({"type": "rescan_fonts"})
+            time.sleep(0.5)
+        finally:
+            typography_fonts.system_font_dirs = original
+        self.assertFalse(calls)
+        self.assertFalse(self.controller.ensure_fonts().scan_system)
+
+    def test_batch_font_import_acks_each_file_and_skips_bad_ones(self):
+        import base64
+
+        data = base64.b64encode(read_font_bytes(bundled_faces()[0]["path"])).decode()
+        fonts_dir = Path(tempfile.mkdtemp(dir=self.tmp.name))
+        self.controller.get_fonts_dir = lambda: fonts_dir
+        out = []
+        self.controller.handle_message({"type": "import_font", "batch": True, "name": "Batch.ttf", "data": data}, out.append)
+        self.controller.handle_message({"type": "import_font", "batch": True, "name": "bad.ttf", "data": "AAAA"}, out.append)
+        self.assertEqual([(m["type"], m["ok"]) for m in out], [("font_import_ack", True), ("font_import_ack", False)])
+        self.assertTrue((fonts_dir / "Batch.ttf").exists())
+        del self.controller.get_fonts_dir
 
     def test_font_import_rejects_non_font_files(self):
         out = []

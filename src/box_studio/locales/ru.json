@@ -946,6 +946,11 @@
     "ui:threaded::Text relief": "Рельеф текста",
     "ui:threaded::Position around": "Положение по кругу",
     "ui:threaded::Position up the side": "Положение по высоте",
-    "msg::The body text does not fit on the container side here. Make it smaller or move it.": "Текст не помещается на боковой стенке контейнера в этом месте. Уменьшите его или переместите."
+    "msg::The body text does not fit on the container side here. Make it smaller or move it.": "Текст не помещается на боковой стенке контейнера в этом месте. Уменьшите его или переместите.",
+    "ui:typography::Fonts added: {count}": "Добавлено шрифтов: {count}",
+    "ui:typography::Adding fonts… {done} of {total}": "Добавление шрифтов… {done} из {total}",
+    "ui:typography::No font files (TTF, OTF, TTC) were found there.": "Файлы шрифтов (TTF, OTF, TTC) не найдены.",
+    "ui:typography::Add a font folder…": "Добавить папку шрифтов…",
+    "ui:typography::To use fonts installed on this computer, add them here (for example your Fonts folder). OrcaSlicer does not let plugins read them directly.": "Чтобы использовать шрифты, установленные на этом компьютере, добавьте их здесь (например, папку «Шрифты»). OrcaSlicer не разрешает плагинам читать их напрямую."
   }
 }

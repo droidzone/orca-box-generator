@@ -1576,6 +1576,7 @@ body[data-mode="dock"][data-dock-tab="print"] #card-typography {
 .typo-font-svg { width: 100%; height: 34px; }
 .typo-font-svg path { fill: var(--text-main); }
 .typo-modal-foot { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.typo-font-note { margin: 6px 0 0; font-size: 11px; opacity: 0.75; line-height: 1.35; }
 
 @media (max-width: 960px) {
   .printer-pill {
@@ -1697,9 +1698,12 @@ body[data-mode="dock"][data-dock-tab="print"] #card-typography {
           <button class="typo-mini" type="button" data-typo-cat="imported" data-typo-text="Imported">Imported</button>
         </div>
         <div id="typo-font-list"></div>
+        <p class="typo-font-note" data-typo-text="To use fonts installed on this computer, add them here (for example your Fonts folder). OrcaSlicer does not let plugins read them directly.">To use fonts installed on this computer, add them here (for example your Fonts folder). OrcaSlicer does not let plugins read them directly.</p>
         <div class="typo-modal-foot">
           <button id="typo-font-import" class="btn btn-soft" type="button" data-typo-text="Import font…">Import font…</button>
-          <input id="typo-font-file" type="file" accept=".ttf,.otf,.ttc,.otc" hidden />
+          <input id="typo-font-file" type="file" accept=".ttf,.otf,.ttc,.otc" multiple hidden />
+          <button id="typo-font-add-folder" class="btn btn-soft" type="button" data-typo-text="Add a font folder…">Add a font folder…</button>
+          <input id="typo-font-dir" type="file" webkitdirectory multiple hidden />
           <button id="typo-font-folder" class="btn btn-soft" type="button" data-typo-text="Open fonts folder">Open fonts folder</button>
           <button id="typo-font-rescan" class="btn btn-soft" type="button" data-typo-text="Rescan">Rescan</button>
         </div>
@@ -7185,6 +7189,11 @@ function localeFormat(english, portuguese, values, context = null) {
     "Close": "Fechar",
     "Bundled": "Incluída",
     "Font imported: {name}": "Fonte importada: {name}",
+    "Fonts added: {count}": "Fontes adicionadas: {count}",
+    "Adding fonts… {done} of {total}": "Adicionando fontes… {done} de {total}",
+    "No font files (TTF, OTF, TTC) were found there.": "Nenhum arquivo de fonte (TTF, OTF, TTC) foi encontrado aí.",
+    "Add a font folder…": "Adicionar pasta de fontes…",
+    "To use fonts installed on this computer, add them here (for example your Fonts folder). OrcaSlicer does not let plugins read them directly.": "Para usar fontes instaladas neste computador, adicione-as aqui (por exemplo, a sua pasta Fontes). O OrcaSlicer não permite que plugins as leiam diretamente.",
     "Used depth: {depth} mm": "Profundidade usada: {depth} mm",
     "Engraving reduced to {depth} mm to keep {keep} mm of wall.": "Gravação reduzida para {depth} mm para manter {keep} mm de parede.",
     "Some strokes are thinner than the {width} mm line width and may not print.": "Alguns traços são mais finos que a largura de linha de {width} mm e podem não ser impressos.",
@@ -8083,11 +8092,52 @@ function localeFormat(english, portuguese, values, context = null) {
     for (let i = 0; i < queue.length; i += 20)
       send({ type: "font_preview", families: queue.slice(i, i + 20), text, request_id: ++typoPreviewSerial });
   }
+  let typoImportJob = null;
+  function typoImportFonts(fileList) {
+    // Read the files the person picked in the page and hand them over one by
+    // one; Python only ever writes into its own fonts folder.
+    const files = Array.from(fileList || []).filter((f) => /\.(ttf|otf|ttc|otc)$/i.test(f.name) && f.size > 0 && f.size <= 40 * 1024 * 1024).slice(0, 2000);
+    if (!files.length) { status(ttf("No font files (TTF, OTF, TTC) were found there."), true); return; }
+    if (files.length === 1 && !typoImportJob) {
+      const reader = new FileReader();
+      reader.onload = () => send({ type: "import_font", name: files[0].name, data: String(reader.result || "").split(",")[1] || "" });
+      reader.readAsDataURL(files[0]);
+      return;
+    }
+    typoImportJob = { files, next: 0, done: 0, ok: 0 };
+    typoImportNext();
+  }
+  function typoImportNext() {
+    const job = typoImportJob;
+    if (!job) return;
+    if (job.next >= job.files.length) return;
+    const file = job.files[job.next++];
+    status(ttf("Adding fonts… {done} of {total}", { done: job.next, total: job.files.length }));
+    const reader = new FileReader();
+    reader.onload = () => send({ type: "import_font", batch: true, name: file.name, data: String(reader.result || "").split(",")[1] || "" });
+    reader.onerror = () => typoReceive({ type: "font_import_ack", ok: false, name: file.name });
+    reader.readAsDataURL(file);
+  }
   function typoReceive(m) {
+    if (m.type === "font_import_ack") {
+      const job = typoImportJob;
+      if (!job) return true;
+      job.done++;
+      if (m.ok) job.ok++;
+      if (job.done >= job.files.length) {
+        job.finished = true;
+        typoPreviewCache.clear();
+        send({ type: "rescan_fonts" });
+      } else typoImportNext();
+      return true;
+    }
     if (m.type === "fonts_result") {
       if (m.ok) {
         typoFonts = m.families || [];
-        if (m.imported) status(ttf("Font imported: {name}", { name: m.imported }));
+        if (typoImportJob?.finished) {
+          status(ttf("Fonts added: {count}", { count: typoImportJob.ok }));
+          typoImportJob = null;
+        } else if (m.imported) status(ttf("Font imported: {name}", { name: m.imported }));
         renderFontList();
         renderTypoPanel();
       } else status(localeMessage(m.message || "", lang), true);
@@ -8123,17 +8173,9 @@ function localeFormat(english, portuguese, values, context = null) {
     $("typo-font-rescan").onclick = () => { typoPreviewCache.clear(); send({ type: "rescan_fonts" }); };
     $("typo-font-folder").onclick = () => send({ type: "open_fonts_folder" });
     $("typo-font-import").onclick = () => $("typo-font-file").click();
-    $("typo-font-file").onchange = () => {
-      const file = $("typo-font-file").files?.[0];
-      if (!file) return;
-      const reader = new FileReader();
-      reader.onload = () => {
-        const data = String(reader.result || "").split(",")[1] || "";
-        send({ type: "import_font", name: file.name, data });
-      };
-      reader.readAsDataURL(file);
-      $("typo-font-file").value = "";
-    };
+    $("typo-font-file").onchange = () => { typoImportFonts($("typo-font-file").files); $("typo-font-file").value = ""; };
+    $("typo-font-add-folder").onclick = () => $("typo-font-dir").click();
+    $("typo-font-dir").onchange = () => { typoImportFonts($("typo-font-dir").files); $("typo-font-dir").value = ""; };
     document.addEventListener("keydown", (e) => {
       if (e.key !== "Escape") return;
       if (!$("typo-font-browser").hidden) closeFontBrowser();
