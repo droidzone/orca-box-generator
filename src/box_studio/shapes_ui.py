@@ -174,10 +174,6 @@ _SHAPES_JS = r"""
       const view = shapeEl("div", "shape-view");
       let label = t("None");
       if (value?.source === "symbol") {
-        shapeWithCatalog(() => {
-          const item = (shapeCatalog || []).flatMap((c) => c.items).find((i) => i.id === value?.id);
-          if (item && view.isConnected) { view.replaceChildren(shapeSvg(item.path, "0 0 24 24")); name.textContent = item.label; }
-        });
         label = value.id;
       } else if (value?.source === "file" && Array.isArray(value.contours)) {
         view.append(shapeContoursSvg(value.contours));
@@ -203,6 +199,12 @@ _SHAPES_JS = r"""
       imp.onclick = () => file.click();
       bar.append(sym, imp, file);
       host.append(head, bar);
+      if (value?.source === "symbol") shapeWithCatalog(() => {
+        const item = (shapeCatalog || []).flatMap((c) => c.items).find((i) => i.id === value?.id);
+        if (!item || !view.isConnected) return;
+        view.replaceChildren(shapeSvg(item.path, "0 0 24 24"));
+        if (!busy) name.textContent = item.label;
+      });
       if (note) host.append(shapeEl("div", "shape-note" + (failed ? " err" : ""), note));
       const pic = value?.source === "file" ? value.picture : null;
       if (pic && shapePictures.has(pic.key)) {
