@@ -220,6 +220,8 @@ def validate_tc(raw: dict[str, Any] | None) -> tuple[list[str], list[str]]:
     errors_org, warnings_org = validate_org(lay)
     errors += errors_org
     warnings += warnings_org
+    if p["body_text"].strip() and not errors:
+        warnings += body_text_reports(lay)
     if p["cap_text"].strip():
         if p["cap_text_operation"] == "emboss":
             warnings.append("Raised cap text sits on the print bed when the cap prints top-down; engrave it instead.")
@@ -664,6 +666,76 @@ def _with_cap_text(mesh: MeshData, p: dict[str, Any]) -> MeshData:
                     volume, "lid", mesh.interface_error_mm)
 
 
+def body_text_object(lay: TcLayout, mesh: MeshData) -> dict[str, Any] | None:
+    """The side text as a Typography Studio object anchored on the container wall.
+
+    It wraps around a round body (or sits flat on a square body's side); the
+    anchor is found by casting a ray at the requested angle and height.
+    """
+    from .typography import normalize_design_objects  # late import
+    from .typography_geometry import face_basis
+    from .typography_surface import raycast
+
+    p = lay.p
+    ang = math.radians(p["body_text_angle"])
+    d = np.array([math.sin(ang), -math.cos(ang), 0.0])
+    d[np.abs(d) < 1e-9] = 0.0
+    top = lay.z_shoulder
+    z = min(max(top * p["body_text_height"] / 100.0, 0.5), max(top - 0.5, 0.5))
+    V = np.asarray(mesh.vertices, dtype=float)
+    reach = float(np.abs(V[:, :2]).max()) + 20.0
+    origin = np.array([0.0, 0.0, z]) + reach * d
+    t, _ = raycast(V, np.asarray(mesh.triangles), origin[None], -d[None])
+    if not np.isfinite(t[0]):
+        return None
+    anchor = origin - t[0] * d
+    center = (V.min(axis=0) + V.max(axis=0)) / 2
+    u, v, _ = face_basis(d)
+    return normalize_design_objects([{
+        "id": "body_text", "name": "Body text", "text": p["body_text"], "font_family": p["body_text_font"],
+        "bold": p["body_text_bold"], "size": p["body_text_size"], "depth": p["body_text_depth"],
+        "operation": "emboss", "separate": False, "part": "container",
+        "normal": d.tolist(), "u": float((anchor - center) @ u), "v": float((anchor - center) @ v),
+        "anchor": anchor.tolist(), "anchor_normal": d.tolist(),
+    }])[0]
+
+
+def _body_text_apply(lay: TcLayout, mesh: MeshData):
+    from .typography import apply_design_objects  # late import
+
+    obj = body_text_object(lay, mesh)
+    if obj is None:
+        return None, None
+    V, T, _, _, reports, _ = apply_design_objects(mesh, "container", [obj])
+    return (V, T), reports[0]
+
+
+def body_text_reports(lay: TcLayout) -> list[str]:
+    """English problems with the side text (empty when it fits)."""
+    if not lay.p["body_text"].strip():
+        return []
+    _, report = _body_text_apply(lay, container_mesh(lay))
+    if report is None or not report.ok:
+        return ["The body text does not fit on the container side here. Make it smaller or move it."]
+    return []
+
+
+def _with_body_text(mesh: MeshData, lay: TcLayout) -> MeshData:
+    result, report = _body_text_apply(lay, mesh)
+    if result is None or not report.ok:
+        return mesh  # reported by validate_tc; the plain container stays printable
+    v = np.asarray(result[0], dtype=np.float32)
+    tri = np.asarray(result[1], dtype=np.int32)
+    pts = v[tri].astype(float)
+    normals = np.cross(pts[:, 1] - pts[:, 0], pts[:, 2] - pts[:, 0])
+    normals /= np.maximum(np.linalg.norm(normals, axis=1), 1e-30)[:, None]
+    volume = float(np.sum(pts[:, 0] * np.cross(pts[:, 1], pts[:, 2])) / 6 / 1000)
+    lo, hi = v.min(axis=0), v.max(axis=0)
+    return MeshData(v, tri, normals.astype(np.float32),
+                    {"min": lo.tolist(), "max": hi.tolist(), "size": (hi - lo).tolist()},
+                    volume, "container", mesh.interface_error_mm)
+
+
 def generate_tc_part(raw: dict[str, Any] | None, part: str, print_orientation: bool = False) -> MeshData:
     errors, _ = validate_tc(raw)
     if errors:
@@ -671,6 +743,8 @@ def generate_tc_part(raw: dict[str, Any] | None, part: str, print_orientation: b
     lay = tc_layout(raw)
     if part == "container":
         mesh = container_mesh(lay)
+        if lay.p["body_text"].strip():
+            mesh = _with_body_text(mesh, lay)
     elif part == "lid":
         mesh = lid_mesh(lay)
         if lay.p["cap_text"].strip():

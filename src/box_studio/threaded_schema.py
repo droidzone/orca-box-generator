@@ -110,6 +110,13 @@ TC_DEFAULTS: dict[str, Any] = {
     "cap_text_font": "Roboto",
     "cap_text_bold": False,
     "cap_text_rotation": 0.0,
+    "body_text": "",  # raised text wrapped around the container side, empty = none
+    "body_text_size": 8.0,
+    "body_text_depth": 0.8,
+    "body_text_font": "Roboto",
+    "body_text_bold": False,
+    "body_text_angle": 0.0,  # around the body, 0 = front (-Y), positive toward +X
+    "body_text_height": 50.0,  # % of the body height below the shoulder
     "scale_major_every": 2,
     "thread": DEFAULT_THREAD,
     "quality": "standard",
@@ -155,6 +162,10 @@ _LIMITS = {
     "cap_text_size": (2.0, 100.0),
     "cap_text_depth": (0.2, 3.0),
     "cap_text_rotation": (-360.0, 360.0),
+    "body_text_size": (2.0, 60.0),
+    "body_text_depth": (0.2, 3.0),
+    "body_text_angle": (-360.0, 360.0),
+    "body_text_height": (0.0, 100.0),
     "wall_thickness": (0.8, 10.0),
     "bottom_thickness": (0.8, 10.0),
     "neck_wall": (0.8, 10.0),
@@ -240,6 +251,9 @@ def normalize_tc_params(raw: dict[str, Any] | None = None) -> dict[str, Any]:
     p["cap_text_operation"] = "emboss" if p["cap_text_operation"] == "emboss" else "engrave"
     p["cap_text_font"] = str(p["cap_text_font"])[:120] or "Roboto"
     p["cap_text_bold"] = p["cap_text_bold"] is True or p["cap_text_bold"] == 1
+    p["body_text"] = "\n".join(str(p["body_text"]).replace("\r", "").split("\n")[:4])[:120]
+    p["body_text_font"] = str(p["body_text_font"])[:120] or "Roboto"
+    p["body_text_bold"] = p["body_text_bold"] is True or p["body_text_bold"] == 1
     if p["org_divider_walls"] == 1:
         p["org_divider_walls"] = 2
     p["quality"] = "fine" if p["quality"] == "fine" else "standard"

@@ -46,6 +46,23 @@ def cube(w=80.0, d=50.0, h=30.0):
     return SimpleNamespace(vertices=V, triangles=T, face_normals=N)
 
 
+def tube(R=30.0, r=27.0, h=60.0, n=128):
+    a = np.linspace(0, 2 * np.pi, n, endpoint=False)
+    V = np.array([[rad * np.cos(t), rad * np.sin(t), z] for rad in (R, r) for z in (0, h) for t in a])
+    o = lambda ring, i: ring * n + i % n  # noqa: E731
+    T = []
+    for i in range(n):
+        T += [(o(0, i), o(0, i + 1), o(1, i + 1)), (o(0, i), o(1, i + 1), o(1, i))]
+        T += [(o(2, i), o(3, i + 1), o(2, i + 1)), (o(2, i), o(3, i), o(3, i + 1))]
+        T += [(o(1, i), o(1, i + 1), o(3, i + 1)), (o(1, i), o(3, i + 1), o(3, i))]
+        T += [(o(0, i), o(2, i + 1), o(0, i + 1)), (o(0, i), o(2, i), o(2, i + 1))]
+    T = np.array(T)
+    tri = V[T]
+    N = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    N /= np.linalg.norm(N, axis=1)[:, None]
+    return SimpleNamespace(vertices=V, triangles=T, face_normals=N, interface_error_mm=0.0)
+
+
 def registry():
     return FontRegistry(user_font_dir=None, cache_path=None, scan_system=False)
 
@@ -238,10 +255,97 @@ class ControllerTests(unittest.TestCase):
         self.assertFalse([n for n in names if "inlay" in n or "text" in n], names)
         self.assertIn("Export 3MF to print it in a second filament.", result["message"])
 
+    def test_curved_engraving_is_a_negative_part_in_3mf_and_left_out_of_stl(self):
+        p = self.controller.current_params()
+        p.update(width_x=120, depth_y=100, height_z=50, corner_radius=20)
+        a = -np.pi / 4
+        anchor = [40 + 20 * np.cos(a), -30 + 20 * np.sin(a), 30]
+        p["design_objects"] = [{"id": "c1", "text": "ENG", "size": 5, "operation": "engrave", "part": "base",
+                                "normal": [0.7071, -0.7071, 0], "anchor": anchor,
+                                "anchor_normal": [np.cos(a), np.sin(a), 0]}]
+        out = self.run_message({"type": "export_file", "params": p, "format": "3mf"})
+        self.assertTrue(out[-1]["ok"], out[-1].get("message"))
+        with zipfile.ZipFile(out[-1]["paths"][0]) as z:
+            settings = z.read("Metadata/model_settings.config").decode()
+        self.assertIn('subtype="negative_part"', settings)
+        out = self.run_message({"type": "export_file", "params": p, "format": "stl"})
+        self.assertTrue(out[-1]["ok"], out[-1].get("message"))
+        self.assertIn("STL cannot cut engraving into a curved surface", out[-1]["message"])
+
     def test_font_import_rejects_non_font_files(self):
         out = []
         self.controller.handle_message({"type": "import_font", "name": "x.txt", "data": ""}, out.append)
         self.assertTrue(out and not out[-1].get("ok", True))
+
+
+class CurvedSurfaceTests(unittest.TestCase):
+    A = 0.3
+
+    def curved(self, operation, separate=True, text="JAR 42"):
+        from box_studio.typography import decorate_part
+
+        a = self.A
+        objs = normalize_design_objects([{
+            "text": text, "size": 8, "operation": operation, "separate": separate, "depth": 1.0,
+            "anchor": [30 * np.cos(a), 30 * np.sin(a), 30], "anchor_normal": [np.cos(a), np.sin(a), 0],
+            "normal": [0, -1, 0],
+        }])
+        return decorate_part(tube(), "base", objs, 0.42)
+
+    def test_text_wraps_around_a_cylinder_as_a_closed_solid(self):
+        from box_studio.typography_surface import map_text
+
+        m = tube()
+        obj = normalize_design_objects([{"text": "JAR 42", "size": 8}])[0]
+        art = build_artwork(layout_text(obj, registry()).loops)
+        a = self.A
+        ct = map_text(m.vertices, m.triangles, m.face_normals, art, [30 * np.cos(a), 30 * np.sin(a), 30],
+                      [np.cos(a), np.sin(a), 0], measure_thickness=True)
+        self.assertEqual(ct.surface.kind, "cylinder")
+        self.assertAlmostEqual(ct.surface.radius, 30.0, delta=0.2)
+        self.assertAlmostEqual(ct.thickness, 3.0, delta=0.2)
+        sV, sT = ct.solid(0.8, -0.3)
+        self.assertTrue(mesh_is_closed(sT, len(sV)))
+        r = np.hypot(sV[:, 0], sV[:, 1])
+        self.assertGreater(r.min(), 29.5)
+        self.assertLess(r.max(), 30.9)
+
+    def test_raised_inlay_and_engraved_text_on_a_curved_face(self):
+        for op, sep, subtype in (("emboss", True, "normal_part"), ("inlay", True, "normal_part"),
+                                 ("engrave", True, "negative_part")):
+            d = self.curved(op, sep)
+            r = d.design_reports[0]
+            self.assertTrue(r["ok"], (op, r))
+            self.assertEqual((r["surface"] or {}).get("kind"), "cylinder")
+            self.assertEqual(len(d.inlays), 1)
+            name, piece, _ = d.inlays[0]
+            self.assertEqual(getattr(piece, "subtype", "normal_part"), subtype)
+            self.assertTrue(mesh_is_closed(piece.triangles, len(piece.vertices)))
+
+    def test_merged_raised_text_on_a_curved_face_joins_the_body(self):
+        d = self.curved("emboss", separate=False)
+        self.assertTrue(d.design_reports[0]["ok"])
+        self.assertFalse(d.inlays)
+        self.assertGreater(len(d.triangles), len(tube().triangles))
+
+    def test_text_that_wraps_all_the_way_round_is_refused(self):
+        d = self.curved("emboss", text="WRAPPED ALL THE WAY AROUND THIS LITTLE TUBE AND BEYOND")
+        r = d.design_reports[0]
+        self.assertFalse(r["ok"])
+        self.assertEqual(r["code"], "wraps_around")
+
+    def test_jar_side_text(self):
+        from box_studio.threaded_geometry import container_mesh, generate_tc_part, tc_layout, validate_tc
+        from box_studio.threaded_schema import TC_DEFAULTS
+
+        p = dict(TC_DEFAULTS)
+        p.update(body_text="JAM", body_shape="round")
+        errors, warnings = validate_tc(p)
+        self.assertFalse(errors)
+        self.assertFalse(warnings)
+        base = container_mesh(tc_layout(p))
+        part = generate_tc_part(p, "container")
+        self.assertGreater(part.volume_cm3, base.volume_cm3)
 
 
 class UiTests(unittest.TestCase):

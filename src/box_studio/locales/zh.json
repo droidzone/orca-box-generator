@@ -925,6 +925,18 @@
     "ui:threaded::Engraved": "雕刻",
     "ui:threaded::Text rotation": "文字旋转",
     "msg::The cap text does not fit on the cap top.": "文字放不下盖顶。",
-    "msg::Raised cap text sits on the print bed when the cap prints top-down; engrave it instead.": "盖顶朝下打印时凸起文字会贴在打印床上；请改为雕刻。"
+    "msg::Raised cap text sits on the print bed when the cap prints top-down; engrave it instead.": "盖顶朝下打印时凸起文字会贴在打印床上；请改为雕刻。",
+    "ui:typography::Wrapped around a curved surface.": "已环绕在曲面上。",
+    "ui:typography::Projected onto a curved surface.": "已投影到曲面上。",
+    "ui:typography::Part of the text falls off the edge of the surface here.": "此处部分文字超出了表面边缘。",
+    "ui:typography::The text is longer than the way around this surface.": "文字长度超过了此表面一周。",
+    "ui:typography::The surface turns too sharply under the text. Make it smaller or move it.": "文字下方的表面弯曲过急。请缩小或移动文字。",
+    "ui:typography::The text crosses a step, hole or edge in the surface here.": "此处文字跨过了表面的台阶、孔或边缘。",
+    "msg::STL cannot cut engraving into a curved surface; it is left out. Export 3MF to keep it.": "STL 无法在曲面上雕刻，雕刻已省略。请导出 3MF 以保留雕刻。",
+    "ui:threaded::Side text": "侧面文字",
+    "ui:threaded::Text relief": "文字凸起高度",
+    "ui:threaded::Position around": "环向位置",
+    "ui:threaded::Position up the side": "高度位置",
+    "msg::The body text does not fit on the container side here. Make it smaller or move it.": "侧面文字在此处放不下容器侧面。请缩小或移动它。"
   }
 }

@@ -59,6 +59,11 @@ DEFAULT_TEXT_OBJECT = {
     "normal": [0.0, -1.0, 0.0],
     "u": 0.0,
     "v": 0.0,
+    # Surface point and normal where the text was placed (part coordinates).
+    # Used when the text does not sit on one flat area: it then wraps
+    # around a cylinder or follows the surface (typography_surface).
+    "anchor": None,
+    "anchor_normal": None,
 }
 
 _REGISTRY: FontRegistry | None = None
@@ -137,6 +142,16 @@ def normalize_design_objects(raw: Any) -> list[dict[str, Any]]:
         o["normal"] = [round(float(c), 6) for c in nv]
         o["u"] = round(_num(o["u"], 0.0, -400.0, 400.0), 4)
         o["v"] = round(_num(o["v"], 0.0, -400.0, 400.0), 4)
+        anchor = o["anchor"]
+        if isinstance(anchor, list) and len(anchor) == 3:
+            o["anchor"] = [round(_num(c, 0.0, -2000.0, 2000.0), 4) for c in anchor]
+            an = o["anchor_normal"]
+            an = np.array([_num(c, 0.0, -1.0, 1.0) for c in an]) if isinstance(an, list) and len(an) == 3 else nv
+            length = float(np.linalg.norm(an))
+            o["anchor_normal"] = [round(float(c), 6) for c in (an / length if length > 1e-6 else nv)]
+        else:
+            o["anchor"] = None
+            o["anchor_normal"] = None
         out.append(o)
     return out
 
@@ -258,12 +273,13 @@ class ObjectReport:
     depth_used: float | None = None
     plane: dict | None = None
     outline: list | None = None
+    surface: dict | None = None  # curved placement (typography_surface.SurfaceMap)
 
     def as_dict(self):
         return {
             "id": self.id, "ok": self.ok, "code": self.code, "message": self.message,
             "values": self.values, "warnings": self.warnings, "depth_used": self.depth_used,
-            "plane": self.plane, "outline": self.outline,
+            "plane": self.plane, "outline": self.outline, "surface": self.surface,
         }
 
 
@@ -314,61 +330,121 @@ def apply_design_objects(mesh, part: str, objects: list[dict[str, Any]],
             report.outline = _outline_for_ui(local)
             if local.thin_area_fraction > 0.03:
                 report.warnings.append({"code": "thin_strokes", "values": {"width": round(line_width, 2)}})
-            offset = np.array([obj["u"], obj["v"]])
-            for region_loop in local.loops:
-                region_loop += offset
-            local.bounds = (local.bounds[0] + offset[0], local.bounds[1] + offset[1],
-                            local.bounds[2] + offset[0], local.bounds[3] + offset[1])
-            plane, UV, W = find_face(V, T, N, obj["normal"], offset, center)
-            report.plane = {
-                "origin": [float(c) for c in plane.to3d(np.zeros((1, 2)), [0.0])[0]],
-                "u": plane.u.tolist(), "v": plane.v.tolist(), "n": plane.n.tolist(),
-                "region": [round(b, 4) for b in plane.region_bounds],
-            }
-            depth = obj["depth"]
-            if obj["operation"] in ("engrave", "inlay"):
-                lo = np.array(local.bounds[:2])
-                hi = np.array(local.bounds[2:])
-                gx = np.linspace(lo[0], hi[0], max(2, int((hi[0] - lo[0]) / 0.5) + 1))
-                gy = np.linspace(lo[1], hi[1], max(2, int((hi[1] - lo[1]) / 0.5) + 1))
-                grid = np.array(np.meshgrid(gx, gy)).reshape(2, -1).T
-                samples = np.vstack([grid] + [l for l in local.loops])
-                thickness = float(available_thickness(V, T, plane, UV, W, samples).min())
-                keep = max(0.6, 0.4 * thickness)
-                limit = thickness - keep
-                if limit < 0.2:
-                    raise ArtworkError("too_thin", "The wall here is only {thickness} mm thick, too thin to engrave.",
-                                       thickness=round(thickness, 2))
-                if depth > limit:
-                    report.warnings.append({"code": "depth_capped", "values": {
-                        "depth": round(limit, 2), "keep": round(keep, 2)}})
-                    depth = limit
-            report.depth_used = round(depth, 3)
-            if (bed is not None and obj["operation"] == "emboss" and float(np.dot(plane.n, bed)) > 0.95
-                    and float(plane.offset) > bed_level - 0.05):
-                report.warnings.append({"code": "bed_face", "values": {}})
-            V2, T2, inlay, text_count = merge_artwork_into_face(
-                V, T, N, plane, UV, W, local, obj["operation"], depth,
-                separate=obj["operation"] == "emboss" and obj["separate"])
-            V, T = V2, T2
-            tri = V[T]
-            N = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
-            lengths = np.linalg.norm(N, axis=1)
-            N = N / np.where(lengths > 0, lengths, 1.0)[:, None]
-            if inlay is not None:
-                inlays.append((obj, inlay[0], inlay[1]))
-            elif text_count:
-                # Preview-only skin over the raised/recessed letters, in the
-                # object's colour; never exported.
-                tt = T[-text_count:]
-                used, local_t = np.unique(tt, return_inverse=True)
-                overlays.append((obj, V[used].copy(), local_t.reshape(-1, 3)))
+            try:
+                V, T, N = _place_flat(V, T, N, obj, local, report, center, bed, bed_level if bed is not None else 0.0,
+                                      inlays, overlays)
+            except ArtworkError as exc:
+                if obj["anchor"] is None or exc.code not in _CURVED_FALLBACK:
+                    raise
+                report.plane = None
+                report.warnings = [w for w in report.warnings if w["code"] in ("missing_glyphs", "thin_strokes")]
+                V, T, N = _place_curved(V, T, N, obj, layout, line_width, report, inlays, overlays)
         except ArtworkError as exc:
             report.ok = False
             report.code = exc.code
             report.message = exc.template
             report.values = exc.values
     return V, T, N, inlays, reports, overlays
+
+
+_CURVED_FALLBACK = ("not_flat", "off_face", "no_face")
+
+
+def _place_flat(V, T, N, obj, local, report, center, bed, bed_level, inlays, overlays):
+    offset = np.array([obj["u"], obj["v"]])
+    for region_loop in local.loops:
+        region_loop += offset
+    local.bounds = (local.bounds[0] + offset[0], local.bounds[1] + offset[1],
+                    local.bounds[2] + offset[0], local.bounds[3] + offset[1])
+    plane, UV, W = find_face(V, T, N, obj["normal"], offset, center)
+    report.plane = {
+        "origin": [float(c) for c in plane.to3d(np.zeros((1, 2)), [0.0])[0]],
+        "u": plane.u.tolist(), "v": plane.v.tolist(), "n": plane.n.tolist(),
+        "region": [round(b, 4) for b in plane.region_bounds],
+    }
+    depth = obj["depth"]
+    if obj["operation"] in ("engrave", "inlay"):
+        lo = np.array(local.bounds[:2])
+        hi = np.array(local.bounds[2:])
+        gx = np.linspace(lo[0], hi[0], max(2, int((hi[0] - lo[0]) / 0.5) + 1))
+        gy = np.linspace(lo[1], hi[1], max(2, int((hi[1] - lo[1]) / 0.5) + 1))
+        grid = np.array(np.meshgrid(gx, gy)).reshape(2, -1).T
+        samples = np.vstack([grid] + [l for l in local.loops])
+        thickness = float(available_thickness(V, T, plane, UV, W, samples).min())
+        keep = max(0.6, 0.4 * thickness)
+        limit = thickness - keep
+        if limit < 0.2:
+            raise ArtworkError("too_thin", "The wall here is only {thickness} mm thick, too thin to engrave.",
+                               thickness=round(thickness, 2))
+        if depth > limit:
+            report.warnings.append({"code": "depth_capped", "values": {
+                "depth": round(limit, 2), "keep": round(keep, 2)}})
+            depth = limit
+    report.depth_used = round(depth, 3)
+    if (bed is not None and obj["operation"] == "emboss" and float(np.dot(plane.n, bed)) > 0.95
+            and float(plane.offset) > bed_level - 0.05):
+        report.warnings.append({"code": "bed_face", "values": {}})
+    V2, T2, inlay, text_count = merge_artwork_into_face(
+        V, T, N, plane, UV, W, local, obj["operation"], depth,
+        separate=obj["operation"] == "emboss" and obj["separate"])
+    V, T = V2, T2
+    tri = V[T]
+    N = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    lengths = np.linalg.norm(N, axis=1)
+    N = N / np.where(lengths > 0, lengths, 1.0)[:, None]
+    if inlay is not None:
+        inlays.append((obj, inlay[0], inlay[1]))
+    elif text_count:
+        # Preview-only skin over the raised/recessed letters, in the
+        # object's colour; never exported.
+        tt = T[-text_count:]
+        used, local_t = np.unique(tt, return_inverse=True)
+        overlays.append((obj, V[used].copy(), local_t.reshape(-1, 3)))
+    return V, T, N
+
+
+def _place_curved(V, T, N, obj, layout, line_width, report, inlays, overlays):
+    """Text that does not sit on one flat area: wrap or project it."""
+    from .typography_surface import ENGRAVE_LIFT_MM, SINK_MM, map_text
+
+    art = build_artwork(layout.loops, min_feature_mm=line_width)
+    op = obj["operation"]
+    depth = obj["depth"]
+    ct = map_text(V, T, N, art, obj["anchor"], obj["anchor_normal"] or obj["normal"],
+                  measure_thickness=op in ("engrave", "inlay"))
+    report.surface = ct.surface.as_dict()
+    if op in ("engrave", "inlay") and math.isfinite(ct.thickness):
+        keep = max(0.6, 0.4 * ct.thickness)
+        limit = ct.thickness - keep
+        if limit < 0.2:
+            raise ArtworkError("too_thin", "The wall here is only {thickness} mm thick, too thin to engrave.",
+                               thickness=round(ct.thickness, 2))
+        if depth > limit:
+            report.warnings.append({"code": "depth_capped", "values": {
+                "depth": round(limit, 2), "keep": round(keep, 2)}})
+            depth = limit
+    report.depth_used = round(depth, 3)
+    if op == "emboss":
+        sV, sT = ct.solid(depth, -SINK_MM)
+        if obj["separate"]:
+            inlays.append((obj, sV, sT))
+        else:
+            base = len(V)
+            V = np.vstack((V, sV))
+            T = np.vstack((T, sT + base))
+            tri = sV[sT]
+            n_new = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+            n_new /= np.where(np.linalg.norm(n_new, axis=1) > 0, np.linalg.norm(n_new, axis=1), 1.0)[:, None]
+            N = np.vstack((N, n_new))
+            overlays.append((obj, sV, sT))
+    elif op == "inlay":
+        sV, sT = ct.solid(0.0, -depth)
+        inlays.append((obj, sV, sT))
+    else:
+        sV, sT = ct.solid(ENGRAVE_LIFT_MM, -depth)
+        inlays.append((obj, sV, sT, "negative_part"))
+        overlays.append((obj, *ct.skin()))
+    return V, T, N
 
 
 def mesh_volume_cm3(vertices, triangles):
@@ -405,8 +481,14 @@ def decorate_part(mesh, part, objects, line_width=0.42, registry=None, bed_norma
                                                               bed_normal)
     out = _mesh_data(V, T, part, getattr(mesh, "interface_error_mm", 0.0), N)
     label = {"base": "Base", "lid": "Lid"}.get(part, part)
-    out.inlays = [((o["name"] or o["text"].split("\n")[0])[:40] + " (" + label + (" inlay)" if o["operation"] == "inlay" else " text)"),
-                   _mesh_data(v, t, part), o) for o, v, t in inlays]
+    out.inlays = []
+    for entry in inlays:
+        o, v, t = entry[:3]
+        piece = _mesh_data(v, t, part)
+        suffix = {"inlay": " inlay)", "engrave": " engraving)"}.get(o["operation"], " text)")
+        if len(entry) > 3:
+            piece.subtype = entry[3]  # "negative_part": cuts the part in the slicer
+        out.inlays.append(((o["name"] or o["text"].split("\n")[0])[:40] + " (" + label + suffix, piece, o))
     out.overlays = [(o, _mesh_data(v, t, part)) for o, v, t in overlays]
     out.design_reports = [dict(r.as_dict(), part=part) for r in reports]
     vin = np.asarray(mesh.vertices, dtype=float)
@@ -446,6 +528,9 @@ def orient_with_parts(mesh, orient):
         v0 += nv
         t0 += nt
     body = out[0]
+    for (_, src, _), m in zip(inlays, out[1:]):
+        if getattr(src, "subtype", ""):
+            m.subtype = src.subtype
     body.inlays = [(name, m, o) for (name, _, o), m in zip(inlays, out[1:])]
     body.design_reports = getattr(mesh, "design_reports", [])
     return body

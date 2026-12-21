@@ -920,6 +920,18 @@
     "ui:threaded::Engraved": "Gravé",
     "ui:threaded::Text rotation": "Rotation du texte",
     "msg::The cap text does not fit on the cap top.": "Le texte ne tient pas sur le dessus du bouchon.",
-    "msg::Raised cap text sits on the print bed when the cap prints top-down; engrave it instead.": "Le texte en relief repose sur le plateau quand le bouchon est imprimé à l’envers ; gravez-le plutôt."
+    "msg::Raised cap text sits on the print bed when the cap prints top-down; engrave it instead.": "Le texte en relief repose sur le plateau quand le bouchon est imprimé à l’envers ; gravez-le plutôt.",
+    "ui:typography::Wrapped around a curved surface.": "Enroulé autour d'une surface courbe.",
+    "ui:typography::Projected onto a curved surface.": "Projeté sur une surface courbe.",
+    "ui:typography::Part of the text falls off the edge of the surface here.": "Une partie du texte dépasse du bord de la surface ici.",
+    "ui:typography::The text is longer than the way around this surface.": "Le texte est plus long que le tour complet de cette surface.",
+    "ui:typography::The surface turns too sharply under the text. Make it smaller or move it.": "La surface tourne trop fort sous le texte. Réduisez-le ou déplacez-le.",
+    "ui:typography::The text crosses a step, hole or edge in the surface here.": "Le texte traverse une marche, un trou ou une arête de la surface ici.",
+    "msg::STL cannot cut engraving into a curved surface; it is left out. Export 3MF to keep it.": "Le STL ne peut pas graver une surface courbe ; la gravure est omise. Exportez en 3MF pour la conserver.",
+    "ui:threaded::Side text": "Texte latéral",
+    "ui:threaded::Text relief": "Relief du texte",
+    "ui:threaded::Position around": "Position autour",
+    "ui:threaded::Position up the side": "Position en hauteur",
+    "msg::The body text does not fit on the container side here. Make it smaller or move it.": "Le texte latéral ne tient pas sur le côté du contenant ici. Réduisez-le ou déplacez-le."
   }
 }

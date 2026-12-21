@@ -6799,7 +6799,7 @@ function localeFormat(english, portuguese, values, context = null) {
               ? mat.saucer
               : mat.base,
       );
-      if (m.role === "text_overlay") {
+      if (m.role === "text_overlay" || m.role === "inlay") {
         gl.enable(gl.POLYGON_OFFSET_FILL);
         gl.polygonOffset(-1, -2);
       } else gl.disable(gl.POLYGON_OFFSET_FILL);
@@ -7048,6 +7048,12 @@ function localeFormat(english, portuguese, values, context = null) {
   // Geometry comes from Python; this block edits p.design_objects, picks faces,
   // drags objects on their face plane and draws their outlines.
   const TYPO_PT = {
+    "Wrapped around a curved surface.": "Contornando uma superfície curva.",
+    "Projected onto a curved surface.": "Projetado sobre uma superfície curva.",
+    "Part of the text falls off the edge of the surface here.": "Parte do texto sai da borda da superfície aqui.",
+    "The text is longer than the way around this surface.": "O texto é mais longo que a volta completa desta superfície.",
+    "The surface turns too sharply under the text. Make it smaller or move it.": "A superfície faz uma curva muito acentuada sob o texto. Diminua ou mova o texto.",
+    "The text crosses a step, hole or edge in the surface here.": "O texto passa por um degrau, furo ou aresta da superfície aqui.",
     "Fonts": "Fontes",
     "Sans": "Sem serifa",
     "Mono": "Mono",
@@ -7252,12 +7258,13 @@ function localeFormat(english, portuguese, values, context = null) {
   function typoVisibleMesh(m) {
     return !(typeof pencil !== "undefined" && pencil && m.part !== "base" && meshes.some((x) => x.part === "base"));
   }
-  function typoPick(e) {
+  function typoPick(e, onlyPart = null) {
     const ray = typoRay(e);
     if (!ray) return null;
     let best = null;
     for (const m of meshes) {
       if (!typoVisibleMesh(m) || !m.positions || !m.indices) continue;
+      if (onlyPart && (m.part !== onlyPart || m.role)) continue;
       const lr = typoLocalRay(ray, m);
       if (!lr) continue;
       const P = m.positions,
@@ -7304,7 +7311,30 @@ function localeFormat(english, portuguese, values, context = null) {
     const n = typoSnapNormal(hit.normal), b = typoBasis(n);
     const rel = hit.point.map((x, i) => x - center[i]);
     const dot = (a, q) => a[0] * q[0] + a[1] * q[1] + a[2] * q[2];
-    return { part: hit.mesh.part, normal: n, u: dot(rel, b.u), v: dot(rel, b.v), point: hit.point };
+    return {
+      part: hit.mesh.part, normal: n, u: dot(rel, b.u), v: dot(rel, b.v), point: hit.point,
+      anchor: hit.point.map((x) => Math.round(x * 1e4) / 1e4),
+      anchor_normal: hit.normal.map((x) => Math.round(x * 1e6) / 1e6),
+    };
+  }
+  // ---- curved placement (wrap around a cylinder / follow the surface) ----
+  function typoSurface(obj) {
+    return typoReports[obj.id]?.surface || null;
+  }
+  function typoSurfacePoint(sf, x, y) {
+    if (sf.kind !== "cylinder") return [0, 1, 2].map((i) => sf.origin[i] + x * sf.u[i] + y * sf.v[i]);
+    const [t, a] = sf.wrap === "x" ? [x, y] : [y, x],
+      th = t / sf.radius, c = Math.cos(th), sn = Math.sin(th);
+    return [0, 1, 2].map((i) => sf.center[i] + a * sf.axis[i] + sf.radius * (c * sf.n[i] + sn * sf.w[i]));
+  }
+  function typoSurfaceXY(sf, p) {
+    const q = [0, 1, 2].map((i) => p[i] - (sf.kind === "cylinder" ? sf.center[i] : sf.origin[i])),
+      dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    if (sf.kind !== "cylinder") return [dot(q, sf.u), dot(q, sf.v)];
+    const a = dot(q, sf.axis),
+      r = [0, 1, 2].map((i) => q[i] - a * sf.axis[i]),
+      t = Math.atan2(dot(r, sf.w), dot(r, sf.n)) * sf.radius;
+    return sf.wrap === "x" ? [t, a] : [a, t];
   }
   function typoPlaneUv(e, plane, part) {
     const ray = typoRay(e),
@@ -7332,8 +7362,19 @@ function localeFormat(english, portuguese, values, context = null) {
   }
   function typoHitObject(e) {
     // Topmost object whose outline box (on its own plane) contains the pointer.
+    let picked;
     for (const obj of [...typoObjects()].reverse()) {
       if (!obj.visible) continue;
+      const sf = typoSurface(obj);
+      if (sf) {
+        if (picked === undefined) picked = typoPick(e);
+        if (!picked) continue;
+        if (picked.mesh.object_id === obj.id) return { obj, curved: true };
+        if (picked.mesh.part !== obj.part || picked.mesh.role) continue;
+        const [x, y] = typoSurfaceXY(sf, picked.point), [x0, y0, x1, y1] = typoOutlineBox(obj), pad = 1.2;
+        if (x >= x0 - pad && x <= x1 + pad && y >= y0 - pad && y <= y1 + pad) return { obj, curved: true };
+        continue;
+      }
       const plane = typoPlaneFor(obj);
       if (!plane || !meshes.some((m) => m.part === obj.part && typoVisibleMesh(m))) continue;
       const uv = typoPlaneUv(e, plane, obj.part);
@@ -7360,6 +7401,7 @@ function localeFormat(english, portuguese, values, context = null) {
       tracking: 0, line_spacing: 1.2, align: "center", rotation: 0, direction: "horizontal",
       color: "#f2f2f2", part: at.part, normal: at.normal,
       u: Math.round(at.u * 100) / 100, v: Math.round(at.v * 100) / 100,
+      anchor: at.anchor || null, anchor_normal: at.anchor_normal || null, separate: true,
     };
     snapshot();
     typoObjects().push(obj);
@@ -7402,7 +7444,9 @@ function localeFormat(english, portuguese, values, context = null) {
       typoSelected = hit.obj.id;
       renderTypoPanel();
     }
-    typoDrag = { id: hit.obj.id, start: hit.uv, origin: [hit.obj.u, hit.obj.v], plane: hit.plane, part: hit.obj.part, moved: false };
+    typoDrag = hit.curved
+      ? { id: hit.obj.id, curved: true, part: hit.obj.part, moved: false }
+      : { id: hit.obj.id, start: hit.uv, origin: [hit.obj.u, hit.obj.v], plane: hit.plane, part: hit.obj.part, moved: false };
     $("gl").setPointerCapture(e.pointerId);
     renderCalipers();
     return true;
@@ -7410,6 +7454,21 @@ function localeFormat(english, portuguese, values, context = null) {
   function typoPointerMove(e) {
     if (!typoDrag) return false;
     const obj = typoFind(typoDrag.id);
+    if (typoDrag.curved) {
+      // Follow the surface under the pointer: the text re-anchors there.
+      const hit = obj && typoPick(e, typoDrag.part);
+      if (!hit) return true;
+      if (!typoDrag.moved) {
+        snapshot();
+        typoDrag.moved = true;
+      }
+      const at = typoUvFromPick(hit);
+      Object.assign(obj, { normal: at.normal, u: Math.round(at.u * 100) / 100, v: Math.round(at.v * 100) / 100,
+        anchor: at.anchor, anchor_normal: at.anchor_normal });
+      typoDrag.point = hit.point;
+      renderCalipers();
+      return true;
+    }
     const uv = obj && typoPlaneUv(e, typoDrag.plane, typoDrag.part);
     if (!uv) return true;
     let u = typoDrag.origin[0] + uv[0] - typoDrag.start[0],
@@ -7428,6 +7487,12 @@ function localeFormat(english, portuguese, values, context = null) {
     }
     obj.u = Math.round(u * 100) / 100;
     obj.v = Math.round(v * 100) / 100;
+    const pl = typoDrag.plane;
+    if (pl && !pl.approximate) {
+      // Keep the surface anchor with the text, for the curved fallback.
+      obj.anchor = [0, 1, 2].map((i) => Math.round((pl.origin[i] + obj.u * pl.u[i] + obj.v * pl.v[i]) * 1e4) / 1e4);
+      obj.anchor_normal = pl.n.slice();
+    }
     renderCalipers();
     typoSyncPositionFields(obj);
     return true;
@@ -7479,12 +7544,15 @@ function localeFormat(english, portuguese, values, context = null) {
       if (!mesh || !typoVisibleMesh(mesh)) continue;
       const plane = typoPlaneFor(obj);
       const rep = typoReports[obj.id];
-      if (!plane) continue;
+      const sf = typoSurface(obj);
+      if (!plane && !sf) continue;
       const model = partTransform(obj.part, openingFraction(), mesh.preview_offset),
         selected = obj.id === typoSelected,
         lift = 0.05;
       const project = (x, y) => {
-        const q = [0, 1, 2].map((i) => plane.origin[i] + (obj.u + x) * plane.u[i] + (obj.v + y) * plane.v[i] + lift * plane.n[i]);
+        const q = sf
+          ? typoSurfacePoint(sf, x, y).map((c, i) => c + lift * (sf.kind === "cylinder" ? 0 : sf.n[i]))
+          : [0, 1, 2].map((i) => plane.origin[i] + (obj.u + x) * plane.u[i] + (obj.v + y) * plane.v[i] + lift * plane.n[i]);
         const w = transformPoint(model, q[0], q[1], q[2]);
         return projectWorldToScreen(w[0], w[1], w[2], lastFrame.mvp, r.width, r.height);
       };
@@ -7509,7 +7577,13 @@ function localeFormat(english, portuguese, values, context = null) {
       }
       if (selected || failed) {
         const [x0, y0, x1, y1] = typoOutlineBox(obj), pad = 1.2;
-        const corners = [[x0 - pad, y0 - pad], [x1 + pad, y0 - pad], [x1 + pad, y1 + pad], [x0 - pad, y1 + pad]].map(([x, y]) => project(x, y));
+        // Sample the box edges so it bends with curved surfaces.
+        const ring = [[x0 - pad, y0 - pad], [x1 + pad, y0 - pad], [x1 + pad, y1 + pad], [x0 - pad, y1 + pad]],
+          corners = [];
+        for (let k = 0; k < 4; k++) {
+          const [ax, ay] = ring[k], [bx, by] = ring[(k + 1) % 4];
+          for (let j = 0; j < 12; j++) corners.push(project(ax + ((bx - ax) * j) / 12, ay + ((by - ay) * j) / 12));
+        }
         if (corners.every(Boolean)) {
           ctx.setLineDash([5, 4]);
           ctx.beginPath();
@@ -7519,7 +7593,17 @@ function localeFormat(english, portuguese, values, context = null) {
           ctx.setLineDash([]);
         }
       }
-      if (moved && typoDrag.guides?.length && plane.region) {
+      if (moved && typoDrag.curved && typoDrag.point) {
+        const w = transformPoint(model, ...typoDrag.point),
+          s = projectWorldToScreen(w[0], w[1], w[2], lastFrame.mvp, r.width, r.height);
+        if (s) {
+          ctx.strokeStyle = "#ffcf77";
+          ctx.beginPath();
+          ctx.arc(s.x, s.y, 6, 0, TWO_PI);
+          ctx.stroke();
+        }
+      }
+      if (moved && !typoDrag.curved && typoDrag.guides?.length && plane?.region) {
         const [rx0, ry0, rx1, ry1] = plane.region,
           cx = (rx0 + rx1) / 2 - obj.u, cy = (ry0 + ry1) / 2 - obj.v;
         ctx.strokeStyle = "#ffcf77";
@@ -7614,6 +7698,7 @@ function localeFormat(english, portuguese, values, context = null) {
     if (how === "b") patch.v = region[1] + margin - y0;
     if (how === "t") patch.v = region[3] - margin - y1;
     for (const k in patch) patch[k] = Math.round(patch[k] * 100) / 100;
+    patch.anchor = null;
     typoSet(obj.id, patch, 0);
   }
   function typoKindLabel(obj) {
@@ -7804,16 +7889,22 @@ function localeFormat(english, portuguese, values, context = null) {
     pos.open = !!renderTypoPanel.positionOpen;
     pos.ontoggle = () => (renderTypoPanel.positionOpen = pos.open);
     pos.append(typoEl("summary", "", tt("Position")));
-    pos.append(typoEl("p", "helper-note", tt("Face") + ": " + typoFaceName(obj.part, obj.normal) + " · " + tt("Drag text on the preview to move it.")));
-    pos.append(typoNumberRow(tt("Offset X (mm)"), obj.u, -400, 400, 0.5, (x) => typoSet(obj.id, { u: x }, 0), "typo-u"));
-    pos.append(typoNumberRow(tt("Offset Y (mm)"), obj.v, -400, 400, 0.5, (x) => typoSet(obj.id, { v: x }, 0), "typo-v"));
+    const sfNow = typoSurface(obj);
+    if (sfNow)
+      pos.append(typoEl("p", "helper-note", (sfNow.kind === "cylinder" ? tt("Wrapped around a curved surface.") : tt("Projected onto a curved surface.")) + " " + tt("Drag text on the preview to move it.")));
+    else
+      pos.append(typoEl("p", "helper-note", tt("Face") + ": " + typoFaceName(obj.part, obj.normal) + " · " + tt("Drag text on the preview to move it.")));
+    if (!sfNow) {
+      pos.append(typoNumberRow(tt("Offset X (mm)"), obj.u, -400, 400, 0.5, (x) => typoSet(obj.id, { u: x, anchor: null }, 0), "typo-u"));
+      pos.append(typoNumberRow(tt("Offset Y (mm)"), obj.v, -400, 400, 0.5, (x) => typoSet(obj.id, { v: x, anchor: null }, 0), "typo-v"));
+    }
     const alignButtons = typoEl("div", "typo-align");
     for (const [how, glyph, label] of [["ch", "↔", "Centre horizontally"], ["cv", "↕", "Centre vertically"], ["l", "⇤", "Align to left edge"], ["r", "⇥", "Align to right edge"], ["t", "⤒", "Align to top edge"], ["b", "⤓", "Align to bottom edge"]]) {
       const b = typoEl("button", "btn btn-soft typo-mini", glyph);
       b.type = "button";
       b.title = tt(label);
       b.setAttribute("aria-label", tt(label));
-      b.disabled = !typoPlaneFor(obj)?.region;
+      b.disabled = !!sfNow || !typoPlaneFor(obj)?.region;
       b.onclick = () => typoAlign(obj, how);
       alignButtons.append(b);
     }
@@ -7839,7 +7930,7 @@ function localeFormat(english, portuguese, values, context = null) {
       if (!copySel.value) return;
       const [part, key] = copySel.value.split("|");
       snapshot();
-      const copy = { ...clone(obj), id: "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), part, normal: key.split(",").map(Number), u: 0, v: 0 };
+      const copy = { ...clone(obj), id: "t" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), part, normal: key.split(",").map(Number), u: 0, v: 0, anchor: null, anchor_normal: null };
       typoObjects().push(copy);
       typoSelected = copy.id;
       typoCommit(0);

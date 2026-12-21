@@ -527,7 +527,8 @@ def write_orca_3mf(
         local_mid = _mesh_xy_center_offset(mesh, vertices)
         parsed_items.append((item_name, vertices, triangles, ext, local_mid))
         extra_parts.append([
-            (_validated_xml_text(str(inlay_name), "Part name").strip() or "Inlay", *_extract_mesh_arrays(inlay)[:2])
+            (_validated_xml_text(str(inlay_name), "Part name").strip() or "Inlay", *_extract_mesh_arrays(inlay)[:2],
+             "negative_part" if getattr(inlay, "subtype", "") == "negative_part" else "normal_part")
             for inlay_name, inlay, *_ in getattr(mesh, "inlays", None) or []
         ])
 
@@ -663,9 +664,11 @@ def write_orca_3mf(
         extras = extra_parts[idx]
         if extras:
             # One printable object made of volumes: the part, then its inlays.
-            volumes = [(item_name, vertices, triangles, 1)] + [(n, v, t, 2) for n, v, t in extras]
+            # Negative volumes (engraving on curved surfaces) cut every part.
+            volumes = [(item_name, vertices, triangles, 1, "normal_part")] + [
+                (n, v, t, 1 if sub == "negative_part" else 2, sub) for n, v, t, sub in extras]
             ids = []
-            for vol_name, vol_v, vol_t, _ in volumes:
+            for vol_name, vol_v, vol_t, _, _ in volumes:
                 vol_id = next_id
                 next_id += 1
                 ids.append(vol_id)
@@ -689,10 +692,10 @@ def write_orca_3mf(
                 f"  </object>"
             )
             part_lines = []
-            for vol_id, (vol_name, _, _, extruder) in zip(ids, volumes):
+            for vol_id, (vol_name, _, _, extruder, subtype) in zip(ids, volumes):
                 esc_vol = _xml_escape(vol_name, {'"': "&quot;"})
                 part_lines.append(
-                    f'    <part id="{vol_id}" subtype="normal_part">\n'
+                    f'    <part id="{vol_id}" subtype="{subtype}">\n'
                     f'      <metadata key="name" value="{esc_vol}"/>\n'
                     f'      <metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/>\n'
                     f'      <metadata key="extruder" value="{extruder}"/>\n'

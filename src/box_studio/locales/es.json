@@ -920,6 +920,18 @@
     "ui:threaded::Engraved": "Grabado",
     "ui:threaded::Text rotation": "Rotación del texto",
     "msg::The cap text does not fit on the cap top.": "El texto no cabe en la parte superior de la tapa.",
-    "msg::Raised cap text sits on the print bed when the cap prints top-down; engrave it instead.": "El texto en relieve queda sobre la cama cuando la tapa se imprime boca abajo; grábelo en su lugar."
+    "msg::Raised cap text sits on the print bed when the cap prints top-down; engrave it instead.": "El texto en relieve queda sobre la cama cuando la tapa se imprime boca abajo; grábelo en su lugar.",
+    "ui:typography::Wrapped around a curved surface.": "Envuelto alrededor de una superficie curva.",
+    "ui:typography::Projected onto a curved surface.": "Proyectado sobre una superficie curva.",
+    "ui:typography::Part of the text falls off the edge of the surface here.": "Parte del texto se sale del borde de la superficie aquí.",
+    "ui:typography::The text is longer than the way around this surface.": "El texto es más largo que la vuelta completa de esta superficie.",
+    "ui:typography::The surface turns too sharply under the text. Make it smaller or move it.": "La superficie se curva demasiado bajo el texto. Hazlo más pequeño o muévelo.",
+    "ui:typography::The text crosses a step, hole or edge in the surface here.": "El texto cruza un escalón, agujero o borde de la superficie aquí.",
+    "msg::STL cannot cut engraving into a curved surface; it is left out. Export 3MF to keep it.": "El STL no puede grabar en una superficie curva; el grabado se omite. Exporta 3MF para conservarlo.",
+    "ui:threaded::Side text": "Texto lateral",
+    "ui:threaded::Text relief": "Relieve del texto",
+    "ui:threaded::Position around": "Posición alrededor",
+    "ui:threaded::Position up the side": "Posición en altura",
+    "msg::The body text does not fit on the container side here. Make it smaller or move it.": "El texto lateral no cabe en el lateral del recipiente aquí. Hazlo más pequeño o muévelo."
   }
 }

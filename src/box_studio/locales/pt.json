@@ -891,6 +891,18 @@
     "ui:threaded::Engraved": "Gravado",
     "ui:threaded::Text rotation": "Rotação do texto",
     "msg::The cap text does not fit on the cap top.": "O texto não cabe no topo da tampa.",
-    "msg::Raised cap text sits on the print bed when the cap prints top-down; engrave it instead.": "Texto em relevo fica sobre a mesa quando a tampa é impressa de cabeça para baixo; use texto gravado."
+    "msg::Raised cap text sits on the print bed when the cap prints top-down; engrave it instead.": "Texto em relevo fica sobre a mesa quando a tampa é impressa de cabeça para baixo; use texto gravado.",
+    "ui:typography::Wrapped around a curved surface.": "Contornando uma superfície curva.",
+    "ui:typography::Projected onto a curved surface.": "Projetado sobre uma superfície curva.",
+    "ui:typography::Part of the text falls off the edge of the surface here.": "Parte do texto sai da borda da superfície aqui.",
+    "ui:typography::The text is longer than the way around this surface.": "O texto é mais longo que a volta completa desta superfície.",
+    "ui:typography::The surface turns too sharply under the text. Make it smaller or move it.": "A superfície faz uma curva muito acentuada sob o texto. Diminua ou mova o texto.",
+    "ui:typography::The text crosses a step, hole or edge in the surface here.": "O texto passa por um degrau, furo ou aresta da superfície aqui.",
+    "msg::STL cannot cut engraving into a curved surface; it is left out. Export 3MF to keep it.": "O STL não consegue gravar numa superfície curva; a gravação foi omitida. Exporte 3MF para mantê-la.",
+    "ui:threaded::Side text": "Texto lateral",
+    "ui:threaded::Text relief": "Relevo do texto",
+    "ui:threaded::Position around": "Posição ao redor",
+    "ui:threaded::Position up the side": "Posição na altura",
+    "msg::The body text does not fit on the container side here. Make it smaller or move it.": "O texto lateral não cabe na lateral do recipiente aqui. Diminua-o ou mova-o."
   }
 }

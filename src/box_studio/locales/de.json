@@ -920,6 +920,18 @@
     "ui:threaded::Engraved": "Graviert",
     "ui:threaded::Text rotation": "Textdrehung",
     "msg::The cap text does not fit on the cap top.": "Der Text passt nicht auf die Deckeloberseite.",
-    "msg::Raised cap text sits on the print bed when the cap prints top-down; engrave it instead.": "Erhabener Text liegt auf dem Druckbett, wenn der Deckel kopfüber gedruckt wird; gravieren Sie ihn stattdessen."
+    "msg::Raised cap text sits on the print bed when the cap prints top-down; engrave it instead.": "Erhabener Text liegt auf dem Druckbett, wenn der Deckel kopfüber gedruckt wird; gravieren Sie ihn stattdessen.",
+    "ui:typography::Wrapped around a curved surface.": "Um eine gekrümmte Fläche gelegt.",
+    "ui:typography::Projected onto a curved surface.": "Auf eine gekrümmte Fläche projiziert.",
+    "ui:typography::Part of the text falls off the edge of the surface here.": "Ein Teil des Textes ragt hier über den Rand der Fläche.",
+    "ui:typography::The text is longer than the way around this surface.": "Der Text ist länger als der Umfang dieser Fläche.",
+    "ui:typography::The surface turns too sharply under the text. Make it smaller or move it.": "Die Fläche krümmt sich unter dem Text zu stark. Verkleinere oder verschiebe ihn.",
+    "ui:typography::The text crosses a step, hole or edge in the surface here.": "Der Text überquert hier eine Stufe, ein Loch oder eine Kante der Fläche.",
+    "msg::STL cannot cut engraving into a curved surface; it is left out. Export 3MF to keep it.": "STL kann keine Gravur in eine gekrümmte Fläche schneiden; sie wird weggelassen. Exportiere 3MF, um sie zu behalten.",
+    "ui:threaded::Side text": "Seitentext",
+    "ui:threaded::Text relief": "Textrelief",
+    "ui:threaded::Position around": "Position rundum",
+    "ui:threaded::Position up the side": "Position in der Höhe",
+    "msg::The body text does not fit on the container side here. Make it smaller or move it.": "Der Seitentext passt hier nicht auf die Behälterseite. Verkleinere oder verschiebe ihn."
   }
 }

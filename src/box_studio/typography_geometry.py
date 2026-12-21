@@ -624,6 +624,8 @@ def find_face(vertices, triangles, face_normals, normal, anchor_uv, center=None)
     offset = float(plane_w[hit].max())
     flat = np.abs(W[T] - offset).max(axis=1) < 2e-4
     coplanar = cand[flat]
+    if not (hit & flat).any():
+        raise ArtworkError("off_face", "The text anchor is not on a flat part of this face.")
     # The connected flat region around the anchor, for centring and snapping.
     region = _connected_region(triangles, coplanar, cand[hit & flat][np.argmax(plane_w[hit & flat])])
     pts = UV[triangles[region].ravel()]

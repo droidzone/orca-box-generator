@@ -70,6 +70,7 @@ MODULE_ORDER: list[str] = [
     "preset_mesh_cache.py",
     "typography_fonts.py",
     "typography_geometry.py",
+    "typography_surface.py",
     "typography.py",
     "threaded_ui.py",
     "studio_ui.py",

@@ -925,6 +925,18 @@
     "ui:threaded::Engraved": "Engraved",
     "ui:threaded::Text rotation": "Text rotation",
     "msg::The cap text does not fit on the cap top.": "The cap text does not fit on the cap top.",
-    "msg::Raised cap text sits on the print bed when the cap prints top-down; engrave it instead.": "Raised cap text sits on the print bed when the cap prints top-down; engrave it instead."
+    "msg::Raised cap text sits on the print bed when the cap prints top-down; engrave it instead.": "Raised cap text sits on the print bed when the cap prints top-down; engrave it instead.",
+    "ui:typography::Wrapped around a curved surface.": "Wrapped around a curved surface.",
+    "ui:typography::Projected onto a curved surface.": "Projected onto a curved surface.",
+    "ui:typography::Part of the text falls off the edge of the surface here.": "Part of the text falls off the edge of the surface here.",
+    "ui:typography::The text is longer than the way around this surface.": "The text is longer than the way around this surface.",
+    "ui:typography::The surface turns too sharply under the text. Make it smaller or move it.": "The surface turns too sharply under the text. Make it smaller or move it.",
+    "ui:typography::The text crosses a step, hole or edge in the surface here.": "The text crosses a step, hole or edge in the surface here.",
+    "msg::STL cannot cut engraving into a curved surface; it is left out. Export 3MF to keep it.": "STL cannot cut engraving into a curved surface; it is left out. Export 3MF to keep it.",
+    "ui:threaded::Side text": "Side text",
+    "ui:threaded::Text relief": "Text relief",
+    "ui:threaded::Position around": "Position around",
+    "ui:threaded::Position up the side": "Position up the side",
+    "msg::The body text does not fit on the container side here. Make it smaller or move it.": "The body text does not fit on the container side here. Make it smaller or move it."
   }
 }

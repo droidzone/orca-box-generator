@@ -1571,6 +1571,8 @@ class BoxStudioController:
                 for obj, overlay in getattr(mesh, "overlays", []):
                     entries.append((name, overlay, offset, {"role": "text_overlay", "color": obj["color"], "object_id": obj["id"]}))
                 for inlay_name, inlay, obj in getattr(mesh, "inlays", []):
+                    if getattr(inlay, "subtype", "") == "negative_part":
+                        continue  # engraving volume: the preview shows its skin overlay
                     entries.append((inlay_name, inlay, offset, {"role": "inlay", "color": obj["color"], "object_id": obj["id"]}))
             for name, mesh, offset, extra in entries:
                 encoded.append(
@@ -1814,6 +1816,7 @@ class BoxStudioController:
                 )
             paths = []
             text_parts = False
+            curved_engraving = False
             if fmt == "3mf":
                 path = folder / (stem + ".3mf")
                 write_orca_3mf(path, items, params=p, host_config=host_config)
@@ -1824,7 +1827,12 @@ class BoxStudioController:
                 # object. A second filament needs the 3MF export.
                 flat = []
                 for name, mesh in items:
-                    extra = [inlay for _, inlay, _ in getattr(mesh, "inlays", None) or []]
+                    extra = []
+                    for _, inlay, _ in getattr(mesh, "inlays", None) or []:
+                        if getattr(inlay, "subtype", "") == "negative_part":
+                            curved_engraving = True
+                        else:
+                            extra.append(inlay)
                     if extra:
                         text_parts = True
                         mesh = combine_meshes([mesh] + extra, mesh.part)
@@ -1859,6 +1867,8 @@ class BoxStudioController:
                 text = "Import request sent to Plater."
             else:
                 text = "Files exported."
+            if curved_engraving:
+                text += "\nSTL cannot cut engraving into a curved surface; it is left out. Export 3MF to keep it."
             if text_parts:
                 text += "\nSTL has no parts: text is merged into its part. Export 3MF to print it in a second filament."
             send_fn(

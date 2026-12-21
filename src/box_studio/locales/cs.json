@@ -925,6 +925,18 @@
     "ui:threaded::Engraved": "Vyrytý",
     "ui:threaded::Text rotation": "Otočení textu",
     "msg::The cap text does not fit on the cap top.": "Text se nevejde na vršek víčka.",
-    "msg::Raised cap text sits on the print bed when the cap prints top-down; engrave it instead.": "Vystouplý text leží při tisku víčka vzhůru nohama na podložce; použijte vyrytý text."
+    "msg::Raised cap text sits on the print bed when the cap prints top-down; engrave it instead.": "Vystouplý text leží při tisku víčka vzhůru nohama na podložce; použijte vyrytý text.",
+    "ui:typography::Wrapped around a curved surface.": "Obtočeno kolem zakřiveného povrchu.",
+    "ui:typography::Projected onto a curved surface.": "Promítnuto na zakřivený povrch.",
+    "ui:typography::Part of the text falls off the edge of the surface here.": "Část textu tu přesahuje okraj povrchu.",
+    "ui:typography::The text is longer than the way around this surface.": "Text je delší než obvod tohoto povrchu.",
+    "ui:typography::The surface turns too sharply under the text. Make it smaller or move it.": "Povrch se pod textem příliš ostře stáčí. Zmenšete ho nebo ho přesuňte.",
+    "ui:typography::The text crosses a step, hole or edge in the surface here.": "Text tu přechází přes schod, otvor nebo hranu povrchu.",
+    "msg::STL cannot cut engraving into a curved surface; it is left out. Export 3MF to keep it.": "STL neumí vyrýt text do zakřiveného povrchu; rytí je vynecháno. Pro jeho zachování exportujte 3MF.",
+    "ui:threaded::Side text": "Boční text",
+    "ui:threaded::Text relief": "Reliéf textu",
+    "ui:threaded::Position around": "Poloha po obvodu",
+    "ui:threaded::Position up the side": "Poloha na výšku",
+    "msg::The body text does not fit on the container side here. Make it smaller or move it.": "Boční text se sem na stěnu nádoby nevejde. Zmenšete ho nebo ho posuňte."
   }
 }

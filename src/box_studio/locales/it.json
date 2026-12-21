@@ -920,6 +920,18 @@
     "ui:threaded::Engraved": "Inciso",
     "ui:threaded::Text rotation": "Rotazione del testo",
     "msg::The cap text does not fit on the cap top.": "Il testo non entra sulla sommità del tappo.",
-    "msg::Raised cap text sits on the print bed when the cap prints top-down; engrave it instead.": "Il testo in rilievo poggia sul piatto quando il tappo si stampa capovolto; usare il testo inciso."
+    "msg::Raised cap text sits on the print bed when the cap prints top-down; engrave it instead.": "Il testo in rilievo poggia sul piatto quando il tappo si stampa capovolto; usare il testo inciso.",
+    "ui:typography::Wrapped around a curved surface.": "Avvolto attorno a una superficie curva.",
+    "ui:typography::Projected onto a curved surface.": "Proiettato su una superficie curva.",
+    "ui:typography::Part of the text falls off the edge of the surface here.": "Parte del testo esce dal bordo della superficie qui.",
+    "ui:typography::The text is longer than the way around this surface.": "Il testo è più lungo del giro completo di questa superficie.",
+    "ui:typography::The surface turns too sharply under the text. Make it smaller or move it.": "La superficie curva troppo sotto il testo. Rimpiccioliscilo o spostalo.",
+    "ui:typography::The text crosses a step, hole or edge in the surface here.": "Il testo attraversa un gradino, un foro o uno spigolo della superficie qui.",
+    "msg::STL cannot cut engraving into a curved surface; it is left out. Export 3MF to keep it.": "L'STL non può incidere una superficie curva; l'incisione è stata omessa. Esporta in 3MF per mantenerla.",
+    "ui:threaded::Side text": "Testo laterale",
+    "ui:threaded::Text relief": "Rilievo del testo",
+    "ui:threaded::Position around": "Posizione intorno",
+    "ui:threaded::Position up the side": "Posizione in altezza",
+    "msg::The body text does not fit on the container side here. Make it smaller or move it.": "Il testo laterale non entra sul fianco del contenitore in questo punto. Rimpiccioliscilo o spostalo."
   }
 }
