@@ -72,10 +72,17 @@ MODULE_ORDER: list[str] = [
     "typography_geometry.py",
     "typography_surface.py",
     "typography.py",
+    "parts_core.py",
+    "parts_solid.py",
+    "parts_hardware.py",
+    "parts_hardware_i18n.py",
+    "parts_library.py",
+    "parts_ui.py",
     "threaded_ui.py",
     "studio_ui.py",
     "linux_ipc.py",
     "threaded_controller.py",
+    "parts_controller.py",
     "plugin_main.py",
 ]
 

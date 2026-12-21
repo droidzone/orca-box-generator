@@ -9,6 +9,7 @@ from .schema import normalize_params
 from .locale_catalog import TRANSLATIONS, LANGUAGE_NAMES, SUPPORTED_LANGUAGES, LANGUAGE_METADATA, normalize_language
 from .presets_catalog import BUILTIN_PRESETS
 from .internal_trays import TRAY_DEFAULTS, DIVIDER_DEFAULTS
+from .parts_ui import get_parts_button_html, get_parts_designer_html, get_parts_designer_script
 from .threaded_ui import get_threaded_button_html, get_threaded_designer_html, get_threaded_designer_script
 from .stationery import HOLDER_DEFAULTS, HOLDER_PRESETS
 
@@ -1771,6 +1772,7 @@ body[data-mode="dock"][data-dock-tab="print"] #card-typography {
             ↷
           </button>
           __TC_BUTTON__
+          __FP_BUTTON__
           <button id="btn-randomize" class="btn btn-soft">
             <span>🎲</span>
             <span data-i18n="btn_surprise">Surpreenda-me</span>
@@ -1844,6 +1846,7 @@ body[data-mode="dock"][data-dock-tab="print"] #card-typography {
                 ><button class="filter-chip" data-cat="stackable_bin" data-i18n="stackableBin">Empilhável</button
                 ><button class="filter-chip" data-cat="clamshell_pip" data-i18n="clamshellPip">Articulado PIP</button
                 ><button class="filter-chip" data-cat="drawers" data-drawer-text="galleryChip">Drawers</button
+                ><button class="filter-chip" data-cat="parts" data-fp-text="Parts">Parts</button
                 ><button
                   class="filter-chip"
                   data-cat="user"
@@ -3164,6 +3167,7 @@ body[data-mode="dock"][data-dock-tab="print"] #card-typography {
       aria-live="polite"
     ></div>
 __TC_DESIGNER__
+__FP_DESIGNER__
     <script>
 const INITIAL = __BOX_CONTEXT__;
 const OFFLINE_LANGUAGES = __BOX_LANGUAGES__;
@@ -5795,6 +5799,11 @@ function localeFormat(english, portuguese, values, context = null) {
     if (typeof m.type === "string" && m.type.startsWith("tc_")) {
       // Threaded Container Designer replies never touch the box design state.
       if (window.TC_DESIGNER) window.TC_DESIGNER.receive(m);
+      return;
+    }
+    if (typeof m.type === "string" && m.type.startsWith("fp_")) {
+      // Functional Parts replies never touch the box design state.
+      if (window.FP_DESIGNER) window.FP_DESIGNER.receive(m);
       return;
     }
     if (m.type === "support_result") {
@@ -8481,9 +8490,37 @@ function localeFormat(english, portuguese, values, context = null) {
             : "";
     return `<svg viewBox="0 0 124 92" fill="none" aria-hidden="true"><path d="M${ox} ${oy}l${dd} ${-dd * 0.5} ${ww} 0 ${-dd} ${dd * 0.5}Z" fill="#00a896" fill-opacity=".6" stroke="#80ffea"/><path d="M${ox} ${oy}v${hh}h${ww}v${-hh}M${ox + ww} ${oy}l${dd} ${-dd * 0.5}v${hh}l${-dd} ${dd * 0.5}" fill="#00796b" fill-opacity=".4" stroke="#55cfbb"/>${lid}${details}</svg>`;
   }
+  function functionalPartCards(grid) {
+    for (const item of INITIAL.functional_parts || []) {
+      const t = (text) => item.i18n?.[text]?.[document.documentElement.lang] || text;
+      const card = document.createElement("div");
+      card.className = "preset-card";
+      card.dataset.partId = item.id;
+      card.tabIndex = 0;
+      card.setAttribute("role", "button");
+      card.innerHTML =
+        '<div class="preset-thumb"><svg viewBox="0 0 48 48" fill="none" stroke="#55cfbb" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">' +
+        (item.icon || '<rect x="12" y="12" width="24" height="24" rx="4"/>') +
+        '</svg></div><div class="preset-meta"><div class="preset-name"></div><div class="preset-sub"></div></div>';
+      card.querySelector(".preset-name").textContent = t(item.name);
+      card.querySelector(".preset-sub").textContent = t(item.family);
+      card.onclick = () => window.FP_DESIGNER?.open(item.id);
+      card.onkeydown = (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          card.onclick();
+        }
+      };
+      grid.append(card);
+    }
+  }
   function presets() {
     const grid = $("presets");
     grid.replaceChildren();
+    if (presetFilter === "parts") {
+      functionalPartCards(grid);
+      return;
+    }
     const combined = [
       ...(INITIAL.user_presets || []).map((x) => ({ ...x, user: true })),
       ...drawerGalleryItems(),
@@ -8809,6 +8846,7 @@ function localeFormat(english, portuguese, values, context = null) {
   watchHostTheme();
 })();
 __TC_SCRIPT__
+__FP_SCRIPT__
 </script>
   </body>
 </html>
@@ -8845,6 +8883,9 @@ def get_studio_html(
         _BOX_HTML.replace("__TC_BUTTON__", get_threaded_button_html())
         .replace("__TC_DESIGNER__", get_threaded_designer_html())
         .replace("__TC_SCRIPT__", get_threaded_designer_script())
+        .replace("__FP_BUTTON__", get_parts_button_html())
+        .replace("__FP_DESIGNER__", get_parts_designer_html())
+        .replace("__FP_SCRIPT__", get_parts_designer_script())
         .replace("__INITIAL_LANG__", lang)
         .replace("__INITIAL_DIR__", next(m["direction"] for m in LANGUAGE_METADATA if m["code"] == lang))
         .replace("__INITIAL_THEME__", theme)

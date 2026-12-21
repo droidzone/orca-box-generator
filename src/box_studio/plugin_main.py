@@ -50,6 +50,8 @@ from .typography import (
 from .typography_fonts import FontRegistry
 from .internal_trays import active_trays, geometry_params, organization_active
 from .threaded_controller import ThreadedDesigner
+from .parts_controller import FunctionalPartsDesigner
+from .parts_library import fp_gallery
 
 
 
@@ -1062,6 +1064,13 @@ class BoxStudioController:
                 designer = self._threaded_designer = ThreadedDesigner(self)
             return designer
 
+    def functional_parts_designer(self):
+        with self._lock:
+            designer = getattr(self, "_functional_parts_designer", None)
+            if designer is None:
+                designer = self._functional_parts_designer = FunctionalPartsDesigner(self)
+            return designer
+
     def current_params(self):
         with self._lock:
             return copy.deepcopy(self._current_params)
@@ -1357,6 +1366,7 @@ class BoxStudioController:
                 self.get_presets_dir() / "user_presets.json"
             ),
             "drawer_gallery": drawer_gallery(normalize_params),
+            "functional_parts": fp_gallery(),
             "host": ctx,
             "mode": mode,
             "lang": ctx["lang"],
@@ -1912,6 +1922,14 @@ class BoxStudioController:
                     self.threaded_designer().handle(msg, send_fn)
                 except Exception as exc:
                     send_fn({"type": "tc_action_result", "ok": False, "action": action,
+                             "message": str(exc)})
+                return
+            if isinstance(action, str) and action.startswith("fp_"):
+                # Functional Parts designer: separate state, fp_* replies only.
+                try:
+                    self.functional_parts_designer().handle(msg, send_fn)
+                except Exception as exc:
+                    send_fn({"type": "fp_action_result", "ok": False, "action": action,
                              "message": str(exc)})
                 return
             if action == "set_language":

@@ -1,0 +1,31 @@
+# Functional parts
+
+The "Functional parts" screen (header button, or the Parts chip in the model gallery) holds
+standalone parts. One screen serves all of them: the form, checks, 3D preview, STL/3MF export,
+"Send to OrcaSlicer" and saved designs are generated from part definitions.
+
+| File | Role |
+| --- | --- |
+| `parts_core.py` | the definition contract: `fp_item`, `fp_msg`, `fp_pose`, `fp_texts`, normalizing |
+| `parts_solid.py` | `FpSolid`, the exact solid modeller (closed meshes of a few thousand triangles) |
+| `parts_library.py` | list of all parts, translations and custom control scripts |
+| `parts_ui.py`, `parts_controller.py` | the screen and its `fp_*` messages; no change needed per part |
+| `parts_hardware.py`, `parts_hardware_i18n.py` | an example of a part module |
+
+## Adding a part
+
+1. Write `parts_<family>.py` with a list of definitions (see the docstring of `parts_core.py`) and
+   `parts_<family>_i18n.py` with their translations.
+2. Import both in `parts_library.py`, and list them in `MODULE_ORDER` before `parts_library.py`.
+3. Run `python -m pytest tests/test_functional_parts.py`. It builds every part with its defaults,
+   presets and random sizes, and checks that every text and message is translated.
+
+Module-level names share one namespace in the single-file build: give public names a unique prefix.
+
+Field types: `number`, `integer`, `toggle`, `select` (`options`: `[value, label]` pairs), `text` and
+`custom`. `show_if` is `{key: value}` or `{key: [values]}`. A field's `fills` (`{option:
+{other_key: value}}`) sets other fields when it changes. A `custom` field names a `control`; add
+JavaScript to `FP_CONTROL_SCRIPTS` that sets `FP_CONTROLS.<control> = (host, value, onChange, api)
+=> {...}`. Its value is any JSON (`max_bytes`, 400 KB by default). `api.T(text)` translates.
+`actions` add buttons whose Python function receives the part's params and the current box design
+and returns values to set.
