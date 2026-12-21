@@ -13,6 +13,7 @@ from __future__ import annotations
 _SHAPES_JS = r"""
   // --- symbols and imported shapes -------------------------------------------
   let shapeCatalog = null;
+  const shapeText = (s) => localeText(s, s, lang, "ui:shapes");
   let shapeSerial = 0;
   const shapePending = new Map();
   const shapeCatalogWaiters = [];
@@ -106,14 +107,16 @@ _SHAPES_JS = r"""
     });
   }
   function shapeArtControl(host, value, onChange, T, options = {}) {
-    const t = T || ((s) => s);
-    let busy = false, note = "", failed = false, open = "", query = "", timer = 0;
+    const t = T || shapeText;
+    const st = options.state || {}; // survives a redraw of the surrounding panel
+    let busy = false, note = st.note || "", failed = false, timer = 0;
     host.classList.add("shape-art");
     function set(next) { value = next; draw(); onChange(next); }
     function finish(m, name, picture) {
       busy = false;
       failed = !m.ok;
       note = m.ok ? (m.warnings || []).map((w) => localeMessage(w, lang)).join(" ") : localeMessage(m.message || "", lang);
+      st.note = m.ok ? note : "";
       if (!m.ok) return draw();
       const next = { source: "file", name: m.name || name, contours: m.contours, width_mm: m.width_mm, height_mm: m.height_mm };
       if (picture) next.picture = { ...picture, threshold: m.threshold };
@@ -144,13 +147,13 @@ _SHAPES_JS = r"""
       }
     }
     function pick(item) {
-      note = ""; failed = false; open = "";
+      note = st.note = ""; failed = false; st.open = false;
       if (!options.resolve) return set({ source: "symbol", id: item.id });
       shapeAsk({ type: "shape_outline", id: item.id }, (m) => { if (m.ok) set({ source: "symbol", id: item.id, name: item.label, contours: m.contours }); });
     }
     function drawGrid(grid) {
       grid.textContent = "";
-      const q = query.trim().toLowerCase();
+      const q = (st.query || "").trim().toLowerCase();
       let shown = 0;
       for (const cat of shapeCatalog || []) {
         const items = cat.items.filter((i) => !q || (i.label + " " + i.id + " " + cat.category + " " + t(cat.category)).toLowerCase().includes(q));
@@ -184,13 +187,13 @@ _SHAPES_JS = r"""
       if (value && options.allowNone !== false) {
         const none = shapeEl("button", "btn", "×");
         none.type = "button"; none.title = t("Remove"); none.setAttribute("aria-label", t("Remove"));
-        none.onclick = () => { note = ""; set(null); };
+        none.onclick = () => { note = st.note = ""; set(null); };
         head.append(none);
       }
       const bar = shapeEl("div", "shape-bar");
-      const sym = shapeEl("button", "btn" + (open ? " on" : ""), t("Symbols"));
-      sym.type = "button"; sym.setAttribute("aria-expanded", String(!!open));
-      sym.onclick = () => { open = open ? "" : "symbols"; draw(); };
+      const sym = shapeEl("button", "btn" + (st.open ? " on" : ""), t("Symbols"));
+      sym.type = "button"; sym.setAttribute("aria-expanded", String(!!st.open));
+      sym.onclick = () => { st.open = !st.open; draw(); };
       const imp = shapeEl("button", "btn", t("Import a file…"));
       imp.type = "button"; imp.disabled = busy;
       const file = shapeEl("input");
@@ -198,7 +201,8 @@ _SHAPES_JS = r"""
       file.onchange = () => { load(file.files[0]); file.value = ""; };
       imp.onclick = () => file.click();
       bar.append(sym, imp, file);
-      host.append(head, bar);
+      if (value || busy || !options.compact) host.append(head);
+      host.append(bar);
       if (value?.source === "symbol") shapeWithCatalog(() => {
         const item = (shapeCatalog || []).flatMap((c) => c.items).find((i) => i.id === value?.id);
         if (!item || !view.isConnected) return;
@@ -222,12 +226,12 @@ _SHAPES_JS = r"""
         box.append(l1, l2, l3);
         host.append(box);
       }
-      if (open) {
+      if (st.open) {
         const search = shapeEl("input", "shape-search");
-        search.type = "search"; search.placeholder = t("Search symbols"); search.value = query;
+        search.type = "search"; search.placeholder = t("Search symbols"); search.value = st.query || "";
         search.setAttribute("aria-label", t("Search symbols"));
         const grid = shapeEl("div", "shape-grid");
-        search.oninput = () => { query = search.value; drawGrid(grid); };
+        search.oninput = () => { st.query = search.value; drawGrid(grid); };
         host.append(search, grid);
         shapeWithCatalog(() => drawGrid(grid));
       }

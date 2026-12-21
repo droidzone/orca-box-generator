@@ -25,7 +25,7 @@ from .typography_geometry import _dilate, _erode, signed_area, simplify_closed, 
 
 MAX_IMPORT_BYTES = 8_000_000
 MAX_OUTLINE_POINTS = 9000
-MAX_ELEMENTS = 20000
+MAX_DRAWING_ELEMENTS = 20000
 _MASK_PIXELS = 4.0e6
 _PX_MM = 25.4 / 96.0
 
@@ -563,7 +563,7 @@ class _SvgReader:
         if not tag or tag in _SKIPPED or depth > 60:
             return
         self.count += 1
-        if self.count > MAX_ELEMENTS:
+        if self.count > MAX_DRAWING_ELEMENTS:
             raise ShapeImportError("This drawing has too many elements. Simplify it and try again.")
         style = self.style(el, parent)
         if style.get("display") == "none":
@@ -1002,7 +1002,7 @@ def _dxf_curves(entities, blocks, tol, matrix=(1.0, 0.0, 0.0, 1.0, 0.0, 0.0), de
                         if mirror < 0:
                             m = _mat_mul((-1, 0, 0, 1, 0, 0), m)
                         out += _dxf_curves(inner, blocks, tol, _mat_mul(matrix, m), depth + 1)
-                        if len(out) > MAX_ELEMENTS:
+                        if len(out) > MAX_DRAWING_ELEMENTS:
                             raise ShapeImportError("This drawing has too many elements. Simplify it and try again.")
     return out
 

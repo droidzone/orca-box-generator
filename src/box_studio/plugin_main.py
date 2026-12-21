@@ -47,6 +47,7 @@ from .typography import (
     orient_with_parts,
     set_font_registry,
 )
+from .parts_shapes import SHAPE_MESSAGES, shape_message
 from .typography_fonts import FontRegistry
 from .internal_trays import active_trays, geometry_params, organization_active
 from .threaded_controller import ThreadedDesigner
@@ -1990,6 +1991,10 @@ class BoxStudioController:
                         send_fn({"type": "fonts_result", "ok": False, "families": [], "message": str(exc)})
 
                 threading.Thread(target=list_fonts, name="OrcaBoxStudio-Fonts", daemon=True).start()
+                return
+            if action in SHAPE_MESSAGES:
+                threading.Thread(target=lambda: send_fn(shape_message(msg)), name="OrcaBoxStudio-Shapes",
+                                 daemon=True).start()
                 return
             if action == "font_preview":
                 registry = self.ensure_fonts()

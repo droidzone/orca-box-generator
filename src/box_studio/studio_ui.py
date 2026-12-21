@@ -9,6 +9,7 @@ from .schema import normalize_params
 from .locale_catalog import TRANSLATIONS, LANGUAGE_NAMES, SUPPORTED_LANGUAGES, LANGUAGE_METADATA, normalize_language
 from .presets_catalog import BUILTIN_PRESETS
 from .internal_trays import TRAY_DEFAULTS, DIVIDER_DEFAULTS
+from .shapes_ui import get_shapes_css, get_shapes_script
 from .threaded_ui import get_threaded_button_html, get_threaded_designer_html, get_threaded_designer_script
 from .stationery import HOLDER_DEFAULTS, HOLDER_PRESETS
 
@@ -1578,6 +1579,7 @@ body[data-mode="dock"][data-dock-tab="print"] #card-typography {
 .typo-modal-foot { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 .typo-shape-picks { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .typo-shape-pick { min-width: 30px; font-size: 15px; line-height: 1; padding: 4px 6px; }
+__SHAPES_CSS__
 .typo-font-note { margin: 6px 0 0; font-size: 11px; opacity: 0.75; line-height: 1.35; }
 
 @media (max-width: 960px) {
@@ -5794,6 +5796,7 @@ function localeFormat(english, portuguese, values, context = null) {
     }
     if (!m || typeof m !== "object") return;
     if (typeof typoReceive === "function" && typoReceive(m)) return;
+    if (typeof shapeReceive === "function" && shapeReceive(m)) return;
     if (typeof m.type === "string" && m.type.startsWith("tc_")) {
       // Threaded Container Designer replies never touch the box design state.
       if (window.TC_DESIGNER) window.TC_DESIGNER.receive(m);
@@ -7895,6 +7898,8 @@ function localeFormat(english, portuguese, values, context = null) {
     sizeRow.append(unit);
     props.append(sizeRow);
   }
+__SHAPES_SCRIPT__
+  const typoArt = new Map(); // object id -> what the artwork control showed
   function typoShapeFields(obj, props) {
     const shapeRow = typoEl("div", "typo-block");
     shapeRow.append(typoEl("span", "ctrl-label", tt("Shape")));
@@ -7911,6 +7916,20 @@ function localeFormat(english, portuguese, values, context = null) {
       picks.append(b);
     }
     shapeRow.append(picks);
+    const art = typoEl("div");
+    const memo = typoArt.get(obj.id) || { state: {}, value: null };
+    typoArt.set(obj.id, memo);
+    if (obj.shape !== "custom") memo.value = null;
+    else if (!memo.value || memo.value.contours !== obj.contours)
+      memo.value = { ...(memo.value || {}), source: "file", name: obj.name, contours: obj.contours };
+    shapeArtControl(art, memo.value, (value) => {
+      if (!value || !typoFind(obj.id)) return;
+      const first = obj.shape !== "custom";
+      memo.value = value;
+      typoSet(obj.id, { shape: "custom", contours: value.contours, name: value.name || "",
+        ...(first ? { size: Math.max(obj.size, 15), shape_height: Math.max(obj.size, 15) } : {}) }, 0);
+    }, shapeText, { resolve: true, compact: true, allowNone: false, state: memo.state });
+    shapeRow.append(art);
     props.append(shapeRow);
     const square = ["circle", "hexagon", "square", "triangle", "star"].includes(obj.shape);
     props.append(typoNumberRow(square ? tt("Size (mm)") : tt("Width (mm)"), obj.size, 0.5, 200, 0.5, (x) => typoSet(obj.id, { size: x }, 0), "typo-shape-size"));
@@ -8970,6 +8989,8 @@ def get_studio_html(
         _BOX_HTML.replace("__TC_BUTTON__", get_threaded_button_html())
         .replace("__TC_DESIGNER__", get_threaded_designer_html())
         .replace("__TC_SCRIPT__", get_threaded_designer_script())
+        .replace("__SHAPES_CSS__", get_shapes_css())
+        .replace("__SHAPES_SCRIPT__", get_shapes_script())
         .replace("__INITIAL_LANG__", lang)
         .replace("__INITIAL_DIR__", next(m["direction"] for m in LANGUAGE_METADATA if m["code"] == lang))
         .replace("__INITIAL_THEME__", theme)
