@@ -478,9 +478,6 @@
     "msg::Trays {first} and {second} collide; separate their heights.": "Лотки {first} и {second} пересекаются; разнесите их по высоте.",
     "msg::Tray {first} cannot be lifted past the supports of tray {second}; make it narrower.": "Лоток {first} нельзя вынуть мимо опор лотка {second}; сделайте его уже.",
     "msg::Editable CAD export does not include internal trays yet; export STL or 3MF.": "Редактируемый CAD-экспорт пока не включает внутренние лотки; экспортируйте STL или 3MF.",
-    "ui:drawers::Internal organization": "Внутренняя организация",
-    "ui:drawers::Drawer System": "Система ящиков",
-    "ui:drawers::Turns the box into a drawer cabinet with a sliding drawer on captive 45° rails, a rear stop, removable stop keys and an integrated finger pull. Use the opening slider to slide the drawer.": "Превращает коробку в шкафчик с выдвижным ящиком на неразъёмных направляющих 45°, задним упором, съёмными стопорными ключами и встроенной ручкой-выемкой. Ползунок открытия выдвигает ящик.",
     "ui:drawers::Drawer layout": "Расположение ящиков",
     "ui:drawers::Arrangement": "Компоновка",
     "ui:drawers::Single drawer module": "Модуль с одним ящиком",
@@ -925,6 +922,18 @@
     "ui:threaded::Engraved": "Гравированный",
     "ui:threaded::Text rotation": "Поворот текста",
     "msg::The cap text does not fit on the cap top.": "Надпись не помещается на верх крышки.",
-    "msg::Raised cap text sits on the print bed when the cap prints top-down; engrave it instead.": "Выпуклая надпись ляжет на стол при печати крышки верхом вниз; сделайте её гравированной."
+    "msg::Raised cap text sits on the print bed when the cap prints top-down; engrave it instead.": "Выпуклая надпись ляжет на стол при печати крышки верхом вниз; сделайте её гравированной.",
+    "ui:drawers::Drawers": "Ящики",
+    "ui:drawers::Drawer cabinet": "Шкафчик с ящиками",
+    "ui:drawers::Drawers slide on captive 45° rails with a rear stop, removable stop keys and an integrated finger pull. The cabinet's outer size is under Construction; choose another style there to go back to a box.": "Ящики скользят по захватывающим направляющим 45° с задним упором, съёмными стопорными ключами и встроенной выемкой под палец. Внешний размер шкафчика задаётся в разделе «Конструкция»; выберите там другой стиль, чтобы вернуться к коробке.",
+    "ui:drawers::1 drawer": "1 ящик",
+    "ui:drawers::{n} drawers": "Ящиков: {n}",
+    "ui:drawers::Single drawer": "Один ящик",
+    "ui:drawers::Two stacked drawers": "Два ящика друг над другом",
+    "ui:drawers::Three-drawer tower": "Башня из трёх ящиков",
+    "ui:drawers::Two side by side": "Два рядом",
+    "ui:drawers::2 × 2 cabinet": "Шкафчик 2 × 2",
+    "ui:drawers::Two small over one wide": "Два малых над одним широким",
+    "ui:drawers::3 × 3 parts organiser": "Органайзер для мелочей 3 × 3"
   }
 }

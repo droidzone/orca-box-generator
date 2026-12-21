@@ -28,6 +28,7 @@ from box_studio.drawer_system import (  # noqa: E402
     REAR_GAP,
     drawer_layout,
     drawer_geometry_params,
+    drawer_system_active,
     mechanical_report,
     normalize_drawer_system,
     validate_drawer_system,
@@ -318,7 +319,15 @@ class DrawerUiTests(unittest.TestCase):
         from box_studio.studio_ui import get_studio_html
 
         html = get_studio_html()
-        self.assertIn('id="drawer-system-card"', html)
+        self.assertIn('id="card-drawers"', html)
+        # The cabinet is its own model: a gallery filter and a Construction style.
+        self.assertIn('data-cat="drawers"', html)
+        self.assertIn('value="drawer_cabinet"', html)
+        # Numeric drawer settings use the slider + number rows of the Construction card.
+        ranges = re.findall(r'data-drawer-range="(\w+)"', html)
+        numbers = re.findall(r'<input class="ctrl-num" data-drawer="(\w+)"', html)
+        self.assertEqual(sorted(ranges), sorted(numbers))
+        self.assertGreaterEqual(len(ranges), 13)
         block = html[html.index("const DRAWER_TEXT = {"):html.index("const drawerText")]
         english = re.findall(r':\s*\[\s*"((?:[^"\\]|\\.)*)"', block)
         self.assertGreater(len(english), 30)
@@ -326,6 +335,20 @@ class DrawerUiTests(unittest.TestCase):
             for text in english:
                 text = json.loads('"' + text + '"')
                 self.assertIn("ui:drawers::" + text, catalog, (code, text))
+
+
+    def test_gallery_cabinets_are_valid_and_translated(self):
+        from box_studio.drawer_system import drawer_gallery
+
+        items = drawer_gallery(normalize_params)
+        self.assertGreaterEqual(len(items), 6)
+        self.assertEqual(len({item["id"] for item in items}), len(items))
+        for item in items:
+            p = item["params"]
+            self.assertTrue(drawer_system_active(p), item["id"])
+            self.assertEqual(validate_params(p), [], item["id"])
+            for code, catalog in TRANSLATIONS.items():
+                self.assertIn("ui:drawers::" + item["name_en"], catalog, (code, item["name_en"]))
 
 
 GRID = ({"width_x": 130, "depth_y": 80, "height_z": 70}, {"rows": 2, "columns": 2, "compartments_x": 2})

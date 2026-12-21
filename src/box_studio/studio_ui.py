@@ -810,11 +810,23 @@ input[type="range"].orca-slider::-webkit-slider-thumb:hover {
 .drawer-row-card input {
   width: 100%;
 }
-.ctrl-row.drawer-num {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+/* Drawer cabinet: a model of its own; box-only controls step aside. */
+#card-drawers[hidden],
+body.drawer-cabinet-mode #card-envelope,
+body.drawer-cabinet-mode #card-textures,
+body.drawer-cabinet-mode #card-organization,
+body.drawer-cabinet-mode #card-silhouette .curve-editor-wrap,
+body.drawer-cabinet-mode #card-silhouette .curve-hint,
+body.drawer-cabinet-mode [data-slider="lid_height"] {
+  display: none !important;
+}
+#card-drawers > .helper-note {
+  margin: 0 0 6px;
+}
+.preset-thumb .drawer-thumb-front {
+  fill: #00796b;
+  fill-opacity: 0.6;
+  stroke: #55cfbb;
 }
 .tex-card {
   background: var(--bg-panel);
@@ -1827,6 +1839,7 @@ body[data-mode="dock"][data-dock-tab="print"] #card-typography {
                 ><button class="filter-chip" data-cat="snap_latch" data-i18n="snapLatch">Travas</button
                 ><button class="filter-chip" data-cat="stackable_bin" data-i18n="stackableBin">Empilhável</button
                 ><button class="filter-chip" data-cat="clamshell_pip" data-i18n="clamshellPip">Articulado PIP</button
+                ><button class="filter-chip" data-cat="drawers" data-drawer-text="galleryChip">Drawers</button
                 ><button
                   class="filter-chip"
                   data-cat="user"
@@ -1854,6 +1867,7 @@ body[data-mode="dock"][data-dock-tab="print"] #card-typography {
                   <option value="snap_latch" data-i18n="snapLatch">Tampa com travas</option>
                   <option value="stackable_bin" data-i18n="stackableBin">Caixa empilhável</option>
                   <option value="clamshell_pip" data-i18n="clamshellPip">Estojo articulado PIP</option>
+                  <option value="drawer_cabinet" data-drawer-text="styleOption">Drawer cabinet</option>
                 </select></label
               >
               <div data-slider="width_x" class="ctrl-row">
@@ -2444,18 +2458,12 @@ body[data-mode="dock"][data-dock-tab="print"] #card-typography {
               </div>
               <div id="org-body" hidden></div>
             </div>
-            <div id="card-drawers" class="studio-card">
+            <div id="card-drawers" class="studio-card" hidden>
               <div class="card-head">
-                <span class="card-title" data-drawer-text="section">Internal organization</span>
+                <span class="card-title" data-drawer-text="cardTitle">Drawers</span>
               </div>
-              <div class="tex-card expanded" id="drawer-system-card">
-                <div class="tex-head">
-                  <span class="tex-title-wrap" data-drawer-text="title">Drawer System</span>
-                  <label class="toggle-switch"><input id="drawer_enabled" type="checkbox" data-drawer="enabled" /><span class="toggle-track"></span></label>
-                </div>
-                <div class="tex-body">
-                  <p class="helper-note" data-drawer-text="intro"></p>
-                  <div id="drawer-controls">
+              <p class="helper-note" data-drawer-text="intro"></p>
+              <div id="drawer-controls">
                     <div class="drawer-subhead" data-drawer-text="layoutHead"></div>
                     <div class="divider-count-row"><span class="ctrl-label" data-drawer-text="rowsLabel"></span><span class="divider-stepper"><button class="btn btn-soft" type="button" data-drawer-grid="rows" data-delta="-1">−</button><output id="drawer-rows">1</output><button class="btn btn-soft" type="button" data-drawer-grid="rows" data-delta="1">+</button></span></div>
                     <div class="divider-count-row"><span class="ctrl-label" data-drawer-text="columnsLabel"></span><span class="divider-stepper"><button class="btn btn-soft" type="button" data-drawer-grid="columns" data-delta="-1">−</button><output id="drawer-columns">1</output><button class="btn btn-soft" type="button" data-drawer-grid="columns" data-delta="1">+</button></span></div>
@@ -2467,28 +2475,26 @@ body[data-mode="dock"][data-dock-tab="print"] #card-typography {
                     <div class="drawer-subhead" data-drawer-text="mechanismHead"></div>
                     <label class="ctrl-row"><span class="ctrl-label" data-drawer-text="mechanism"></span><select class="vp-select box-select" data-drawer="mechanism"><option value="side_rails" data-drawer-text="opt_side_rails"></option></select></label>
                     <label class="ctrl-row"><span class="ctrl-label" data-drawer-text="clearance_profile"></span><select class="vp-select box-select" data-drawer="clearance_profile"><option value="pla" data-drawer-text="opt_pla"></option><option value="petg" data-drawer-text="opt_petg"></option><option value="abs" data-drawer-text="opt_abs"></option><option value="custom" data-drawer-text="opt_custom"></option></select></label>
-                    <label class="ctrl-row drawer-num"><span class="ctrl-label" data-drawer-text="running_clearance"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="running_clearance" type="number" min="0.1" max="1" step="0.05" /><span class="ctrl-unit">mm</span></span></label>
-                    <label class="ctrl-row drawer-num"><span class="ctrl-label" data-drawer-text="rail_engagement"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="rail_engagement" type="number" min="0.8" max="4" step="0.1" /><span class="ctrl-unit">mm</span></span></label>
-                    <label class="ctrl-row drawer-num"><span class="ctrl-label" data-drawer-text="rail_height"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="rail_height" type="number" min="3" max="16" step="0.5" /><span class="ctrl-unit">mm</span></span></label>
+                    <div class="ctrl-row" data-drawer-slider="running_clearance"><label class="ctrl-top"><span class="ctrl-label" data-drawer-text="running_clearance"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="running_clearance" type="number" min="0.1" max="1" step="0.05" /><span class="ctrl-unit">mm</span></span></label><input class="orca-slider" data-drawer-range="running_clearance" type="range" min="0.1" max="1" step="0.05" /></div>
+                    <div class="ctrl-row" data-drawer-slider="rail_engagement"><label class="ctrl-top"><span class="ctrl-label" data-drawer-text="rail_engagement"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="rail_engagement" type="number" min="0.8" max="4" step="0.1" /><span class="ctrl-unit">mm</span></span></label><input class="orca-slider" data-drawer-range="rail_engagement" type="range" min="0.8" max="4" step="0.1" /></div>
+                    <div class="ctrl-row" data-drawer-slider="rail_height"><label class="ctrl-top"><span class="ctrl-label" data-drawer-text="rail_height"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="rail_height" type="number" min="3" max="16" step="0.5" /><span class="ctrl-unit">mm</span></span></label><input class="orca-slider" data-drawer-range="rail_height" type="range" min="3" max="16" step="0.5" /></div>
                     <div class="drawer-subhead" data-drawer-text="geometryHead"></div>
-                    <label class="ctrl-row drawer-num"><span class="ctrl-label" data-drawer-text="wall_thickness"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="wall_thickness" type="number" min="0.8" max="6" step="0.1" /><span class="ctrl-unit">mm</span></span></label>
-                    <label class="ctrl-row drawer-num"><span class="ctrl-label" data-drawer-text="floor_thickness"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="floor_thickness" type="number" min="0.6" max="6" step="0.1" /><span class="ctrl-unit">mm</span></span></label>
-                    <label class="ctrl-row drawer-num"><span class="ctrl-label" data-drawer-text="corner_radius"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="corner_radius" type="number" min="0" max="15" step="0.5" /><span class="ctrl-unit">mm</span></span></label>
-                    <label class="ctrl-row drawer-num"><span class="ctrl-label" data-drawer-text="front_thickness"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="front_thickness" type="number" min="2" max="12" step="0.5" /><span class="ctrl-unit">mm</span></span></label>
+                    <div class="ctrl-row" data-drawer-slider="wall_thickness"><label class="ctrl-top"><span class="ctrl-label" data-drawer-text="wall_thickness"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="wall_thickness" type="number" min="0.8" max="6" step="0.1" /><span class="ctrl-unit">mm</span></span></label><input class="orca-slider" data-drawer-range="wall_thickness" type="range" min="0.8" max="6" step="0.1" /></div>
+                    <div class="ctrl-row" data-drawer-slider="floor_thickness"><label class="ctrl-top"><span class="ctrl-label" data-drawer-text="floor_thickness"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="floor_thickness" type="number" min="0.6" max="6" step="0.1" /><span class="ctrl-unit">mm</span></span></label><input class="orca-slider" data-drawer-range="floor_thickness" type="range" min="0.6" max="6" step="0.1" /></div>
+                    <div class="ctrl-row" data-drawer-slider="corner_radius"><label class="ctrl-top"><span class="ctrl-label" data-drawer-text="corner_radius"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="corner_radius" type="number" min="0" max="15" step="0.5" /><span class="ctrl-unit">mm</span></span></label><input class="orca-slider" data-drawer-range="corner_radius" type="range" min="0" max="15" step="0.5" /></div>
+                    <div class="ctrl-row" data-drawer-slider="front_thickness"><label class="ctrl-top"><span class="ctrl-label" data-drawer-text="front_thickness"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="front_thickness" type="number" min="2" max="12" step="0.5" /><span class="ctrl-unit">mm</span></span></label><input class="orca-slider" data-drawer-range="front_thickness" type="range" min="2" max="12" step="0.5" /></div>
                     <div class="drawer-subhead" data-drawer-text="stopsHead"></div>
                     <label class="ctrl-row"><span class="ctrl-label" data-drawer-text="front_stop"></span><select class="vp-select box-select" data-drawer="front_stop"><option value="removable" data-drawer-text="opt_removable"></option><option value="none" data-drawer-text="opt_none"></option></select></label>
-                    <label class="ctrl-row drawer-num"><span class="ctrl-label" data-drawer-text="max_travel"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="max_travel" type="number" min="0" max="400" step="1" /><span class="ctrl-unit">mm</span></span></label>
+                    <div class="ctrl-row" data-drawer-slider="max_travel"><label class="ctrl-top"><span class="ctrl-label" data-drawer-text="max_travel"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="max_travel" type="number" min="0" max="400" step="1" /><span class="ctrl-unit">mm</span></span></label><input class="orca-slider" data-drawer-range="max_travel" type="range" min="0" max="300" step="1" /></div>
                     <div class="drawer-subhead" data-drawer-text="compartmentsHead"></div>
-                    <label class="ctrl-row drawer-num"><span class="ctrl-label" data-drawer-text="compartments_x"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="compartments_x" type="number" min="1" max="6" step="1" /></span></label>
-                    <label class="ctrl-row drawer-num"><span class="ctrl-label" data-drawer-text="compartments_y"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="compartments_y" type="number" min="1" max="6" step="1" /></span></label>
+                    <div class="ctrl-row" data-drawer-slider="compartments_x"><label class="ctrl-top"><span class="ctrl-label" data-drawer-text="compartments_x"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="compartments_x" type="number" min="1" max="6" step="1" /></span></label><input class="orca-slider" data-drawer-range="compartments_x" type="range" min="1" max="6" step="1" /></div>
+                    <div class="ctrl-row" data-drawer-slider="compartments_y"><label class="ctrl-top"><span class="ctrl-label" data-drawer-text="compartments_y"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="compartments_y" type="number" min="1" max="6" step="1" /></span></label><input class="orca-slider" data-drawer-range="compartments_y" type="range" min="1" max="6" step="1" /></div>
                     <div class="drawer-subhead" data-drawer-text="handleHead"></div>
                     <label class="ctrl-row"><span class="ctrl-label" data-drawer-text="handle"></span><select class="vp-select box-select" data-drawer="handle"><option value="recessed" data-drawer-text="opt_recessed"></option><option value="notch" data-drawer-text="opt_notch"></option><option value="none" data-drawer-text="opt_none"></option></select></label>
-                    <label class="ctrl-row drawer-num"><span class="ctrl-label" data-drawer-text="handle_width"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="handle_width" type="number" min="8" max="200" step="1" /><span class="ctrl-unit">mm</span></span></label>
-                    <label class="ctrl-row drawer-num"><span class="ctrl-label" data-drawer-text="handle_height"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="handle_height" type="number" min="4" max="60" step="1" /><span class="ctrl-unit">mm</span></span></label>
-                    <label class="ctrl-row drawer-num"><span class="ctrl-label" data-drawer-text="handle_depth"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="handle_depth" type="number" min="1" max="8" step="0.5" /><span class="ctrl-unit">mm</span></span></label>
+                    <div class="ctrl-row" data-drawer-slider="handle_width"><label class="ctrl-top"><span class="ctrl-label" data-drawer-text="handle_width"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="handle_width" type="number" min="8" max="200" step="1" /><span class="ctrl-unit">mm</span></span></label><input class="orca-slider" data-drawer-range="handle_width" type="range" min="8" max="150" step="1" /></div>
+                    <div class="ctrl-row" data-drawer-slider="handle_height"><label class="ctrl-top"><span class="ctrl-label" data-drawer-text="handle_height"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="handle_height" type="number" min="4" max="60" step="1" /><span class="ctrl-unit">mm</span></span></label><input class="orca-slider" data-drawer-range="handle_height" type="range" min="4" max="60" step="1" /></div>
+                    <div class="ctrl-row" data-drawer-slider="handle_depth"><label class="ctrl-top"><span class="ctrl-label" data-drawer-text="handle_depth"></span><span class="ctrl-val-wrap"><input class="ctrl-num" data-drawer="handle_depth" type="number" min="1" max="8" step="0.5" /><span class="ctrl-unit">mm</span></span></label><input class="orca-slider" data-drawer-range="handle_depth" type="range" min="1" max="8" step="0.5" /></div>
                     <p id="drawer-report" class="helper-note" aria-live="polite"></p>
-                  </div>
-                </div>
               </div>
             </div>
             <div id="card-envelope" class="studio-card">
@@ -3813,8 +3819,10 @@ function localeFormat(english, portuguese, values, context = null) {
       ? "Integral axle diameter"
       : "Pin diameter";
     diameterLabel.textContent = localeText(diameterLabel.dataset.en, diameterLabel.dataset.pt);
-    $("open").disabled = lidless || INITIAL.preview_mode === "calibration";
-    $("play").disabled = lidless || INITIAL.preview_mode === "calibration";
+    // A drawer cabinet has no lid, but the opening slider slides its drawers.
+    const slides = lidless && p.drawer_system?.enabled !== true;
+    $("open").disabled = slides || INITIAL.preview_mode === "calibration";
+    $("play").disabled = slides || INITIAL.preview_mode === "calibration";
     for (const key of ["lid_height", "lip_depth", "fit_clearance"]) {
       const row = document.querySelector('[data-slider="' + key + '"]');
       row.style.display =
@@ -4968,12 +4976,15 @@ function localeFormat(english, portuguese, values, context = null) {
   };
   const DRAWER_PROFILE_CLEARANCE = { pla: 0.3, petg: 0.4, abs: 0.35 };
   const DRAWER_TEXT = {
-    section: ["Internal organization", "Organização interna"],
-    title: ["Drawer System", "Sistema de gavetas"],
+    cardTitle: ["Drawers", "Gavetas"],
+    galleryChip: ["Drawers", "Gavetas"],
+    styleOption: ["Drawer cabinet", "Gaveteiro"],
     intro: [
-      "Turns the box into a drawer cabinet with a sliding drawer on captive 45° rails, a rear stop, removable stop keys and an integrated finger pull. Use the opening slider to slide the drawer.",
-      "Transforma a caixa num gaveteiro com uma gaveta deslizante em trilhos cativos a 45°, batente traseiro, chaves de batente removíveis e puxador embutido. Use o controle de abertura para deslizar a gaveta.",
+      "Drawers slide on captive 45° rails with a rear stop, removable stop keys and an integrated finger pull. The cabinet's outer size is under Construction; choose another style there to go back to a box.",
+      "As gavetas deslizam em trilhos cativos a 45° com batente traseiro, chaves de batente removíveis e puxador embutido. O tamanho externo do gaveteiro fica em Construção; escolha outro estilo ali para voltar a uma caixa.",
     ],
+    oneDrawer: ["1 drawer", "1 gaveta"],
+    countN: ["{n} drawers", "{n} gavetas"],
     layoutHead: ["Drawer layout", "Disposição das gavetas"],
     mount: ["Arrangement", "Arranjo"],
     opt_standalone: ["Single drawer module", "Módulo de uma gaveta"],
@@ -5057,8 +5068,15 @@ function localeFormat(english, portuguese, values, context = null) {
       if (e.type === "checkbox") e.checked = value === true;
       else e.value = value;
     });
-    $("drawer-controls").hidden = !ds.enabled;
-    $("drawer-system-card").classList.toggle("enabled", ds.enabled);
+    document.querySelectorAll("[data-drawer-range]").forEach((e) => {
+      e.value = ds[e.dataset.drawerRange];
+      e.disabled = e.dataset.drawerRange === "running_clearance" && ds.clearance_profile !== "custom";
+    });
+    // A drawer cabinet is a model of its own (chosen in the gallery or as a
+    // Construction style); this card only holds its drawers.
+    $("card-drawers").hidden = !ds.enabled;
+    document.body.classList.toggle("drawer-cabinet-mode", ds.enabled === true);
+    if (ds.enabled) $("style").value = "drawer_cabinet";
     const custom = document.querySelector('[data-drawer="running_clearance"]');
     if (custom) custom.disabled = ds.clearance_profile !== "custom";
     for (const key of ["handle_width", "handle_height", "handle_depth"]) {
@@ -5265,6 +5283,40 @@ function localeFormat(english, portuguese, values, context = null) {
       else changeDrawer(key, e.value);
     }),
   );
+  document.querySelectorAll("[data-drawer-range]").forEach((range) => {
+    const key = range.dataset.drawerRange;
+    range.addEventListener("input", () => {
+      const number = document.querySelector('[data-drawer="' + key + '"]');
+      if (number) number.value = range.value;
+      requestPreview(false);
+    });
+    range.addEventListener("change", () => changeDrawer(key, Number(range.value)));
+  });
+  function enterDrawerCabinet() {
+    snapshot();
+    p.drawer_system = Object.assign(drawerSystem(), { enabled: true });
+    p.style = "open_bin";
+    if (["lid_only", "gasket", "fit_test_kit"].includes(p.export_target)) p.export_target = "base_and_lid";
+    if (p.internal_organization && p.internal_organization.enabled)
+      p.internal_organization = Object.assign({}, p.internal_organization, { enabled: false });
+    INITIAL.drawer_preview_index = 0;
+    sync();
+    requestPreview();
+  }
+  {
+    const styleSelect = $("style");
+    const boxStyleChange = styleSelect.onchange;
+    styleSelect.onchange = () => {
+      if (styleSelect.value === "drawer_cabinet") return enterDrawerCabinet();
+      const leaving = drawerSystem().enabled;
+      if (typeof boxStyleChange === "function") boxStyleChange();
+      if (leaving) {
+        p.drawer_system = Object.assign(drawerSystem(), { enabled: false });
+        sync();
+        requestPreview();
+      }
+    };
+  }
   // ---- Dividers: compartment steppers, chips and the pencil tool ----
   const DIVIDER_TEXT = {
     draw: ["Draw", "Desenhar"],
@@ -6537,14 +6589,12 @@ function localeFormat(english, portuguese, values, context = null) {
   function loadMeshes(items, drawImmediately = true) {
     configureOpening();
     const calibration = INITIAL.preview_mode === "calibration";
-    $("open").disabled =
-      calibration || ["open_bin", "stackable_bin"].includes(meshParams.style);
-    $("play").disabled =
-      calibration || ["open_bin", "stackable_bin"].includes(meshParams.style);
-    if (
-      calibration ||
-      ["open_bin", "stackable_bin"].includes(meshParams.style)
-    ) {
+    const fixedOpening =
+      ["open_bin", "stackable_bin"].includes(meshParams.style) &&
+      meshParams.drawer_system?.enabled !== true;
+    $("open").disabled = calibration || fixedOpening;
+    $("play").disabled = calibration || fixedOpening;
+    if (calibration || fixedOpening) {
       playing = false;
       $("play").textContent = "▶";
     }
@@ -8188,13 +8238,59 @@ function localeFormat(english, portuguese, values, context = null) {
       Object.fromEntries(
         Object.keys(params)
           .filter((k) => !ignored.has(k))
+          // Optional sections the page fills in with empty defaults (no trays,
+          // no drawers, no text) do not make a design differ from its preset.
+          .filter((k) => !(k === "internal_organization" && params[k]?.enabled !== true))
+          .filter((k) => !(k === "drawer_system" && params[k]?.enabled !== true))
+          .filter((k) => !(k === "design_objects" && !(params[k] || []).length))
           .sort()
           .map((k) => [k, params[k]]),
       ),
     );
   }
+  function drawerGalleryItems() {
+    return (INITIAL.drawer_gallery || []).map((x) => ({ ...x, drawer_gallery: true }));
+  }
+  function drawerGalleryRows(params) {
+    const ds = params.drawer_system || {};
+    if (Array.isArray(ds.layout) && ds.layout.length)
+      return ds.layout.map((r) => ({ height: Number(r.height) || 1, columns: (r.columns || [1]).map((w) => Number(w) || 1) }));
+    return Array.from({ length: Math.max(1, ds.rows || 1) }, () => ({ height: 1, columns: Array(Math.max(1, ds.columns || 1)).fill(1) }));
+  }
+  function drawerGallerySubtitle(params) {
+    const n = drawerGalleryRows(params).reduce((sum, r) => sum + r.columns.length, 0);
+    const count = n === 1
+      ? localeText("1 drawer", "1 gaveta", null, "ui:drawers")
+      : localeFormat("{n} drawers", "{n} gavetas", { n }, "ui:drawers");
+    return `${params.width_x}×${params.depth_y}×${params.height_z} mm · ${count}`;
+  }
+  function drawerThumb(params) {
+    // Front view of the cabinet with its drawer fronts and finger pulls.
+    const w = params.width_x || 100, h = params.height_z || 60, d = params.depth_y || 80;
+    const sx = Math.min(70 / w, 54 / h);
+    const ww = w * sx, hh = h * sx, dd = Math.min(18, d * sx * 0.3);
+    const ox = 56 - ww / 2 - dd / 2, oy = 82 - hh;
+    const rows = drawerGalleryRows(params);
+    const inset = 2.2, gap = 1.4;
+    const totalH = rows.reduce((a, r) => a + r.height, 0);
+    let y = oy + inset, out = "";
+    for (const r of rows) {
+      const rh = (hh - 2 * inset - gap * (rows.length - 1)) * (r.height / totalH);
+      const totalW = r.columns.reduce((a, c) => a + c, 0);
+      let x = ox + inset;
+      for (const c of r.columns) {
+        const cw = (ww - 2 * inset - gap * (r.columns.length - 1)) * (c / totalW);
+        const pw = Math.min(cw * 0.45, 16), ph = Math.min(rh * 0.28, 4);
+        out += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${cw.toFixed(1)}" height="${rh.toFixed(1)}" rx="1.2" fill="#00a896" fill-opacity=".55" stroke="#80ffea"/>`;
+        out += `<rect x="${(x + cw / 2 - pw / 2).toFixed(1)}" y="${(y + rh * 0.32).toFixed(1)}" width="${pw.toFixed(1)}" height="${ph.toFixed(1)}" rx="${(ph / 2).toFixed(1)}" fill="#26363e" stroke="#ffcf77" stroke-width=".8"/>`;
+        x += cw + gap;
+      }
+      y += rh + gap;
+    }
+    return `<svg viewBox="0 0 124 92" fill="none" aria-hidden="true"><path d="M${ox} ${oy}l${dd} ${-dd * 0.5}h${ww}l${-dd} ${dd * 0.5}Z" fill="#00a896" fill-opacity=".35" stroke="#55cfbb"/><path d="M${ox + ww} ${oy}l${dd} ${-dd * 0.5}v${hh}l${-dd} ${dd * 0.5}Z" class="drawer-thumb-front"/><rect x="${ox}" y="${oy}" width="${ww}" height="${hh}" class="drawer-thumb-front"/>${out}</svg>`;
+  }
   function syncPresetSelection() {
-    const all = [...(INITIAL.user_presets || []), ...(INITIAL.presets || [])];
+    const all = [...(INITIAL.user_presets || []), ...drawerGalleryItems(), ...(INITIAL.presets || [])];
     const selected = all.find((item) => item.id === activePreset);
     const signature = presetSignature(p);
     if (!selected || presetSignature(selected.params) !== signature)
@@ -8204,6 +8300,7 @@ function localeFormat(english, portuguese, values, context = null) {
     presets();
   }
   function presetThumb(params) {
+    if (params.drawer_system?.enabled === true) return drawerThumb(params);
     if (params.style === "rugged_box") {
       // Domain thumbnail: deep lid, chamfered lower edge and two lid-mounted clips.
       return `<svg viewBox="0 0 124 92" fill="none" aria-hidden="true"><path d="M17 28l20 -10h61l-20 10Z" fill="#00a896" fill-opacity=".65" stroke="#80ffea"/><path d="M17 28v17h61V28M78 28l20 -10v17L78 45" fill="#008577" stroke="#55cfbb"/><path d="M17 45v25l6 8h55V45M78 45l20 -10v27L78 78" fill="#00796b" fill-opacity=".6" stroke="#55cfbb"/>${[30,61].map(x=>`<path d="M${x} 37v6l3 4 -3 4v12h8V51l-3 -4 3 -4v-6M${x+2} 55v6M${x+6} 55v6" fill="#ffb74d" stroke="#ffe0a3" stroke-width="1"/>`).join("")}</svg>`;
@@ -8256,13 +8353,16 @@ function localeFormat(english, portuguese, values, context = null) {
     grid.replaceChildren();
     const combined = [
       ...(INITIAL.user_presets || []).map((x) => ({ ...x, user: true })),
+      ...drawerGalleryItems(),
       ...(INITIAL.presets || []),
     ];
     for (const item of combined) {
+      const drawers = item.params.drawer_system?.enabled === true;
       if (presetFilter === "user" && !item.user) continue;
+      if (presetFilter === "drawers" && !drawers) continue;
       if (
-        !["all", "user"].includes(presetFilter) &&
-        item.params.style !== presetFilter
+        !["all", "user", "drawers"].includes(presetFilter) &&
+        (item.params.style !== presetFilter || drawers)
       )
         continue;
       const card = document.createElement("div");
@@ -8277,9 +8377,12 @@ function localeFormat(english, portuguese, values, context = null) {
         '</div><div class="preset-meta"><div class="preset-name"></div><div class="preset-sub"></div></div>';
       card.querySelector(".preset-name").textContent = item.user
         ? item.name
-        : localeText(item.name_en, item.name_pt);
-      card.querySelector(".preset-sub").textContent =
-        item.params.style === "rugged_box"
+        : item.drawer_gallery
+          ? localeText(item.name_en, item.name_en, null, "ui:drawers")
+          : localeText(item.name_en, item.name_pt);
+      card.querySelector(".preset-sub").textContent = drawers
+        ? drawerGallerySubtitle(item.params)
+        : item.params.style === "rugged_box"
           ? `${item.params.width_x}×${item.params.depth_y} · ${item.params.height_z}+${item.params.rugged_lid_height} mm`
           : `${item.params.width_x}×${item.params.depth_y}×${item.params.height_z} mm`;
       const apply = () => {
