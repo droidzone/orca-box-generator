@@ -9,6 +9,7 @@ from .schema import normalize_params
 from .locale_catalog import TRANSLATIONS, LANGUAGE_NAMES, SUPPORTED_LANGUAGES, LANGUAGE_METADATA, normalize_language
 from .presets_catalog import BUILTIN_PRESETS
 from .internal_trays import TRAY_DEFAULTS, DIVIDER_DEFAULTS
+from .mounting_ui import MOUNTING_CSS, get_mounting_card_html, get_mounting_script
 from .threaded_ui import get_threaded_button_html, get_threaded_designer_html, get_threaded_designer_script
 from .stationery import HOLDER_DEFAULTS, HOLDER_PRESETS
 
@@ -1522,6 +1523,7 @@ body[data-mode="dock"][data-dock-tab="print"] #card-typography {
   display: none;
 }
 
+__MOUNT_CSS__
 /* Typography & Graphics Studio */
 .typo-count { margin-left: 6px; padding: 1px 7px; border-radius: 10px; background: var(--orca-accent-soft); color: var(--orca-accent); font-size: 11px; font-weight: 700; }
 #typo-add.active, .vp-chip[data-typo-add].active { background: var(--orca-accent); color: #fff; border-color: var(--orca-accent); }
@@ -2501,6 +2503,7 @@ body[data-mode="dock"][data-dock-tab="print"] #card-typography {
                     <p id="drawer-report" class="helper-note" aria-live="polite"></p>
               </div>
             </div>
+            __MOUNT_CARD__
             <div id="card-envelope" class="studio-card">
               <div class="card-head">
                 <span class="card-title" data-i18n="connections">Encaixes & alças</span>
@@ -3728,6 +3731,7 @@ function localeFormat(english, portuguese, values, context = null) {
     if (typeof dividerTexts === "function") dividerTexts();
     if (typeof typoTexts === "function") typoTexts();
     if (typeof drawerTexts === "function") drawerTexts();
+    if (typeof mountingTexts === "function") mountingTexts();
     updatePreviewText();
     updateClearanceLabels();
     updateOpeningCaption();
@@ -3883,6 +3887,7 @@ function localeFormat(english, portuguese, values, context = null) {
     $("dividers_y").value = p.dividers_y.join(", ");
     if (typeof renderDividerControls === "function") renderDividerControls();
     if (typeof renderDrawerControls === "function") renderDrawerControls();
+    if (typeof renderMounting === "function") renderMounting();
     $("target").value = p.export_target;
     document
       .querySelectorAll(".rugged")
@@ -5321,6 +5326,7 @@ function localeFormat(english, portuguese, values, context = null) {
       }
     };
   }
+__MOUNT_SCRIPT__
   // ---- Dividers: compartment steppers, chips and the pencil tool ----
   const DIVIDER_TEXT = {
     draw: ["Draw", "Desenhar"],
@@ -5882,6 +5888,8 @@ function localeFormat(english, portuguese, values, context = null) {
       INITIAL.drawer_motion = m.drawer_motion || null;
       INITIAL.drawer_report = m.drawer_report || null;
       if (typeof renderDrawerReport === "function") renderDrawerReport();
+      INITIAL.mounting_report = m.mounting_report || null;
+      if (typeof renderMountReport === "function") renderMountReport();
       INITIAL.preview_mode = m.preview_mode || "assembly";
       INITIAL.trays = m.trays || [];
       INITIAL.holders = m.holders || [];
@@ -6849,7 +6857,7 @@ function localeFormat(english, portuguese, values, context = null) {
           ? [1, 3, 5].map((i) => parseInt(m.color.slice(i, i + 2), 16) / 255)
           : m.part === "supports"
             ? [1.0, 0.7, 0.18]
-            : m.part === "lid" || m.part.startsWith("tray_") || m.part.startsWith("box_insert_")
+            : m.part === "lid" || /^(tray_|box_insert_|mount_|label_)/.test(m.part)
               ? mat.saucer
               : mat.base,
       );
@@ -8375,6 +8383,7 @@ function localeFormat(english, portuguese, values, context = null) {
           // no drawers, no text) do not make a design differ from its preset.
           .filter((k) => !(k === "internal_organization" && params[k]?.enabled !== true))
           .filter((k) => !(k === "drawer_system" && params[k]?.enabled !== true))
+          .filter((k) => !(k === "mounting" && (params[k]?.wall?.type || "none") === "none" && (params[k]?.labels?.type || "none") === "none"))
           .filter((k) => !(k === "design_objects" && !(params[k] || []).length))
           .sort()
           .map((k) => [k, params[k]]),
@@ -8845,6 +8854,9 @@ def get_studio_html(
         _BOX_HTML.replace("__TC_BUTTON__", get_threaded_button_html())
         .replace("__TC_DESIGNER__", get_threaded_designer_html())
         .replace("__TC_SCRIPT__", get_threaded_designer_script())
+        .replace("__MOUNT_CARD__", get_mounting_card_html())
+        .replace("__MOUNT_CSS__", MOUNTING_CSS)
+        .replace("__MOUNT_SCRIPT__", get_mounting_script())
         .replace("__INITIAL_LANG__", lang)
         .replace("__INITIAL_DIR__", next(m["direction"] for m in LANGUAGE_METADATA if m["code"] == lang))
         .replace("__INITIAL_THEME__", theme)
