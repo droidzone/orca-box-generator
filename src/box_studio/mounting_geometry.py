@@ -61,6 +61,7 @@ FACE_NORMALS = {
     "left": (-1.0, 0.0, 0.0),
     "right": (1.0, 0.0, 0.0),
 }
+LABEL_MIN_SIDE = 3.5  # shortest sides that still hold a card
 FACE_MARGIN = 0.3  # flat border needed around an attached outline
 
 
@@ -199,7 +200,7 @@ class Face:
             self._edges = self.UV[e[first[count == 1]]]
             uv, w = self.UV[shell.T], self.W[shell.T] - self.plane.offset
             ahead = w.max(axis=1) > 1e-3
-            self._front = (uv[ahead].min(axis=1), uv[ahead].max(axis=1), w[ahead].min(axis=1))
+            self._front = (uv[ahead].min(axis=1), uv[ahead].max(axis=1), w[ahead].min(axis=1), w[ahead].max(axis=1))
         a, b = self._edges[:, 0], self._edges[:, 1]
         # Clip every outline edge to the rectangle (Liang-Barsky).
         t0, t1 = np.zeros(len(a)), np.ones(len(a))
@@ -222,9 +223,18 @@ class Face:
             return False
         if height <= 0:
             return True
-        lo, hi, near = self._front
+        lo, hi, near, _ = self._front
         hit = ((hi[:, 0] > x0) & (lo[:, 0] < x1) & (hi[:, 1] > y0) & (lo[:, 1] < y1) & (near < height + 0.2))
         return not hit.any()
+
+
+    def obstacles(self, shell: Shell, x0, x1, y) -> float:
+        """Lowest point above ``y`` that stands off the face between x0 and x1."""
+        if self._edges is None:
+            self.fits(shell, self.bounds)
+        lo, hi, _, far = self._front
+        hit = (hi[:, 0] > x0) & (lo[:, 0] < x1) & (hi[:, 1] > y) & (far > 0.2)
+        return float(max(y, lo[hit, 1].min())) if hit.any() else float("inf")
 
 
 def _face_at(shell: Shell, normal, offset: float, ids: np.ndarray) -> Face:
@@ -539,14 +549,17 @@ def _channel(card_thickness: float) -> float:
     return card_thickness + LABEL_PLAY
 
 
-def label_levels(cu, v0, card_w, card_h, card_thickness):
-    """U-shaped frame, open at the top. v0 is the lower edge on the face."""
+def label_levels(cu, v0, card_w, side_h, card_thickness):
+    """U-shaped frame, open at the top. v0 is the lower edge on the face.
+
+    ``side_h`` is how far up the sides hold the card, up to its full height.
+    """
     depth = _channel(card_thickness)
     total = depth + LABEL_LIP_THICKNESS
     wi = card_w / 2 + LABEL_PLAY / 2
     wo = wi + LABEL_WALL
     floor = v0 + total + LABEL_WALL  # the 45-degree underside leaves a full wall
-    top = floor + card_h
+    top = floor + side_h
 
     def loop(w, lip):
         i = wi - lip
@@ -588,10 +601,16 @@ def _plan_label(shell: Shell, settings, normal) -> dict[str, Any] | None:
                            key=lambda v: abs(v - (lo + hi) / 2))
             reach = (bu1 - bu0) / 2 - half - m - 0.1
             for du in (0.0, -reach, reach) if reach > 1 else (0.0,):
-                for v in spots:
-                    rect = (centre + du - half - m, v - m, centre + du + half + m, v + tall + m)
-                    if face.fits(shell, rect, total):
-                        return {"face": face, "u": centre + du, "v0": v, "width": card_w, "height": card_h}
+                x0, x1 = centre + du - half - m, centre + du + half + m
+                # Under a pull the card is lifted just past the sides, then
+                # tilted out, so the sides stay as low as that needs.
+                sides = [(min(card_h, face.obstacles(shell, x0, x1, v + tall + m) - v - tall - m - 0.4), v) for v in spots]
+                for side_h, v in sorted(sides, key=lambda s: -round(s[0], 1)):
+                    if side_h < min(card_h, LABEL_MIN_SIDE):
+                        break
+                    if face.fits(shell, (x0, v - m, x1, v + tall + m), total):
+                        return {"face": face, "u": centre + du, "v0": v, "width": card_w, "height": card_h,
+                                "side": side_h}
     return None
 
 
@@ -600,11 +619,11 @@ def _add_label(shell: Shell, settings, normal) -> dict[str, Any] | None:
     if plan is None:
         return None
     t = settings["card_thickness"]
-    attach(shell, plan["face"], label_levels(plan["u"], plan["v0"], plan["width"], plan["height"], t))
+    attach(shell, plan["face"], label_levels(plan["u"], plan["v0"], plan["width"], plan["side"], t))
     total, _ = _label_size(plan["height"], t)
     return {
         "frame": _frame(plan["face"]), "u": plan["u"], "v": plan["v0"] + total + LABEL_WALL,
-        "width": plan["width"], "height": plan["height"], "thickness": t,
+        "width": plan["width"], "height": plan["height"], "side": plan["side"], "thickness": t,
     }
 
 

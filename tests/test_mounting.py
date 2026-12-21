@@ -51,6 +51,8 @@ def surface_samples(mesh, count=700):
 def points_inside(mesh, points):
     """How many points lie inside the closed mesh (ray along +X)."""
     tri = np.asarray(mesh.vertices, float)[mesh.triangles]
+    low, high = points.min(axis=0)[1:] - 0.01, points.max(axis=0)[1:] + 0.01
+    tri = tri[((tri[:, :, 1:].min(axis=1) <= high) & (tri[:, :, 1:].max(axis=1) >= low)).all(axis=1)]
     yz, x = tri[:, :, 1:], tri[:, :, 0]
     lo, hi = yz.min(axis=1), yz.max(axis=1)
     total = 0
@@ -170,6 +172,21 @@ class MountingTests(unittest.TestCase):
         self.assertEqual(summary["wall"]["type"], "screw_plate")
         self.assertEqual(summary["skipped"], [])
         self.assertIsNone(mounting_part_key(p, "drawer_01_stop"))
+
+    def test_label_comes_out_under_a_pull_tab(self):
+        p = design(label="slide_in", size=(130, 90, 46), drawer_system={"enabled": True, "handle": "pull"})
+        body, parts = build(p, "drawer_01_body")
+        label = body.mount_info.label
+        self.assertAlmostEqual(label["u"], 0.0, places=1)  # centred, so below the tab
+        self.assertLess(label["side"], label["height"])
+        points = surface_samples(parts[0][1], 250)
+        self.assertEqual(points_inside(body, points), 0)
+        self.assertGreater(points_inside(body, points + [0, -1.2, 0]), 0)  # the sides hold it
+        lift = label["side"] + 0.15
+        for step in (0.3 * lift, lift):
+            self.assertEqual(points_inside(body, points + [0, 0, step]), 0)
+        for out in (0.6, 1.2, 4, 10):
+            self.assertEqual(points_inside(body, points + [0, -out, lift]), 0, out)
 
     def test_places_that_do_not_fit_say_so(self):
         bare = {"handles_enabled": False}

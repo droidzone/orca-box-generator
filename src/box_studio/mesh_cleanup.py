@@ -25,12 +25,18 @@ def repair_flat_triangles(v, t):
     longest edge gives that edge's neighbour the corner (an edge flip). Both
     leave the surface where it was; a step that would pinch it is skipped.
     """
-    t = np.array(t, dtype=np.int64)
+    whole = np.array(t, dtype=np.int64)
     for _ in range(12):
-        flat = _flat_triangles(v, t)
+        flat = _flat_triangles(v, whole)
         if not len(flat):
             break
         changed = False
+        # Every step below only touches triangles around a flat one's corners.
+        corner = np.zeros(len(v), dtype=bool)
+        corner[whole[flat]] = True
+        near = np.nonzero(corner[whole].any(axis=1))[0]
+        flat = np.searchsorted(near, flat)
+        t = whole[near]
         alive = np.ones(len(t), dtype=bool)
         for k in flat:
             if not alive[k]:
@@ -67,10 +73,11 @@ def repair_flat_triangles(v, t):
                 continue
             t[k], t[j] = (p, d, c), (d, q, c)
             changed = True
-        t = t[alive]
+        whole[near] = t
+        whole = np.delete(whole, near[~alive], axis=0)
         if not changed:
             break
-    return t
+    return whole
 
 
 def export_safe(vertices, triangles):
