@@ -440,3 +440,44 @@ def mechanical_report(p: dict[str, Any], index: int = 1) -> dict[str, Any]:
         "front_gap": FRONT_GAP,
         "rear_gap": REAR_GAP,
     }
+
+
+# --------------------------------------------------------------------------- gallery
+
+# Ready-made drawer cabinets for the Model Gallery: (id, English name, outer
+# size X/Y/Z in mm, drawer rows top to bottom, extra drawer settings).
+DRAWER_GALLERY: tuple[tuple[str, str, tuple[float, float, float], list[dict[str, Any]], dict[str, Any]], ...] = (
+    ("drawers_single", "Single drawer", (90, 80, 45), [{"height": 1, "columns": [1]}], {}),
+    ("drawers_two_stacked", "Two stacked drawers", (100, 90, 70),
+     [{"height": 1, "columns": [1]}, {"height": 1, "columns": [1]}], {}),
+    ("drawers_tower", "Three-drawer tower", (100, 100, 100),
+     [{"height": 1, "columns": [1]}] * 3, {}),
+    ("drawers_side_by_side", "Two side by side", (150, 90, 50), [{"height": 1, "columns": [1, 1]}], {}),
+    ("drawers_grid", "2 × 2 cabinet", (130, 90, 80),
+     [{"height": 1, "columns": [1, 1]}, {"height": 1, "columns": [1, 1]}], {"compartments_x": 2}),
+    ("drawers_wide_base", "Two small over one wide", (130, 90, 80),
+     [{"height": 1, "columns": [1, 1]}, {"height": 1.4, "columns": [1]}], {}),
+    ("drawers_parts", "3 × 3 parts organiser", (160, 100, 105),
+     [{"height": 1, "columns": [1, 1, 1]}] * 3,
+     {"handle": "notch", "handle_width": 22, "compartments_y": 2}),
+)
+
+
+def drawer_gallery(normalize: Any) -> list[dict[str, Any]]:
+    """Gallery entries with full parameters; ``normalize`` is schema.normalize_params."""
+    items = []
+    for key, name, (w, d, h), rows, extra in DRAWER_GALLERY:
+        raw = {
+            "name": name,
+            "style": "open_bin",
+            "width_x": w,
+            "depth_y": d,
+            "height_z": h,
+            "corner_radius": 3,
+            "wall_thickness": 2.0,
+            "floor_thickness": 1.6,
+            "export_target": "base_and_lid",
+            "drawer_system": {"enabled": True, "layout": [dict(r) for r in rows], **extra},
+        }
+        items.append({"id": key, "name_en": name, "params": normalize(raw)})
+    return items

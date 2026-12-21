@@ -15,7 +15,7 @@ from .plugin_main import (
     BoxStudioController,
 )
 
-__version__ = "1.4.10"
+__version__ = "1.4.11"
 __all__ = [
     "DEFAULT_PARAMS",
     "SCHEMA_VERSION",

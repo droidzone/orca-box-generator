@@ -7,7 +7,7 @@ import copy, ctypes, json, locale, os, re, sys, threading, time, types, base64, 
 from pathlib import Path
 from typing import Any, Callable
 from .schema import DEFAULT_PARAMS, normalize_params, validate_params
-from .drawer_system import drawer_layout, drawer_system_active
+from .drawer_system import drawer_gallery, drawer_layout, drawer_system_active
 from .drawer_system import mechanical_report as drawer_mechanical_report
 from .mesh_generator import (
     collect_target_meshes,
@@ -107,7 +107,7 @@ def _build_fallback_orca_module() -> types.ModuleType:
             return self._stored_config
 
         def get_config_version(self) -> str:
-            return "1.4.10"
+            return "1.4.11"
 
         def save_config(self, config: str) -> bool:
             self._stored_config = str(config or "{}")
@@ -1352,11 +1352,12 @@ class BoxStudioController:
             "user_presets": load_user_presets(
                 self.get_presets_dir() / "user_presets.json"
             ),
+            "drawer_gallery": drawer_gallery(normalize_params),
             "host": ctx,
             "mode": mode,
             "lang": ctx["lang"],
             "theme": ctx["theme"],
-            "version": "1.4.10",
+            "version": "1.4.11",
         }
 
     @staticmethod
