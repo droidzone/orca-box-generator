@@ -521,7 +521,7 @@ def _build_power_box(p):
              for i in range(n)]
     if p["lid"]:  # printed upside down
         closed = fp_pose(rx=180, move=(0, 0, L["h"] + p["floor"]))
-        items += [fp_item(label("Lid", i), _lid_piece(L, i, "power_lid"), assembled=closed, color="#d9954a")
+        items += [fp_item(label("Lid", i), _lid_piece(L, i, "power_lid"), assembled=closed, color="#8aa0b8")
                   for i in range(n)]
     strip = PrismStack()
     strip.add(prism_rounded(p["strip_length"], p["strip_width"], 6), 0.0, p["strip_height"])

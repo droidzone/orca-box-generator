@@ -1,5 +1,6 @@
 import math
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -7,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 import numpy as np
 
+from box_studio import plugin_main as bridge
 from box_studio.mesh_generator import topology_report
 from box_studio.parts_controller import fp_run_check
 from box_studio.parts_core import fp_normalize, fp_pose
@@ -199,6 +201,19 @@ class DeskPartTests(unittest.TestCase):
             solids = [section(x, z) for x in items if not x["reference"] and "Lid" not in x["name"]]
             for x, y in assembled_vertices(strip)[:, :2]:
                 self.assertFalse(any(s(x, y) for s in solids), (bed, x, y))
+
+    def test_power_box_exports_every_piece(self):
+        controller = bridge.BoxStudioController()
+        with tempfile.TemporaryDirectory() as folder:
+            controller.get_export_dir = lambda: Path(folder)
+            for fmt, files in (("3mf", 1), ("stl", 4)):
+                out = []
+                controller.handle_message({"type": "fp_export", "part": "power_box", "format": fmt, "params": {}},
+                                          out.append)
+                controller._last_worker.join(120)
+                self.assertTrue(out[-1]["ok"], out[-1])
+                self.assertEqual(len(out[-1]["paths"]), files)
+                self.assertEqual(len(out[-1]["integrity"]), 4)
 
 
 if __name__ == "__main__":
