@@ -145,8 +145,8 @@ def fp_item(name: str, mesh: MeshData, *, count: int = 1, assembled=None, refere
     reference  shown in the assembled preview only, never exported (a phone, a desk).
     inlays     [(name, mesh)] volumes of the same object, printed with filament 2.
     shells     separate closed shells the mesh is made of (2 for a print-in-place hinge).
-    motion     {"type": "rotate" | "slide", "origin", "axis", "range": [from, to]} in the
-               assembled pose; adds a slider to the preview.
+    motion     {"type": "rotate" | "slide", "origin", "axis", "range": [from, to],
+               "start": 0..1} in the assembled pose; adds a closed-to-open slider.
     color      "#rrggbb" for the preview.
     """
     return {"name": name, "mesh": mesh, "count": max(1, int(count)), "assembled": assembled,
