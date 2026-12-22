@@ -10,11 +10,15 @@ from __future__ import annotations
 
 import json
 import math
+import threading
 from dataclasses import dataclass, field
+from functools import partial
 from typing import Any
 
 import numpy as np
 
+from .mesh_generator import topology_report
+from .parts_core import fp_item, fp_mesh, fp_msg, fp_pose, fp_transform
 from .shape_import import MaskGrid, ShapeImportError, circle_loop, import_shape, offset_mask, orient_contours
 from .symbols import symbol_catalog, symbol_contours, symbol_ids
 from .typography import DEFAULT_TEXT_OBJECT, layout_text
@@ -436,9 +440,14 @@ def _place_in(grid, allowed, loops, centre):
     for fx in np.linspace(0.15, 0.85, 9):
         for fy in np.linspace(0.15, 0.85, 9):
             c = alo + (ahi - alo) * (fx, fy)
-            s = largest(c, best[0] * 1.06)  # leave the middle only for a real gain
+            s = largest(c, best[0] * 1.25)  # leave the middle only for a large gain
             if s > best[0]:
                 best = (s, c)
+    # The search lands anywhere in the free room: prefer centred when that fits too.
+    s, c = best[0] * 0.995, best[1]
+    for snapped in (middle, np.array([c[0], middle[1]]), np.array([middle[0], c[1]])):
+        if s > 0 and fits(snapped, s):
+            return s, snapped
     return best
 
 
@@ -718,18 +727,27 @@ def shape_message(msg: dict[str, Any]) -> dict[str, Any]:
 # part definitions
 
 
-def _number(key, label, default, lo, hi, step=0.5, unit="mm", show_if=None, hint=""):
-    return {"key": key, "label": label, "type": "number", "default": default, "min": lo, "max": hi,
-            "step": step, "unit": unit, "show_if": show_if, "hint": hint}
+def _field(kind, key, label, default, show_if=None, **more):
+    out = {"key": key, "label": label, "type": kind, "default": default, **more}
+    if show_if:
+        out["show_if"] = show_if
+    return out
+
+
+def _number(key, label, default, lo, hi, step=0.5, unit="mm", show_if=None):
+    return _field("number", key, label, default, show_if, min=lo, max=hi, step=step, unit=unit)
 
 
 def _choice(key, label, default, options, show_if=None):
-    return {"key": key, "label": label, "type": "select", "default": default,
-            "options": [{"value": v, "label": l} for v, l in options], "show_if": show_if}
+    return _field("select", key, label, default, show_if, options=[list(o) for o in options])
 
 
 def _switch(key, label, default, show_if=None):
-    return {"key": key, "label": label, "type": "bool", "default": default, "show_if": show_if}
+    return _field("toggle", key, label, default, show_if)
+
+
+def _grouped(group, *fields):
+    return [{**f, "group": group} for f in fields]
 
 
 _RING_FIELDS = [
@@ -745,23 +763,82 @@ _PLATE_OPTIONS = [("contour", "Follows the shape"), ("rectangle", "Rectangle"), 
 _ART_DEFAULT = {"source": "symbol", "id": "heart"}
 
 
-def _art(label, default, show_if=None):
-    return {"key": "art", "label": label, "type": "shape_art", "default": default, "show_if": show_if}
+def _art(label, default):
+    # An imported outline travels inside the design, so saved designs keep working without the file.
+    return _field("custom", "art", label, default, control="shapeArt", max_bytes=2_000_000)
 
+
+# Results of the last few designs: the screen checks, previews and exports the same one.
+_BUILT: dict[str, Any] = {}
+_BUILT_LOCK = threading.Lock()
+
+
+def _built(part_id, builder, p):
+    key = part_id + json.dumps(p, sort_keys=True)
+    with _BUILT_LOCK:
+        if key in _BUILT:
+            return _BUILT[key]
+    try:
+        result = builder(p)
+    except ShapePartError as exc:
+        result = exc
+    with _BUILT_LOCK:
+        while len(_BUILT) >= 6:
+            _BUILT.pop(next(iter(_BUILT)))
+        _BUILT[key] = result
+    return result
+
+
+def _check(part_id, builder, p):
+    part = _built(part_id, builder, p)
+    if isinstance(part, ShapePartError):
+        return {"errors": [fp_msg(part.template, **part.values)]}
+    size = part.report
+    return {"warnings": [fp_msg(text, **values) for text, values in part.warnings],
+            "facts": [("Overall size", "{width_mm:g} × {depth_mm:g} × {height_mm:g} mm".format(**size))]}
+
+
+def _items(part_id, name, builder, p):
+    """The part as one printable object; second-colour artwork is a volume of it."""
+    part = _built(part_id, builder, p)
+    if isinstance(part, ShapePartError):
+        raise part
+    body = fp_mesh(part.meshes[0].vertices, part.meshes[0].faces)
+    lo, hi = body.bounds_mm["min"], body.bounds_mm["max"]
+    pose = fp_pose(move=(-(lo[0] + hi[0]) / 2, -(lo[1] + hi[1]) / 2, -lo[2]))
+    inlays = [(m.name, fp_transform(fp_mesh(m.vertices, m.faces), pose)) for m in part.meshes[1:]]
+    # Artwork such as an "i" or paw prints may be several separate pieces on purpose.
+    pieces = topology_report(body)["components"]
+    return [fp_item(name, fp_transform(body, pose), inlays=inlays, shells=pieces)]
+
+
+def _definition(part_id, family, name, hint, icon, builder, fields):
+    return {"id": part_id, "family": family, "name": name, "hint": hint, "icon": icon, "fields": fields,
+            "check": partial(_check, part_id, builder), "build": partial(_items, part_id, name, builder)}
+
+
+_PLATED = {"plate": ["contour", "rectangle", "circle"]}
 
 SHAPE_PARTS = [
-    {
-        "id": "keychain", "family": "Keychains", "name": "Keychain",
-        "hint": "A name, symbol or your own drawing on a tag with a ring hole.",
-        "fields": [
-            {"key": "text", "label": "Text", "type": "text", "default": "Alex", "max_length": 120},
-            {"key": "font", "label": "Font", "type": "font", "default": "Roboto"},
+    _definition(
+        "keychain", "Keychains", "Keychain", "A name, symbol or your own drawing on a tag with a ring hole.",
+        '<rect x="17" y="13" width="27" height="22" rx="6"/><circle cx="23" cy="24" r="2.5"/><circle cx="12" cy="24" r="8"/>'
+        '<path d="M34 30l-5-5a3 3 0 0 1 5-4 3 3 0 0 1 5 4z"/>',
+        build_keychain,
+        _grouped(
+            "Design",
+            _field("text", "text", "Text", "Alex", max_length=120, wide=True),
+            _field("custom", "font", "Font", "Roboto", control="shapeFont", max_bytes=400),
             _switch("bold", "Bold", True),
             _art("Symbol or imported shape", _ART_DEFAULT),
             _choice("art_position", "Symbol position", "left",
                     [("left", "Left of the text"), ("right", "Right of the text"),
                      ("above", "Above the text"), ("below", "Below the text")]),
             _number("art_scale", "Symbol size", 100, 40, 250, 5, "%"),
+            _choice("style", "Design style", "raised", _STYLE_OPTIONS),
+            _number("depth", "Design height or depth", 1.0, 0.2, 5, 0.2),
+            _switch("second_color", "Print the design in a second filament", True, {"style": ["raised"]}),
+        ) + [
             _choice("base", "Keychain shape", "contour",
                     [("contour", "Follows the design"), ("tag", "Rounded tag"), ("circle", "Circle"),
                      ("hexagon", "Hexagon"), ("heart", "Heart"), ("star", "Star"), ("shield", "Shield"),
@@ -774,62 +851,49 @@ SHAPE_PARTS = [
                     {"base": ["tag", "circle", "hexagon", "heart", "star", "shield", "bone", "art"]}),
             _number("margin", "Margin around the design", 2.5, 0.8, 15, 0.1),
             _number("thickness", "Thickness", 3.0, 1.0, 10, 0.2),
-            _choice("style", "Design style", "raised", _STYLE_OPTIONS),
-            _number("depth", "Design height or depth", 1.0, 0.2, 5, 0.2),
-            _switch("second_color", "Print the design in a second filament", True, {"style": ["raised"]}),
             _switch("rim", "Raised rim", False),
             _number("rim_width", "Rim width", 1.2, 0.8, 5, 0.1, show_if={"rim": [True]}),
-        ] + _RING_FIELDS,
-        "build": build_keychain,
-    },
-    {
-        "id": "shape_solid", "family": "Shapes", "name": "Shape to 3D",
-        "hint": "Turn a symbol, an SVG or DXF drawing, or a picture into a solid part.",
-        "fields": [
-            _art("Symbol or imported shape", {"source": "symbol", "id": "star"}),
+        ] + _grouped("Ring hole", *_RING_FIELDS)),
+    _definition(
+        "shape_solid", "Shapes", "Shape to 3D", "Turn a symbol, an SVG or DXF drawing, or a picture into a solid part.",
+        '<path d="M22 8l4 9 10 1-7 7 2 10-9-5-9 5 2-10-7-7 10-1z"/><path d="M36 18l5 4-7 7 2 10-5-4M22 30l5 4"/>',
+        build_shape,
+        _grouped("Design", _art("Symbol or imported shape", {"source": "symbol", "id": "star"}),
+                 _switch("fill_holes", "Fill holes in the shape", False), _switch("mirror", "Mirror", False)) + [
             _number("size", "Longest side", 50, 5, 300, 1),
             _number("thickness", "Thickness of the shape", 3.0, 0.4, 60, 0.2),
             _number("grow", "Grow or shrink the outline", 0, -5, 10, 0.1),
-            _switch("fill_holes", "Fill holes in the shape", False),
-            _switch("mirror", "Mirror", False),
+        ] + _grouped(
+            "Backing plate",
             _choice("plate", "Backing plate", "none", [("none", "None")] + _PLATE_OPTIONS),
-            _number("plate_thickness", "Plate thickness", 2.0, 0.8, 20, 0.2,
-                    show_if={"plate": ["contour", "rectangle", "circle"]}),
-            _number("margin", "Margin around the shape", 3.0, 0.8, 30, 0.2,
-                    show_if={"plate": ["contour", "rectangle", "circle"]}),
-            _choice("style", "Shape style", "raised", _STYLE_OPTIONS,
-                    {"plate": ["contour", "rectangle", "circle"]}),
-            _switch("second_color", "Print the shape in a second filament", True,
-                    {"plate": ["contour", "rectangle", "circle"]}),
-        ] + [dict(_RING_FIELDS[0], default=False)] + [dict(_RING_FIELDS[1], default="top")] + _RING_FIELDS[2:],
-        "build": build_shape,
-    },
-    {
-        "id": "cookie_cutter", "family": "Shapes", "name": "Cookie cutter",
-        "hint": "A cutter that follows the outside of any symbol or imported shape.",
-        "fields": [
-            _art("Symbol or imported shape", _ART_DEFAULT),
+            _number("plate_thickness", "Plate thickness", 2.0, 0.8, 20, 0.2, show_if=_PLATED),
+            _number("margin", "Margin around the shape", 3.0, 0.8, 30, 0.2, show_if=_PLATED),
+            _choice("style", "Shape style", "raised", _STYLE_OPTIONS, _PLATED),
+            _switch("second_color", "Print the shape in a second filament", True, {**_PLATED, "style": ["raised"]}),
+        ) + _grouped("Ring hole", {**_RING_FIELDS[0], "default": False}, {**_RING_FIELDS[1], "default": "top"},
+                     *_RING_FIELDS[2:])),
+    _definition(
+        "cookie_cutter", "Shapes", "Cookie cutter", "A cutter that follows the outside of any symbol or imported shape.",
+        '<path d="M24 40L9 24a9 9 0 0 1 15-11 9 9 0 0 1 15 11z"/><path d="M24 34L14 23a5 5 0 0 1 10-5 5 5 0 0 1 10 5z"/>',
+        build_cutter,
+        _grouped("Design", _art("Symbol or imported shape", _ART_DEFAULT)) + [
             _number("size", "Longest side of the cookie", 70, 15, 250, 1),
             _number("height", "Cutter height", 14, 6, 40, 0.5),
             _number("blade", "Blade thickness", 0.9, 0.4, 3, 0.05),
             _number("flange_width", "Grip width", 4, 0, 12, 0.5),
             _number("flange_height", "Grip thickness", 2.4, 0.8, 5, 0.2),
             _number("round_corners", "Soften sharp corners", 0.5, 0, 5, 0.1),
-        ],
-        "build": build_cutter,
-    },
-    {
-        "id": "stamp", "family": "Shapes", "name": "Stamp",
-        "hint": "Mirrored raised artwork for clay, soap or ink. Print it in TPU for ink.",
-        "fields": [
-            _art("Symbol or imported shape", {"source": "symbol", "id": "paw"}),
+        ]),
+    _definition(
+        "stamp", "Shapes", "Stamp", "Mirrored raised artwork for clay, soap or ink. Print it in TPU for ink.",
+        '<path d="M19 24c0-5-3-6-3-10a8 8 0 0 1 16 0c0 4-3 5-3 10h9a3 3 0 0 1 3 3v6H7v-6a3 3 0 0 1 3-3z"/><path d="M9 39h30"/>',
+        build_stamp,
+        _grouped("Design", _art("Symbol or imported shape", {"source": "symbol", "id": "paw"}),
+                 _switch("invert", "Leave the shape blank and print around it", False)) + [
             _number("size", "Longest side of the artwork", 35, 8, 200, 1),
             _choice("plate", "Block shape", "circle", _PLATE_OPTIONS),
             _number("margin", "Margin around the shape", 2.0, 0.8, 30, 0.2),
             _number("block", "Block thickness", 6, 1.2, 40, 0.5),
             _number("relief", "Artwork height", 2, 0.6, 10, 0.2),
-            _switch("invert", "Leave the shape blank and print around it", False),
-        ],
-        "build": build_stamp,
-    },
+        ]),
 ]
