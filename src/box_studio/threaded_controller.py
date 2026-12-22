@@ -341,7 +341,7 @@ class ThreadedDesigner:
                 paths = []
                 for name, mesh in items:
                     path = folder / (stem + "_" + host._slugify_filename(name, "part") + ".stl")
-                    write_binary_stl(path, mesh, header_name="OrcaBoxStudio:" + name)
+                    write_binary_stl(path, mesh, header_name="GeekSlicer:" + name)
                     paths.append(str(path))
             integrity = verify_tc_export(paths, [name for name, _ in items])
             configured = False

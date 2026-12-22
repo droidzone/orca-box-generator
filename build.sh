@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build Orca Box Studio packages into dist/.
+# Build GeekSlicer packages into dist/.
 
 set -euo pipefail
 
@@ -8,7 +8,7 @@ cd "$ROOT"
 
 usage() {
   cat <<'EOF'
-Build Orca Box Studio packages into dist/.
+Build GeekSlicer packages into dist/.
 
 Usage:
   ./build.sh                 show this help

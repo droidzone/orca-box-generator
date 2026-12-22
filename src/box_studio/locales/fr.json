@@ -6,6 +6,7 @@
   "order": 4,
   "translations": {
     "Support this project": "Soutenir ce projet",
+    "ui:forkCredit::Originally a fork of Orca Box Studio": "À l’origine un fork d’Orca Box Studio",
     "Enclosure": "Boîtier",
     "Features": "Accessoires",
     "Presets": "Préréglages",

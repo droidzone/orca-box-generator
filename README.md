@@ -1,4 +1,6 @@
-# Orca Box Studio
+# GeekSlicer
+
+**GeekSlicer** começou como um fork do Orca Box Studio. / **GeekSlicer** was originally a fork of Orca Box Studio.
 
 Este repositório é um fork de [victorFernande/orca-box-generator](https://github.com/victorFernande/orca-box-generator). A autoria original permanece **Orca Box Studio**. As funções específicas deste fork estão em [docs/FORK.md](docs/FORK.md). / This repository is a fork of the original Orca Box Studio. Original authorship stays with **Orca Box Studio**. Fork-only features are described in [docs/FORK.md](docs/FORK.md).
 
@@ -9,7 +11,7 @@ Este repositório é um fork de [victorFernande/orca-box-generator](https://gith
 **1.4.2: publicação automática / automatic publishing.** Publicar uma release no GitHub envia o pacote verificado ao OrcaCloud, após aprovação da CI. Corrigido o envio de notas com Unicode e ponto e vírgula. O fluxo usa credenciais temporárias e verifica o pacote publicado. / Publishing a GitHub release uploads the verified package to OrcaCloud after CI approval.
 
 
-<p align="center"><img src="assets/icon.jpg" alt="Orca Box Studio — parametric enclosures" width="240"></p>
+<p align="center"><img src="assets/icon.jpg" alt="GeekSlicer — parametric enclosures" width="240"></p>
 
 Estúdio paramétrico offline para **OrcaSlicer 2.5.1+**. A versão 1.4.2 reúne oito estilos: tampa por pressão, dobradiça reforçada, tampa deslizante, parafusos nos quatro cantos, caixa aberta com alças, tampa removível com dois fechos de alavanca, caixa empilhável com acesso frontal e estojo articulado print-in-place. Interface em **português, inglês, espanhol, italiano, francês, alemão, japonês, russo, tcheco e chinês simplificado**, temas claro/escuro, aba principal em três colunas e painel lateral.
 
@@ -63,9 +65,9 @@ python -B -W error -m unittest discover -s tests -v
 
 Requer Python 3.12+ e NumPy 1.26+. No OrcaSlicer, use o Python embutido, que pode fornecer o NumPy na pasta de pacotes da aplicação. O instalador só copia para a instalação local quando executado **sem** `--no-install`.
 
-Depois de instalar ou atualizar, **feche e reabra o OrcaSlicer** para carregar o novo bundle. Em **Plugins**, confira a versão e ative **Orca Box Studio**. A substituição do arquivo enquanto o aplicativo está aberto não atualiza o plugin que já está em memória.
+Depois de instalar ou atualizar, **feche e reabra o OrcaSlicer** para carregar o novo bundle. Em **Plugins**, confira a versão e ative **GeekSlicer**. A substituição do arquivo enquanto o aplicativo está aberto não atualiza o plugin que já está em memória.
 
-Abra **Box Studio** na aba superior. Para o painel lateral, o caminho verificado no OrcaSlicer 2.5.1 no Windows é: na área principal, pressione **Espaço** para abrir o Speed Dial, digite **Orca Box**, selecione **Orca Box Studio — Painel Lateral** e pressione **Enter**. Escolha um preset, ajuste as dimensões e confira os acessórios. Use o kit de calibração nos estilos compatíveis; Rugged, caixa aberta, tampa com travas, empilhável e estojo articulado exigem ensaio com peças reais de uma configuração menor. Os botões STL/3MF salvam na pasta de exportação privada do plugin; **Abrir pasta de exportação** localiza os arquivos.
+Abra **GeekSlicer** na aba superior. Para o painel lateral, o caminho verificado no OrcaSlicer 2.5.1 no Windows é: na área principal, pressione **Espaço** para abrir o Speed Dial, digite **GeekSlicer**, selecione **GeekSlicer - Painel Lateral** e pressione **Enter**. Escolha um preset, ajuste as dimensões e confira os acessórios. Use o kit de calibração nos estilos compatíveis; Rugged, caixa aberta, tampa com travas, empilhável e estojo articulado exigem ensaio com peças reais de uma configuração menor. Os botões STL/3MF salvam na pasta de exportação privada do plugin; **Abrir pasta de exportação** localiza os arquivos.
 
 ## Divisórias no Rugged
 

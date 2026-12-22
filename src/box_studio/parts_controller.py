@@ -262,7 +262,7 @@ class FunctionalPartsDesigner:
                 for item in built:  # one file per different part; copies are made in the slicer
                     for name, mesh in [(item["name"], item["mesh"]), *item["inlays"]]:
                         path = folder / f"{stem}_{len(paths) + 1}_{host._slugify_filename(name, 'part')}.stl"
-                        write_binary_stl(path, mesh, header_name="OrcaBoxStudio:" + name)
+                        write_binary_stl(path, mesh, header_name="GeekSlicer:" + name)
                         paths.append(str(path))
                         expected.append(name)
             integrity = verify_fp_export(paths, expected)

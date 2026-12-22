@@ -6,6 +6,7 @@
   "order": 9,
   "translations": {
     "Support this project": "支持这个项目",
+    "ui:forkCredit::Originally a fork of Orca Box Studio": "最初是 Orca Box Studio 的一个分支",
     "Latches open · opening the lid": "卡扣已打开 · 正在打开盖子",
     "Enclosure": "外壳",
     "Save": "保存",

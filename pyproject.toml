@@ -20,7 +20,7 @@ box_studio = ["icon.svg", "preset_meshes/*.npz", "locales/*.json", "fonts/*"]
 
 [tool.orcaslicer.plugin]
 id = "orca-box-studio"
-name = "Orca Box Studio"
-description = "Parametric storage bins, latching cases, enclosures and fit calibration"
+name = "GeekSlicer"
+description = "Parametric storage bins, latching cases, enclosures and fit calibration. Originally a fork of Orca Box Studio."
 author = "Orca Box Studio"
 version = "1.4.13"

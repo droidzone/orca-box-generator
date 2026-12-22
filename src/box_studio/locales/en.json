@@ -6,6 +6,7 @@
   "order": 1,
   "translations": {
     "Support this project": "Support this project",
+    "ui:forkCredit::Originally a fork of Orca Box Studio": "Originally a fork of Orca Box Studio",
     "Latches open · opening the lid": "Latches open · opening the lid",
     "Enclosure": "Enclosure",
     "Save": "Save",

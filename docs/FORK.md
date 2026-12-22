@@ -1,6 +1,8 @@
-# Fork of Orca Box Studio
+# GeekSlicer, originally a fork of Orca Box Studio
 
-This repository is a fork of the original **Orca Box Studio** plugin.
+**GeekSlicer** was originally a fork of the **Orca Box Studio** plugin. The plugin shows this credit, with a link to the original project, under the export buttons and in its OrcaSlicer description.
+
+The plugin ID (`orca-box-studio`), the `orca_box_generator` file and folder names and the `box_studio` Python package keep their original names. OrcaSlicer finds the installed plugin, its saved presets, imported fonts and settings by that folder name.
 
 ## Attribution
 

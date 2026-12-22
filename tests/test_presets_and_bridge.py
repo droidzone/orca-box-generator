@@ -47,7 +47,12 @@ class PresetBridgeTests(unittest.TestCase):
             self.assertNotIn('src="http', html)
             support_href = 'href="https://buymeacoffee.com/victorfernande"'
             self.assertEqual(html.count(support_href), 2)
-            self.assertNotIn('href="http', html.replace(support_href, ''))
+            original_href = 'href="https://github.com/victorFernande/orca-box-generator"'
+            self.assertEqual(html.count(original_href), 2)
+            self.assertIn('Originally a fork of Orca Box Studio', html)
+            self.assertNotIn(
+                'href="http', html.replace(support_href, '').replace(original_href, '')
+            )
             self.assertNotIn("</script><script>alert", html)
             self.assertIn("<\\/script>", html)
             self.assertIn('"mode":"' + mode + '"', html)
@@ -77,6 +82,30 @@ class PresetBridgeTests(unittest.TestCase):
         self.assertTrue(payload.startswith('"orca-slicer.exe";'))
         self.assertFalse(payload.endswith(";"))
         self.assertIn('\\"quoted\\"', payload)
+
+    def test_renamed_plugin_keeps_its_storage_identity(self):
+        """The visible name is GeekSlicer; the names OrcaSlicer files user data under stay."""
+        self.assertEqual(bridge.PLUGIN_SLUG, "orca_box_generator")
+        self.assertEqual(bridge.BoxStudioPageCapability().get_name(), "GeekSlicer")
+        self.assertTrue(
+            bridge.BoxStudioDockCapability().get_name().startswith("GeekSlicer")
+        )
+
+    def test_only_the_fixed_links_open_in_the_browser(self):
+        with patch("webbrowser.open", return_value=True) as opened:
+            notes = []
+            for kind in ("open_support", "open_original"):
+                self.assertTrue(
+                    bridge._open_support_requested({"type": kind}, notes.append)
+                )
+            for message in ({"type": "preview"}, {"type": ["open_original"]}, "x", None):
+                self.assertFalse(bridge._open_support_requested(message, notes.append))
+        self.assertEqual(
+            [call.args[0] for call in opened.call_args_list],
+            ["https://buymeacoffee.com/victorfernande",
+             "https://github.com/victorFernande/orca-box-generator"],
+        )
+        self.assertTrue(all(note["ok"] for note in notes))
 
     def test_04_preview_one_worker_delivers_to_both_views(self):
         controller = bridge.BoxStudioController()

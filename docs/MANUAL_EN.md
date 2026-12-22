@@ -1,17 +1,17 @@
-# User manual — Orca Box Studio
+# User manual — GeekSlicer
 
 This manual describes a fork of the original [Orca Box Studio](https://github.com/victorFernande/orca-box-generator). Original authorship stays with **Orca Box Studio**. Fork-only features are listed in [FORK.md](FORK.md).
 
 ## Installation and interface
 
-After installation or an update, close and reopen OrcaSlicer. Check version **1.4.5** and enable **Orca Box Studio** in the plugin manager. Open the full **Box Studio** tab.
+After installation or an update, close and reopen OrcaSlicer. Check version **1.4.5** and enable **GeekSlicer** in the plugin manager. Open the full **GeekSlicer** tab.
 
 Starting with 1.4.5, OrcaCloud receives a wheel with separate Python modules and mesh data so the source can be reviewed. Models, caching and all ten languages are preserved. Install only one variant. Before manually switching from `.py` to `.whl`, keep a copy of your personal presets; that native migration has not yet been validated.
 
 The verified dock route on Windows with OrcaSlicer 2.5.1 is:
 
 1. From the main OrcaSlicer workspace, press **Space** to open Speed Dial.
-2. Type **Orca Box** and select **Orca Box Studio — Painel Lateral**.
+2. Type **GeekSlicer** and select **GeekSlicer - Painel Lateral**.
 3. Press **Enter**. The dock offers **Shape, Features, Print and Presets**.
 
 The Vase Studio template provides the compact header, printer synchronization, filtered card gallery, paired sliders/numeric fields, feature cards and fixed export footer.

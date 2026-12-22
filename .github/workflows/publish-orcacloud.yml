@@ -45,7 +45,7 @@ jobs:
       # Keep all executable Python visible and the unchanged mesh bank as data.
       PLUGIN_FILE: orca_box_generator-{version}-py3-none-any.whl
       PLUGIN_ID: orca-box-studio
-      PLUGIN_NAME: Orca Box Studio
+      PLUGIN_NAME: GeekSlicer
       PLUGIN_DISTRIBUTION: orca-box-generator
       PLUGIN_IMPORT_NAME: box_studio
       CLOUD_PLUGIN_ID: 559865ca-0508-42ea-9651-387b4718fae7

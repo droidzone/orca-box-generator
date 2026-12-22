@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Single-file PEP 723 bundler and local installer for Orca Box Studio.
+"""Single-file PEP 723 bundler and local installer for GeekSlicer.
 
 Compiles all modules under `src/box_studio/` into a self-contained single-file
 OrcaSlicer 2.5.1+ plugin (`dist/orca_box_generator.py`) and deploys ONLY
@@ -139,8 +139,8 @@ PEP723_HEADER = f"""\
 #
 # [tool.orcaslicer.plugin]
 # id = "orca-box-studio"
-# name = "Orca Box Studio"
-# description = "Offline parametric boxes, handgrip bins, removable latching lids and calibration parts"
+# name = "GeekSlicer"
+# description = "Offline parametric boxes, handgrip bins, removable latching lids and calibration parts. Originally a fork of Orca Box Studio."
 # author = "Orca Box Studio"
 # version = "{PLUGIN_VERSION}"
 # ///
@@ -812,8 +812,9 @@ assert bridge.BoxStudioPageCapability in registered
 assert bridge.BoxStudioDockCapability in registered
 assert bridge.orca._requested_permissions == {"threading": True}
 page = bridge.BoxStudioPageCapability()
-assert page.get_name() == "Box Studio"
-assert "Orca Box Studio" in page.get_ui()
+assert page.get_name() == "GeekSlicer"
+assert "<title>GeekSlicer</title>" in page.get_ui()
+assert "Originally a fork of Orca Box Studio" in page.get_ui()
 assert pathlib.Path(page.get_icon()).is_file()
 if sys.argv[2] == "bundle":
     load_mesh = bridge.load_standard_preset_mesh
@@ -905,7 +906,7 @@ def verify_wheel_smoke(wheel_path: Path) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Build and optionally install Orca Box Studio."
+        description="Build and optionally install GeekSlicer."
     )
     parser.add_argument(
         "--no-install",
@@ -920,7 +921,7 @@ def main() -> None:
     print(f"Verified: {bundle.name}, {DIST_ANY_BUNDLE_PATH.name}, {wheel.name}")
     if not args.no_install:
         install_plugin(bundle)
-        print("Installed Orca Box Studio in its dedicated local plugin directory.")
+        print("Installed GeekSlicer in its dedicated local plugin directory.")
 
 
 if __name__ == "__main__":

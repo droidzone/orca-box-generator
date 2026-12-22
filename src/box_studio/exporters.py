@@ -1,4 +1,4 @@
-"""Binary STL and OrcaSlicer 2.5.1+ multi-object 3MF project exporters for Orca Box Studio."""
+"""Binary STL and OrcaSlicer 2.5.1+ multi-object 3MF project exporters for GeekSlicer."""
 
 from __future__ import annotations
 
@@ -443,7 +443,7 @@ def _build_project_settings_dict(
 
 
 def write_binary_stl(
-    path: str | Path, mesh: Any, header_name: str = "OrcaBoxStudio"
+    path: str | Path, mesh: Any, header_name: str = "GeekSlicer"
 ) -> Path:
     """Write a duck-typed MeshData object to a standard little-endian binary STL file.
 
@@ -456,10 +456,10 @@ def write_binary_stl(
     vertices, triangles, normals = _extract_mesh_arrays(mesh)
     num_triangles = int(triangles.shape[0])
 
-    clean_header = str(header_name or "OrcaBoxStudio").strip() or "OrcaBoxStudio"
+    clean_header = str(header_name or "GeekSlicer").strip() or "GeekSlicer"
     if clean_header.lower().startswith("solid"):
         clean_header = f"Orca_{clean_header}"
-    header_text = f"{clean_header} - Orca Box Studio Binary STL"
+    header_text = f"{clean_header} - GeekSlicer Binary STL"
     header_bytes = header_text.encode("ascii", errors="replace")[:80].ljust(80, b"\x00")
 
     records = np.zeros(num_triangles, dtype=_STL_RECORD_DTYPE)
@@ -623,7 +623,7 @@ def write_orca_3mf(
             raise ValueError("A part exceeds the selected printer's build height.")
 
     title = _validated_xml_text(
-        (params or {}).get("name") or parsed_items[0][0] or "Orca Box Studio",
+        (params or {}).get("name") or parsed_items[0][0] or "GeekSlicer",
         "Project title",
     ).strip()
     escaped_title = _xml_escape(title, {'"': "&quot;"})

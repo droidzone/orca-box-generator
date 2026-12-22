@@ -58,8 +58,14 @@ from .parts_library import fp_gallery
 
 
 
+_EXTERNAL_LINKS = {
+    'open_support': 'https://buymeacoffee.com/victorfernande',
+    'open_original': 'https://github.com/victorFernande/orca-box-generator',
+}
+
+
 def _open_support_requested(data, notify):
-    """Open only the fixed support URL, only after an explicit link click.
+    """Open only the fixed support and original-project URLs, only after an explicit link click.
 
     Keep navigation out of the plugin WebView so its current work stays visible.
     The host's normal audit/permission checks still apply to the browser launch.
@@ -68,14 +74,16 @@ def _open_support_requested(data, notify):
         message = json.loads(data) if isinstance(data, str) else data
     except (TypeError, ValueError):
         return False
-    if not isinstance(message, dict) or message.get('type') != 'open_support':
+    kind = message.get('type') if isinstance(message, dict) else None
+    url = _EXTERNAL_LINKS.get(kind) if isinstance(kind, str) else None
+    if url is None:
         return False
     try:
         import webbrowser
-        opened = bool(webbrowser.open('https://buymeacoffee.com/victorfernande', new=2))
+        opened = bool(webbrowser.open(url, new=2))
     except Exception:
         opened = False
-    notify({'type': 'support_result', 'ok': opened, 'url': 'https://buymeacoffee.com/victorfernande'})
+    notify({'type': 'support_result', 'ok': opened, 'url': url})
     return True
 
 
@@ -239,6 +247,8 @@ except ImportError:
     orca = _build_fallback_orca_module()
 
 
+# Kept from Orca Box Studio, which GeekSlicer was forked from: OrcaSlicer finds the
+# installed copy, saved presets, fonts and settings by this folder name.
 PLUGIN_SLUG = "orca_box_generator"
 WM_COPYDATA = 0x004A
 SMTO_ABORTIFHUNG = 0x0002
@@ -1891,7 +1901,7 @@ class BoxStudioController:
                     path = folder / (
                         stem + "_" + _slugify_filename(name, "peca") + ".stl"
                     )
-                    write_binary_stl(path, mesh, header_name="OrcaBoxStudio:" + name)
+                    write_binary_stl(path, mesh, header_name="GeekSlicer:" + name)
                     paths.append(str(path))
             configured = False
             if action == "send_to_plater":
@@ -2203,14 +2213,14 @@ _SHARED_CONTROLLER = BoxStudioController()
 
 
 class BoxStudioPageCapability(orca.pages.PagesPluginCapabilityBase):
-    """Full-screen top-bar tab (`Box Studio`) beside Prepare / Preview / Device."""
+    """Full-screen top-bar tab (`GeekSlicer`) beside Prepare / Preview / Device."""
 
     def __init__(self, controller: BoxStudioController | None = None) -> None:
         super().__init__()
         self._controller = controller or _SHARED_CONTROLLER
 
     def get_name(self) -> str:
-        return "Box Studio"
+        return "GeekSlicer"
 
     def get_default_config(self) -> dict[str, Any]:
         return {
@@ -2287,7 +2297,7 @@ class BoxStudioPageCapability(orca.pages.PagesPluginCapabilityBase):
 
 
 class BoxStudioDockCapability(orca.script.ScriptPluginCapabilityBase):
-    """Opens/shows a docked right-hand Box Studio panel directly beside the 3D Plater."""
+    """Opens/shows a docked right-hand GeekSlicer panel directly beside the 3D Plater."""
 
     _active_panel: Any = None
     _panel_lock = threading.RLock()
@@ -2297,7 +2307,7 @@ class BoxStudioDockCapability(orca.script.ScriptPluginCapabilityBase):
         self._controller = controller or _SHARED_CONTROLLER
 
     def get_name(self) -> str:
-        return "Orca Box Studio - Painel Lateral"
+        return "GeekSlicer - Painel Lateral"
 
     def get_default_config(self) -> dict[str, Any]:
         return {
@@ -2357,7 +2367,7 @@ class BoxStudioDockCapability(orca.script.ScriptPluginCapabilityBase):
                     init_ctx = self._controller.build_initial_context(mode="dock")
                     self._post_to_panel({"type": "init_state", **init_ctx})
                     return _make_execution_result_success(
-                        "Painel lateral Orca Box Studio exibido."
+                        "Painel lateral GeekSlicer exibido."
                     )
             except Exception:
                 with self._panel_lock:
@@ -2373,7 +2383,7 @@ class BoxStudioDockCapability(orca.script.ScriptPluginCapabilityBase):
         if callable(create_dock_fn):
             panel = create_dock_fn(
                 html,
-                title="Orca Box Studio",
+                title="GeekSlicer",
                 width=430,
                 height=800,
                 on_message=self._on_panel_message,
@@ -2390,14 +2400,14 @@ class BoxStudioDockCapability(orca.script.ScriptPluginCapabilityBase):
                     except Exception:
                         pass
             return _make_execution_result_success(
-                "Painel lateral Orca Box Studio aberto."
+                "Painel lateral GeekSlicer aberto."
             )
 
         create_win_fn = getattr(ui, "create_window", None) if ui is not None else None
         if callable(create_win_fn):
             panel = create_win_fn(
                 html,
-                title="Orca Box Studio",
+                title="GeekSlicer",
                 width=450,
                 height=820,
                 on_message=self._on_panel_message,
@@ -2405,7 +2415,7 @@ class BoxStudioDockCapability(orca.script.ScriptPluginCapabilityBase):
             )
             with self._panel_lock:
                 BoxStudioDockCapability._active_panel = panel
-            return _make_execution_result_success("Janela Orca Box Studio aberta.")
+            return _make_execution_result_success("Janela GeekSlicer aberta.")
 
         result = getattr(orca, "ExecutionResult", None)
         code = getattr(getattr(orca, "PluginResult", None), "RecoverableError", 2)
@@ -2423,7 +2433,7 @@ class BoxStudioDockCapability(orca.script.ScriptPluginCapabilityBase):
 
 @orca.plugin
 class OrcaBoxStudioPlugin(orca.base):
-    """OrcaSlicer 2.5.1+ Native Plugin Entry Point for Orca Box Studio."""
+    """OrcaSlicer 2.5.1+ Native Plugin Entry Point for GeekSlicer."""
 
     def __init__(self) -> None:
         super().__init__()

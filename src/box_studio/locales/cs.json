@@ -6,6 +6,7 @@
   "order": 8,
   "translations": {
     "Support this project": "Podpořit tento projekt",
+    "ui:forkCredit::Originally a fork of Orca Box Studio": "Původně fork projektu Orca Box Studio",
     "Latches open · opening the lid": "Západky otevřeny · otevírání víka",
     "Enclosure": "Kryt",
     "Save": "Uložit",

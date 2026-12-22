@@ -1,4 +1,4 @@
-"""Orca Box Studio — offline enclosure design, calibration and export."""
+"""GeekSlicer (originally a fork of Orca Box Studio) — offline enclosure design, calibration and export."""
 
 from .schema import DEFAULT_PARAMS, SCHEMA_VERSION, normalize_params, validate_params
 from .mesh_generator import (

@@ -20,7 +20,7 @@ _BOX_HTML = r"""<!doctype html>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Orca Box Studio</title>
+    <title>GeekSlicer</title>
     <style>
 :root,
 [data-theme="dark"] {
@@ -1728,7 +1728,7 @@ __SHAPES_CSS__
     <div class="studio-shell">
       <header class="studio-header">
         <div class="brand-group">
-          <div class="brand-logo" title="Orca Box Studio">
+          <div class="brand-logo" title="GeekSlicer">
             <svg
               width="16"
               height="16"
@@ -1744,7 +1744,7 @@ __SHAPES_CSS__
           </div>
           <div class="brand-titles">
             <div class="brand-name-row">
-              <span class="brand-title">Orca Box Studio</span>
+              <span class="brand-title">GeekSlicer</span>
               <input
                 id="name"
                 class="design-name-input"
@@ -3152,6 +3152,7 @@ __SHAPES_CSS__
               </button>
             </div>
           <div class="project-support"><a href="https://buymeacoffee.com/victorfernande" target="_blank" rel="noopener noreferrer" data-i18n="Support this project" onclick="if(window.orca?.postMessage){event.preventDefault();window.orca.postMessage({type:'open_support',action:'open_support'});}else if(window.chrome?.webview?.postMessage){event.preventDefault();window.chrome.webview.postMessage({type:'open_support',action:'open_support'});}else if(window.wx?.postMessage){event.preventDefault();window.wx.postMessage(JSON.stringify({type:'open_support',action:'open_support'}));}">Apoiar este projeto</a></div>
+          <div class="project-support project-credit"><a href="https://github.com/victorFernande/orca-box-generator" target="_blank" rel="noopener noreferrer" data-i18n="forkCredit" onclick="if(window.orca?.postMessage){event.preventDefault();window.orca.postMessage({type:'open_original',action:'open_original'});}else if(window.chrome?.webview?.postMessage){event.preventDefault();window.chrome.webview.postMessage({type:'open_original',action:'open_original'});}else if(window.wx?.postMessage){event.preventDefault();window.wx.postMessage(JSON.stringify({type:'open_original',action:'open_original'}));}">Originalmente um fork do Orca Box Studio</a></div>
 </footer>
         </section>
       </main>
@@ -3181,6 +3182,7 @@ __SHAPES_CSS__
           </button>
         </div>
       <div class="project-support"><a href="https://buymeacoffee.com/victorfernande" target="_blank" rel="noopener noreferrer" data-i18n="Support this project" onclick="if(window.orca?.postMessage){event.preventDefault();window.orca.postMessage({type:'open_support',action:'open_support'});}else if(window.chrome?.webview?.postMessage){event.preventDefault();window.chrome.webview.postMessage({type:'open_support',action:'open_support'});}else if(window.wx?.postMessage){event.preventDefault();window.wx.postMessage(JSON.stringify({type:'open_support',action:'open_support'}));}">Apoiar este projeto</a></div>
+      <div class="project-support project-credit"><a href="https://github.com/victorFernande/orca-box-generator" target="_blank" rel="noopener noreferrer" data-i18n="forkCredit" onclick="if(window.orca?.postMessage){event.preventDefault();window.orca.postMessage({type:'open_original',action:'open_original'});}else if(window.chrome?.webview?.postMessage){event.preventDefault();window.chrome.webview.postMessage({type:'open_original',action:'open_original'});}else if(window.wx?.postMessage){event.preventDefault();window.wx.postMessage(JSON.stringify({type:'open_original',action:'open_original'}));}">Originalmente um fork do Orca Box Studio</a></div>
 </footer>
     </div>
     <div
@@ -5846,7 +5848,7 @@ __MOUNT_SCRIPT__
       return;
     }
     if (m.type === "support_result") {
-      if (!m.ok) document.querySelectorAll('.project-support a').forEach(a => { a.textContent = 'https://buymeacoffee.com/victorfernande'; });
+      if (!m.ok) document.querySelectorAll('.project-support a').forEach(a => { if (a.getAttribute('href') === m.url) a.textContent = m.url; });
       return;
     }
     if (m.type === "language_changed") {
@@ -8507,6 +8509,7 @@ __SHAPES_SCRIPT__
     btn_exp_3mf: "Exportar .3MF",
     btn_exp_stl: "Exportar .STL",
     btn_exp_solidcraft: "SolidCraft (editável)",
+    forkCredit: "Originalmente um fork do Orca Box Studio",
     btn_exp_fusion: "Fusion (editável)",
     btn_surprise: "Surpreenda-me",
   });
@@ -8548,6 +8551,7 @@ __SHAPES_SCRIPT__
     btn_exp_3mf: "Export .3MF",
     btn_exp_stl: "Export .STL",
     btn_exp_solidcraft: "SolidCraft (editable)",
+    forkCredit: "Originally a fork of Orca Box Studio",
     btn_exp_fusion: "Fusion (editable)",
     btn_surprise: "Surprise me",
   });

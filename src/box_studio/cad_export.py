@@ -409,7 +409,7 @@ def write_solidcraft_script(path: str | Path, raw: dict[str, Any] | None) -> dic
     model = build_cad_model(raw)
     document = {
         "comment": (
-            "Orca Box Studio parametric box for SolidCraft. Run it in a new design "
+            "GeekSlicer parametric box for SolidCraft. Run it in a new design "
             "(solidcraft-cli run FILE, or ask SolidCraft's assistant to run this command "
             "script), then edit the user parameters. " + " ".join(model["notes"])
         ).strip(),
@@ -738,15 +738,15 @@ def run(context):
         message = "Box built. Edit it under Modify > Change Parameters."
         if MODEL["notes"]:
             message += "\n\n" + "\n".join(MODEL["notes"])
-        ui.messageBox(message, "Orca Box Studio")
+        ui.messageBox(message, "GeekSlicer")
     except Exception:
-        ui.messageBox("Orca Box Studio could not build the box:\n" + traceback.format_exc())
+        ui.messageBox("GeekSlicer could not build the box:\n" + traceback.format_exc())
 '''
 
 
 def fusion_script_text(model: dict[str, Any]) -> str:
     header = (
-        '"""Orca Box Studio parametric box for Autodesk Fusion.\n\n'
+        '"""GeekSlicer parametric box for Autodesk Fusion.\n\n'
         "Run it from Utilities > Add-Ins > Scripts and Add-Ins (add this folder with +).\n"
         "It opens a new parametric design; edit the box under Modify > Change Parameters.\n"
         '"""\n'
@@ -767,7 +767,7 @@ def write_fusion_script(folder: str | Path, raw: dict[str, Any] | None) -> dict[
     manifest = {
         "autodeskProduct": "Fusion",
         "type": "script",
-        "author": "Orca Box Studio",
+        "author": "GeekSlicer",
         "description": {"": "Rebuilds the box '" + model["name"] + "' with editable user parameters."},
         "supportedOS": "windows|mac",
         "editEnabled": True,

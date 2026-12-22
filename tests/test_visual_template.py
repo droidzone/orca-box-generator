@@ -20,7 +20,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(PROJECT_ROOT / "src"))
 SCHEMA = importlib.import_module("box_studio.schema")
 UI = importlib.import_module("box_studio.studio_ui")
-PLUGIN_TITLE = "Orca Box Studio"
+PLUGIN_TITLE = "<title>GeekSlicer</title>"
 CONTROL_KEYS = ('width_x', 'depth_y', 'height_z', 'wall_thickness', 'floor_thickness', 'fit_clearance', 'gasket_width')
 FAMILIES = ('lip_snap', 'rugged_box', 'sliding_lid', 'screw_corner')
 

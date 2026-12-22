@@ -1,17 +1,17 @@
-# Manual — Orca Box Studio
+# Manual — GeekSlicer
 
 Este manual descreve um fork do [Orca Box Studio](https://github.com/victorFernande/orca-box-generator) original. A autoria original permanece **Orca Box Studio**. As funções específicas deste fork estão em [FORK.md](FORK.md).
 
 ## Instalação e interface
 
-Após instalar ou atualizar, feche e reabra o OrcaSlicer. No gerenciador de plugins, confira a versão **1.4.5** e ative **Orca Box Studio**. Abra a aba superior **Box Studio**.
+Após instalar ou atualizar, feche e reabra o OrcaSlicer. No gerenciador de plugins, confira a versão **1.4.5** e ative **GeekSlicer**. Abra a aba superior **GeekSlicer**.
 
 A partir da versão 1.4.5, o OrcaCloud recebe um wheel com os módulos Python e as malhas separados para permitir a revisão do código. Modelos, cache e dez idiomas são preservados. Instale somente uma variante. Antes de trocar manualmente de `.py` para `.whl`, preserve uma cópia dos presets pessoais; essa migração nativa ainda não foi validada.
 
 Para abrir o painel lateral no caminho verificado no Windows com OrcaSlicer 2.5.1:
 
 1. Na área principal do OrcaSlicer, pressione **Espaço** para abrir o Speed Dial.
-2. Digite **Orca Box** e selecione **Orca Box Studio — Painel Lateral**.
+2. Digite **GeekSlicer** e selecione **GeekSlicer - Painel Lateral**.
 3. Pressione **Enter**. O painel oferece **Forma, Recursos, Impressão e Presets**.
 
 O cabeçalho reúne o nome do projeto, a impressora sincronizável, desfazer/refazer, Surpreenda-me, restaurar, idioma e tema. A galeria permite filtrar estilos e presets salvos. Os campos numéricos e sliders alteram o mesmo parâmetro. O rodapé mantém exportação e envio acessíveis enquanto os controles rolam.
