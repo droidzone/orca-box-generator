@@ -21,6 +21,8 @@ from .parts_shapes import SHAPE_PARTS
 from .parts_shapes_i18n import SHAPE_TEXTS
 from .parts_tools import TOOL_PARTS
 from .parts_tools_i18n import TOOL_TEXTS
+from .parts_stands import STAND_PARTS
+from .parts_stands_i18n import STAND_TEXTS
 from .shapes_ui import SHAPE_CONTROL_SCRIPT
 
 FP_PARTS: list[dict[str, Any]] = [
@@ -28,11 +30,12 @@ FP_PARTS: list[dict[str, Any]] = [
     *TOOL_PARTS,
     *CUSTOM_FIT_PARTS,
     *DESK_PARTS,
+    *STAND_PARTS,
     *SPACER_PARTS,
     *SHAPE_PARTS,
 ]
 FP_TEXTS: dict[str, dict[str, str]] = {}
-for _fp_texts in (SHAPE_TEXTS, SPACER_TEXTS, HARDWARE_TEXTS, DESK_TEXTS, TOOL_TEXTS):
+for _fp_texts in (STAND_TEXTS, SHAPE_TEXTS, SPACER_TEXTS, HARDWARE_TEXTS, DESK_TEXTS, TOOL_TEXTS):
     FP_TEXTS.update(_fp_texts)
 
 # Scripts registering controls for "custom" fields:
