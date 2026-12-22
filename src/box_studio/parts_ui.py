@@ -297,7 +297,7 @@ const FP_CONTROLS = {};
     presets.replaceChildren(); actions.replaceChildren();
     for (const x of part.presets || []) {
       const b = el("button", "btn btn-soft", x.literal ? x.name : T(x.name));
-      b.addEventListener("click", () => { params = { ...clone(part.defaults), ...clone(x.params) }; renderFields(); requestPreview(); });
+      b.addEventListener("click", () => { params = { ...clone(part.defaults), ...clone(x.params) }; renderFields(); refit = true; requestPreview(); });
       presets.append(b);
     }
     for (const a of (part.actions || []).filter((x) => x.label)) {
@@ -341,6 +341,7 @@ const FP_CONTROLS = {};
   // ---------------------------------------------------------------- renderer
   const canvas = $("fp-gl");
   let gl = null, program = null, U = {};
+  let refit = false; // a preset can change the size a lot: frame it again
   const cam = { yaw: -0.9, pitch: 0.45, dist: 200, target: [0, 0, 20] };
   const COLORS = [[0.0, 0.66, 0.59], [0.95, 0.6, 0.25], [0.35, 0.6, 0.95], [0.75, 0.5, 0.9], [0.55, 0.8, 0.45]];
   function initGL() {
@@ -572,8 +573,14 @@ const FP_CONTROLS = {};
       last = m;
       renderInfo(m);
       if (!m.ok) { loadMeshes([]); syncView(); status(M(m.errors[0]), true); return; }
-      loadMeshes(m.meshes); syncView();
-      if (first) resetView();
+      loadMeshes(m.meshes);
+      if (first) {
+        const start = meshes.find((x) => x.motion)?.motion.start || 0;
+        move = start; $("fp-move").value = String(Math.round(start * 1000));
+      }
+      syncView();
+      if (first || refit) resetView();
+      refit = false;
       status(T("Ready"));
     } else if (m.type === "fp_action_result") {
       const text = String(m.message || "").split("\n").map(M).join(" ");

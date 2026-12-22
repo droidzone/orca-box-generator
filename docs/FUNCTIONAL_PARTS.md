@@ -10,7 +10,7 @@ standalone parts. One screen serves all of them: the form, checks, 3D preview, S
 | `parts_solid.py` | `FpSolid`, the exact solid modeller (closed meshes of a few thousand triangles) |
 | `parts_library.py` | list of all parts, translations and custom control scripts |
 | `parts_ui.py`, `parts_controller.py` | the screen and its `fp_*` messages; no change needed per part |
-| `parts_hardware.py`, `parts_hardware_i18n.py` | an example of a part module |
+| `parts_hardware.py`, `parts_hardware_i18n.py` | brackets, hooks, under-desk mounts, hinges, latches and knobs; a good example of a part module |
 
 ## Adding a part
 
@@ -30,3 +30,6 @@ JavaScript to `FP_CONTROL_SCRIPTS` that sets `FP_CONTROLS.<control> = (host, val
 => {...}`. Its value is any JSON (`max_bytes`, 400 KB by default). `api.T(text)` translates.
 `actions` add buttons whose Python function receives the part's params and the current box design
 and returns values to set.
+
+`tests/test_hardware_parts.py` moves hinges and bolts through their range and checks that nothing
+collides. Its `collide` works on any two placed items, so reuse it for parts that fit together.
