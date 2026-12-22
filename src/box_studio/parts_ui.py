@@ -249,7 +249,7 @@ const FP_CONTROLS = {};
       if (control) control(host, clone(params[f.key]), (v) => set(f, v, false), api);
       return row;
     }
-    const row = el("label", "fp-row " + (type === "text" && f.wide ? "wide" : "half"));
+    const row = el("label", "fp-row " + (f.wide ? "wide" : "half"));
     row.append(el("span", "", T(f.label)));
     let input;
     if (type === "select") {

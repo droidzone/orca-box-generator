@@ -24,7 +24,8 @@ Module-level names share one namespace in the single-file build: give public nam
 
 Field types: `number`, `integer`, `toggle`, `select` (`options`: `[value, label]` pairs), `text` and
 `custom`. `show_if` is `{key: value}` or `{key: [values]}`. A field's `fills` (`{option:
-{other_key: value}}`) sets other fields when it changes. A `custom` field names a `control`; add
+{other_key: value}}`) sets other fields when it changes. `wide: True`
+puts a `text` or `select` on its own full-width line. A `custom` field names a `control`; add
 JavaScript to `FP_CONTROL_SCRIPTS` that sets `FP_CONTROLS.<control> = (host, value, onChange, api)
 => {...}`. Its value is any JSON (`max_bytes`, 400 KB by default). `api.T(text)` translates.
 `actions` add buttons whose Python function receives the part's params and the current box design
