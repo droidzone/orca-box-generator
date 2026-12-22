@@ -17,26 +17,26 @@ from box_studio import parts_spacers as ps  # noqa: E402
 from box_studio.mesh_generator import topology_report  # noqa: E402
 
 SPACER = {"screw": "M4", "hole": 4.0, "hole_extra": 0.2, "outer": 10.0, "shape": "round",
-          "length": 10.0, "count": 1}
+          "length": 10.0, "quantity": 1}
 WASHER = {"style": "normal", "washer_screw": "M4", "hole": 4.3, "hole_extra": 0.2, "outer": 12.0,
-          "thickness": 1.6, "count": 1}
+          "thickness": 1.6, "quantity": 1}
 ANGLED = {"screw": "M4", "hole": 4.0, "hole_extra": 0.2, "outer": 14.0, "low_side": 3.0,
-          "angle": 10.0, "count": 1}
+          "angle": 10.0, "quantity": 1}
 CUP = {"screw": "M4", "hole": 4.0, "hole_extra": 0.2, "head": 9.0, "cone": "90", "rim": 2.0,
-       "floor": 1.0, "count": 1}
+       "floor": 1.0, "quantity": 1}
 BUSHING = {"fits_hole": 12.0, "shaft": 8.0, "clearance": 0.2, "length": 10.0, "flange": True,
-           "flange_diameter": 18.0, "flange_thickness": 2.0, "count": 1}
+           "flange_diameter": 18.0, "flange_thickness": 2.0, "quantity": 1}
 ADAPTER = {"a_size": "shop_2_5_over", "a_fit": "over", "a_diameter": 50.0, "a_length": 30.0,
            "b_size": "tool_35_over", "b_fit": "over", "b_diameter": 35.0, "b_length": 25.0,
            "wall": 2.4, "clearance": 0.4, "taper": 0.8, "transition": 10.0, "stop": True,
            "thread_diameter": 40.0, "thread_pitch": 4.0, "thread_clearance": 0.25,
-           "test_rings": False}
-JOINER = {"tube_a": 8.0, "tube_b": 6.0, "wall": 1.2, "barbs": 3, "barb_spacing": 4.0, "count": 1}
+           "test_rings": False, "quantity": 1}
+JOINER = {"tube_a": 8.0, "tube_b": 6.0, "wall": 1.2, "barbs": 3, "barb_spacing": 4.0, "quantity": 1}
 
 
 def one(items):
     assert len(items) == 1
-    return items[0][1]
+    return items[0]["mesh"]
 
 
 def radii_at(mesh, z, eps=1e-3):
@@ -75,10 +75,10 @@ class PartsSpacersTest(unittest.TestCase):
         self.assertLess(mesh.volume_cm3, (18 ** 2 * math.sqrt(3) / 2 - math.pi * 25) / 100)
 
     def test_spacer_volume_and_count(self):
-        items = ps.build_spacer({**SPACER, "count": 4})
-        self.assertEqual([n for n, _ in items], ["Spacer 1", "Spacer 2", "Spacer 3", "Spacer 4"])
+        items = ps.build_spacer({**SPACER, "quantity": 4})
+        self.assertEqual([(i["name"], i["count"]) for i in items], [("Spacer", 4)])
         ideal = math.pi * (5 ** 2 - 2.35 ** 2) * 10 / 1000
-        self.assertAlmostEqual(items[0][1].volume_cm3, ideal, delta=ideal * 0.04)
+        self.assertAlmostEqual(items[0]["mesh"].volume_cm3, ideal, delta=ideal * 0.04)
 
     def test_washer_standards(self):
         for style, table in (("normal", ps.WASHERS_NORMAL), ("large", ps.WASHERS_LARGE)):
@@ -134,8 +134,8 @@ class PartsSpacersTest(unittest.TestCase):
             # The first half millimetre of a male thread overhangs more, exactly as on
             # the threaded containers, so its slope is not limited here.
             self.assert_printable(mesh, label, overhang=b != "thread_out")
-            self.assertAlmostEqual(mesh.bounds_mm["size"][2], check["report"]["height"], places=3)
             lay = ps.adapter_layout(p)
+            self.assertAlmostEqual(mesh.bounds_mm["size"][2], lay["height"], places=3)
             self.assert_wall(lay, 0.8 * p["wall"], label)
 
     def assert_wall(self, lay, least, label):
@@ -147,11 +147,10 @@ class PartsSpacersTest(unittest.TestCase):
 
     def test_hose_end_diameters(self):
         p = {**ADAPTER, "b_size": "makita_38_inside"}
-        rep = ps.check_adapter(p)["report"]
-        self.assertAlmostEqual(rep["a_tip"], 57.6)   # starts loose on a 57.2 mm hose end
-        self.assertAlmostEqual(rep["a_deep"], 56.8)  # and grips at the bottom
-        self.assertAlmostEqual(rep["b_tip"], 37.7)
-        self.assertAlmostEqual(rep["b_deep"], 38.5)
+        facts = dict(ps.check_adapter(p)["facts"])
+        # Starts loose on a 57.2 mm hose end and grips at the bottom.
+        self.assertEqual(facts["End A, opening / fully inserted"], "57.6 / 56.8 mm")
+        self.assertEqual(facts["End B, opening / fully inserted"], "37.7 / 38.5 mm")
         mesh = ps._adapter_mesh(p)
         self.assertAlmostEqual(2 * radii_at(mesh, 30.0)[0], 56.8, places=3)
         top = mesh.bounds_mm["size"][2]
@@ -173,12 +172,12 @@ class PartsSpacersTest(unittest.TestCase):
 
     def test_test_rings(self):
         items = ps.build_adapter({**ADAPTER, "test_rings": True})
-        self.assertEqual([n for n, _ in items], ["Hose adapter", "Test ring end A", "Test ring end B"])
-        for name, mesh in items:
-            self.assert_printable(mesh, name)
-        self.assertAlmostEqual(2 * radii_at(items[1][1], 0.0)[0], 56.8, places=3)
+        self.assertEqual([i["name"] for i in items], ["Hose adapter", "Test ring end A", "Test ring end B"])
+        for item in items:
+            self.assert_printable(item["mesh"], item["name"])
+        self.assertAlmostEqual(2 * radii_at(items[1]["mesh"], 0.0)[0], 56.8, places=3)
         threaded = ps.build_adapter({**ADAPTER, "b_size": "thread_in", "test_rings": True})
-        self.assertEqual([n for n, _ in threaded], ["Hose adapter", "Test ring end A"])
+        self.assertEqual([i["name"] for i in threaded], ["Hose adapter", "Test ring end A"])
 
     def test_adapter_limits(self):
         self.assertTrue(ps.check_adapter({**ADAPTER, "b_size": "thread_in", "wall": 1.2})["errors"])
@@ -193,7 +192,7 @@ class PartsSpacersTest(unittest.TestCase):
             self.assertEqual(check["errors"], [])
             mesh = one(ps.build_joiner(p))
             self.assert_printable(mesh, f"{a}-{b}")
-            self.assertAlmostEqual(mesh.bounds_mm["size"][2], check["report"]["height"], places=3)
+            self.assertIn(f"{round(mesh.bounds_mm['size'][2], 2):g} mm", dict(check["facts"])["Overall size"])
         self.assertTrue(ps.check_joiner({**JOINER, "tube_a": 3.0})["errors"])
 
 

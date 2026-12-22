@@ -82,6 +82,8 @@ MODULE_ORDER: list[str] = [
     "prism_mesh.py",
     "parts_desk.py",
     "parts_desk_i18n.py",
+    "parts_spacers.py",
+    "parts_spacers_i18n.py",
     "parts_library.py",
     "parts_ui.py",
     "parts_shapes.py",
