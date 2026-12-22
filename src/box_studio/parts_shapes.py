@@ -578,6 +578,24 @@ def _inset(mask, pixels=4):
     return _erode(np.pad(mask, 1), pixels)[1:-1, 1:-1]
 
 
+def clean_inset(grid, mask, distance=0.0):
+    """The mask pulled in by ``distance``, never touching the outline it came from."""
+    return _clean(offset_mask(grid, mask, -distance)) & _inset(mask)
+
+
+def paint_design(grid, allowed, loops, percent, warnings):
+    """Artwork as large as fits in the allowed area, times ``percent``, as a mask."""
+    scale, middle = _place_in(grid, allowed, loops, (0.0, 0.0))
+    scale *= percent / 100.0
+    art = grid.empty()
+    if scale > 0:
+        art = _clean(grid.paint(art, [l * scale + middle for l in loops])) & allowed
+    if not art.any():
+        raise ShapePartError("There is no room for the design. Make the part larger or the margin smaller.")
+    _thin_warning(grid, art, warnings)
+    return art
+
+
 # ---------------------------------------------------------------------------
 # shape parts
 

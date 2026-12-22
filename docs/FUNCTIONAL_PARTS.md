@@ -14,6 +14,7 @@ standalone parts. One screen serves all of them: the form, checks, 3D preview, S
 | `parts_jigs.py`, `parts_jigs_i18n.py` | workshop jigs: drill guide, corner clamp, clamping square, center finders, sanding block |
 | `parts_frames.py`, `parts_frames_i18n.py` | photo frame; `_toothed` makes a splined pin or hole |
 | `parts_replacement.py`, `parts_replacement_i18n.py` | furniture feet, leg caps, tube and hole plugs, battery covers; `_section` gives matching offset outlines |
+| `parts_kitchen.py`, `parts_coasters.py`, `parts_kitchen_i18n.py` | bag clip, spice racks, soap dish, toothbrush and razor holders, coasters; `_tilted` makes sloped floors |
 
 ## Adding a part
 

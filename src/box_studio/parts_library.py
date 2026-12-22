@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from .customfit_ui import FIT_EDITOR_SCRIPT
+from .parts_coasters import COASTER_PARTS
 from .parts_core import FP_LANGUAGES, fp_public_definition
 from .parts_customfit import CUSTOM_FIT_PARTS
 from .parts_desk import DESK_PARTS
@@ -21,6 +22,8 @@ from .parts_hardware import HARDWARE_PARTS
 from .parts_hardware_i18n import HARDWARE_TEXTS
 from .parts_jigs import JIG_PARTS
 from .parts_jigs_i18n import JIG_TEXTS
+from .parts_kitchen import KITCHEN_PARTS
+from .parts_kitchen_i18n import KITCHEN_TEXTS
 from .parts_replacement import REPLACEMENT_PARTS
 from .parts_replacement_i18n import REPLACEMENT_TEXTS
 from .parts_spacers import SPACER_PARTS
@@ -45,9 +48,12 @@ FP_PARTS: list[dict[str, Any]] = [
     *REPLACEMENT_PARTS,
     *SHAPE_PARTS,
     *GEAR_PARTS,
+    *KITCHEN_PARTS,
+    *COASTER_PARTS,
 ]
 FP_TEXTS: dict[str, dict[str, str]] = {}
-for _fp_texts in (REPLACEMENT_TEXTS, JIG_TEXTS, GEAR_TEXTS, FRAME_TEXTS, STAND_TEXTS, SHAPE_TEXTS, SPACER_TEXTS, HARDWARE_TEXTS, DESK_TEXTS, TOOL_TEXTS):
+for _fp_texts in (KITCHEN_TEXTS, REPLACEMENT_TEXTS, JIG_TEXTS, GEAR_TEXTS, FRAME_TEXTS, STAND_TEXTS,
+                  SHAPE_TEXTS, SPACER_TEXTS, HARDWARE_TEXTS, DESK_TEXTS, TOOL_TEXTS):
     FP_TEXTS.update(_fp_texts)
 
 # Scripts registering controls for "custom" fields:
