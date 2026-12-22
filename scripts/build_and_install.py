@@ -100,6 +100,8 @@ MODULE_ORDER: list[str] = [
     "convex_csg.py",
     "parts_stands.py",
     "parts_stands_i18n.py",
+    "parts_macbook.py",
+    "parts_macbook_i18n.py",
     "parts_frames.py",
     "parts_frames_i18n.py",
     "parts_gears.py",
