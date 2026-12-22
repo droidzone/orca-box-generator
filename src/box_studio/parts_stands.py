@@ -12,7 +12,7 @@ import numpy as np
 
 from .parts_core import fp_item, fp_mesh, fp_msg
 from .convex_csg import (
-    ConvexModel, circle_outline, convex_box, convex_prism, rounded_rectangle,
+    ConvexModel, circle_outline, convex_box, convex_frustum, convex_prism, rounded_rectangle,
 )
 
 
@@ -445,12 +445,205 @@ def tripod_device(p: dict[str, Any]):
     return vertices @ frame + [0.0, lay["phone"], p["pad"]], faces
 
 
+# ---------------------------------------------------------------------------
+# Adjustable phone stand: base with a hinge, tilting head, turning cradle
+# ---------------------------------------------------------------------------
+# Head and cradle share one frame: u across, v up the screen, n out of the screen,
+# with the hinge axis at n = 0 and the turning axis through u = v = 0.
+TILT_RANGE = (30, 85)
+_BOLT_HOLE = 5.5
+_NUT_FLATS, _NUT_SLOT = 8.0, 5.3  # M5, tall enough for a lock nut
+_EAR, _KNUCKLE = 8.0, 16.0
+_HINGE_R = 11.0
+_DISC_BACK = 16.5  # behind it the hinge knob turns freely
+_DISC, _DISC_R = 6.0, 24.0
+_PLATE = 6.0
+_FACE = _DISC_BACK + _DISC  # where head and cradle meet
+_STOP_R, _STOP_ANGLE = 19.0, 225.0
+_SNAP_R = 11.0
+
+ADJUSTABLE_STAND_FIELDS = [
+    _pick("shown_mode", "Position shown", "portrait",
+          [["portrait", "Portrait"], ["landscape", "Landscape"]], group="Preview",
+          hint="The printed stand turns between both. This only changes the preview."),
+    _num("shown_angle", "Angle shown", 65.0, *TILT_RANGE, 1.0, "°", group="Preview",
+         hint="The printed stand tilts from 30° to 85°. This only changes the preview."),
+    _num("device_height", "Phone height", 163.0, 120, 200),
+    _num("device_width", "Phone width with case", 80.0, 60, 110, 0.5),
+    _num("device_thickness", "Phone thickness with case", 12.0, 6, 25, 0.5),
+    _num("lip", "Lip over the screen edge", 4.0, 2, 12, 0.5),
+    _num("wall", "Material thickness", 4.5, 3, 8, 0.5),
+    _num("room", "Room under the phone", 25.0, 0, 60, hint="Leave room here for the charging plug."),
+    _num("base_width", "Base width", 90.0, 60, 200),
+    _flag("cable_slot", "Charging cable slot", True),
+    _num("cable_width", "Cable slot width", 14.0, 6, 30, 0.5, show_if={"cable_slot": True}),
+    _num("clearance", "Fit clearance", 0.3, 0.1, 0.8, 0.05, hint="Gap around the hinge and the nuts."),
+]
+
+
+def adjustable_layout(p: dict[str, Any]) -> dict[str, Any]:
+    t = p["wall"]
+    side = p["device_width"] / 2 + 0.5  # turning axis to the landscape shelf
+    down = p["device_height"] / 3  # turning axis to the portrait shelf
+    reach = math.hypot(side + t, down + t)
+    base = 5.0
+    hinge = base + max(reach + 3.0, down + t + p["room"])
+    body = _FACE + _PLATE + p["device_thickness"] / 2
+    above = p["device_height"] / 2 - down
+    lean = [above * math.cos(a) - body * math.sin(a) for a in np.radians(np.linspace(*TILT_RANGE, 12))]
+    top = hinge + p["device_height"] - down
+    return {"side": side, "down": down, "base": base, "hinge": hinge, "above": above,
+            "front": min(lean) - 18.0, "rear": max(max(lean) + 18.0, 0.27 * top),
+            "depth": _PLATE + p["device_thickness"] + 0.5, "right": max(0.3 * p["device_width"], _DISC_R + 2),
+            "top": 0.6 * p["device_height"] - down, "ear_in": _KNUCKLE / 2 + p["clearance"] / 2}
+
+
+def check_adjustable_stand(p: dict[str, Any]) -> dict[str, Any]:
+    errors, warnings = [], []
+    lay = adjustable_layout(p)
+    if p["cable_slot"] and lay["right"] - p["cable_width"] / 2 < 8:
+        errors.append("The cable slot leaves too little of the front lip. "
+                      "Make the stand wider or the slot narrower.")
+    if p["base_width"] / 2 < lay["above"] + 12:
+        warnings.append("The base is narrow and may tip sideways in landscape. Make it wider.")
+    if p["cable_slot"] and lay["hinge"] - lay["base"] - lay["down"] - p["wall"] < 22:
+        warnings.append(fp_msg("Most straight charging plugs need about {n} mm under the device.", n=22))
+    facts = [
+        ("Tilt range", f"{TILT_RANGE[0]}–{TILT_RANGE[1]}°"),
+        ("Footprint", f"{p['base_width']:.0f} × {lay['rear'] - lay['front']:.0f} mm"),
+        ("Hinge bolt and nut", "M5 × 40 mm"),
+        ("Turning bolt and nut", "M5 × 20 mm"),
+    ]
+    return {"errors": errors, "warnings": warnings, "facts": facts}
+
+
+def adjustable_base_model(p, lay) -> ConvexModel:
+    half, h = p["base_width"] / 2, lay["hinge"]
+    model = ConvexModel()
+    model.add(convex_prism(rounded_rectangle(-half, half, lay["front"], lay["rear"], 10.0), 0.0, lay["base"]))
+    # The ears are upright in front, so the cradle passes, and braced towards the rear.
+    ear = np.concatenate((circle_outline(_HINGE_R, 48, 0.0, h),
+                          [(-_HINGE_R, 1.0), (min(_HINGE_R + 24.0, lay["rear"] - 4.0), 1.0)]))
+    x0, x1 = lay["ear_in"], lay["ear_in"] + _EAR
+    for a, b in ((x0, x1), (-x1, -x0)):
+        model.add(convex_prism(ear, a, b, u=(0, 1, 0), v=(0, 0, 1)))
+    axis = {"origin": (0.0, 0.0, h), "u": (0, 1, 0), "v": (0, 0, 1)}
+    model.cut(convex_prism(circle_outline(_BOLT_HOLE / 2, 32), -x1 - 1, x1 + 1, **axis))
+    model.cut(convex_prism(_hexagon(_NUT_FLATS + p["clearance"], math.pi / 2), -x1 - 1, -x1 + 5.0, **axis))
+    return model
+
+
+def adjustable_head_model(p, lay) -> ConvexModel:
+    model = ConvexModel()
+    model.add(convex_prism(circle_outline(_DISC_R, 64), _DISC_BACK, _FACE))
+    knuckle = np.concatenate((circle_outline(_HINGE_R, 48),
+                              [(-_HINGE_R, _DISC_BACK + 1), (_HINGE_R, _DISC_BACK + 1)]))
+    half = _KNUCKLE / 2
+    model.add(convex_prism(knuckle, -half, half, u=(0, 1, 0), v=(0, 0, 1)))
+    model.cut(convex_prism(circle_outline(_BOLT_HOLE / 2, 32), -half - 1, half + 1, u=(0, 1, 0), v=(0, 0, 1)))
+    # Turning bolt, with its nut pushed in from the side of the knuckle.
+    model.cut(convex_prism(circle_outline(_BOLT_HOLE / 2, 32), 0.0, _FACE + 1))
+    flats = _NUT_FLATS + p["clearance"]
+    nut = np.concatenate((_hexagon(flats), [(20.0, -flats / 2), (20.0, flats / 2)]))
+    model.cut(convex_prism(nut, 8.0, 8.0 + _NUT_SLOT))
+    # Quarter-turn groove for the stop pin, and four dimples that snap at both ends.
+    angles = np.radians(np.linspace(_STOP_ANGLE, _STOP_ANGLE + 90, 10))
+    centres = [(_STOP_R * math.cos(a), _STOP_R * math.sin(a)) for a in angles]
+    for a, b in zip(centres[:-1], centres[1:]):
+        model.cut(convex_prism(np.concatenate((circle_outline(2.3, 24, *a), circle_outline(2.3, 24, *b))),
+                               _FACE - 2.6, _FACE + 1))
+    for u, v in _snap_centres():
+        model.cut(convex_frustum(0.7, 2.9, _FACE - 1.0, _FACE + 1.0, origin=(u, v, 0)))
+    return model
+
+
+def _snap_centres():
+    return [(_SNAP_R * math.cos(a), _SNAP_R * math.sin(a)) for a in np.radians([45, 135, 225, 315])]
+
+
+def adjustable_cradle_model(p, lay) -> ConvexModel:
+    """Portrait shelf below, landscape shelf on the left; n is measured as for the head."""
+    t, side, down = p["wall"], lay["side"], lay["down"]
+    left, low = -side - t, -down - t
+    front = _FACE + lay["depth"]
+    model = ConvexModel()
+    model.add(convex_prism(rounded_rectangle(left, lay["right"], low, lay["top"], 10.0,
+                                             corners=(False, False, True, True)), _FACE, _FACE + _PLATE))
+    model.add(convex_box(left, lay["right"], low, -down, _FACE, front + t))
+    model.add(convex_box(left, -side, low, lay["top"] - 10.0, _FACE, front + t))
+    model.add(convex_box(left, lay["right"], low, -down + p["lip"], front, front + t))
+    model.add(convex_box(left, -side + p["lip"], low, lay["top"] - 10.0, front, front + t))
+    if p["cable_slot"]:
+        c = p["cable_width"] / 2
+        model.cut(convex_box(-c, c, low - 1, -down + p["lip"] + 1, _FACE + _PLATE, front + t + 1),
+                  convex_box(-c, c, low - 1, -down, _FACE - 1, front))
+    model.cut(convex_prism(circle_outline(_BOLT_HOLE / 2, 32), _FACE - 1, front))
+    model.cut(convex_prism(_hexagon(_NUT_FLATS + p["clearance"]), _FACE + _PLATE - 3.8, _FACE + _PLATE + 1))
+    a = math.radians(_STOP_ANGLE)
+    model.add(convex_prism(circle_outline(2.0, 24, _STOP_R * math.cos(a), _STOP_R * math.sin(a)),
+                           _FACE - 2.2, _FACE + 1))
+    for u, v in _snap_centres():
+        model.add(convex_frustum(0.6, 2.4, _FACE - 0.8, _FACE + 1.0, origin=(u, v, 0)))
+    return model
+
+
+def adjustable_poses(p, lay, angle: float, turn: float) -> tuple[np.ndarray, np.ndarray]:
+    """Head and cradle poses for a screen angle and a turn (0 portrait, 90 landscape)."""
+    a, b = math.radians(angle), math.radians(turn)
+    head = np.eye(4)
+    head[:3, :3] = np.array([[1, 0, 0], [0, math.cos(a), math.sin(a)], [0, -math.sin(a), math.cos(a)]]).T
+    head[:3, 3] = [0.0, 0.0, lay["hinge"]]
+    spin = np.eye(4)
+    spin[:2, :2] = [[math.cos(b), -math.sin(b)], [math.sin(b), math.cos(b)]]
+    return head, head @ spin
+
+
+def _laid(mesh, turn, pose, part):
+    """Mesh turned for printing, and the pose that puts it back in the assembly."""
+    vertices, faces = mesh
+    turned = vertices @ np.asarray(turn, dtype=float).T
+    drop = np.array([0.0, 0.0, turned[:, 2].min()])
+    back = np.eye(4)
+    back[:3, :3] = np.asarray(turn, dtype=float).T
+    back[:3, 3] = back[:3, :3] @ drop
+    return fp_mesh(turned - drop, faces, part), pose @ back
+
+
+def build_adjustable_stand(p: dict[str, Any]) -> list[dict[str, Any]]:
+    lay = adjustable_layout(p)
+    turn = 90.0 if p["shown_mode"] == "landscape" else 0.0
+    head_pose, cradle_pose = adjustable_poses(p, lay, p["shown_angle"], turn)
+    head, head_at = _laid(adjustable_head_model(p, lay).mesh(), [[1, 0, 0], [0, -1, 0], [0, 0, -1]],
+                          head_pose, "stand_head")
+    cradle, cradle_at = _laid(adjustable_cradle_model(p, lay).mesh(), [[1, 0, 0], [0, 0, -1], [0, 1, 0]],
+                              cradle_pose, "stand_cradle")
+    knob = _clamp_knob(p, {"bolt": CLAMP_BOLTS["M5"], "knob_floor": 5.0})
+    knob_at = np.eye(4)
+    knob_at[:3, :3] = [[0, 0, 1], [1, 0, 0], [0, 1, 0]]  # knob axis along +X
+    knob_at[:3, 3] = [lay["ear_in"] + _EAR + 0.2, 0.0, lay["hinge"]]
+    phone_at = np.eye(4)
+    phone_at[:3, 3] = [0.0, -lay["down"], _FACE + _PLATE + 0.05]
+    phone = _device(p["device_width"], p["device_height"], p["device_thickness"])
+    return [
+        fp_item("Base", fp_mesh(*adjustable_base_model(p, lay).mesh(), "stand_base")),
+        fp_item("Tilting head", head, assembled=head_at, color="#8aa0b8"),
+        fp_item("Turning back", cradle, assembled=cradle_at),
+        fp_item("Hinge knob", fp_mesh(*knob, "hinge_knob"), assembled=knob_at, color="#8aa0b8"),
+        fp_item("Phone", fp_mesh(*phone, "phone"), assembled=cradle_pose @ phone_at, reference=True),
+    ]
+
+
 _STRONG = {"spiral_mode": "0", "wall_loops": "4"}
 _LEANING = '<path d="M17 4h12l8 30H25zM8 32l3-6 28 14H6z"/>'
 
 STAND_PARTS = [
-    {"id": "phone_stand", "family": STAND_FAMILY, "name": "Phone stand",
-     "hint": "One-piece desk stand with a slot for the charging cable.", "icon": _LEANING,
+    {"id": "adjustable_phone_stand", "family": STAND_FAMILY, "name": "Adjustable phone stand",
+     "hint": "Tilts on a hinge, and the back turns between portrait and landscape. Needs two M5 bolts.",
+     "icon": '<path d="M8 40h32v4H8zM22 40V26M14 8l16-4 6 22-16 4zM34 34a16 16 0 0 0 8-12M42 22l-4 2M42 22l2 4"/>',
+     "fields": ADJUSTABLE_STAND_FIELDS, "check": check_adjustable_stand, "build": build_adjustable_stand,
+     "slicer": _STRONG},
+    {"id": "phone_stand", "family": STAND_FAMILY, "name": "Fixed phone stand",
+     "hint": "One-piece desk stand at a set angle, with a slot for the charging cable.", "icon": _LEANING,
      "fields": PHONE_STAND_FIELDS, "check": check_stand, "build": build_stand, "slicer": _STRONG,
      "presets": [
          {"name": "Phone, upright", "params": {}},

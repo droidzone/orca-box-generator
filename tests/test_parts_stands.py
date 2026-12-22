@@ -12,12 +12,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from box_studio.convex_csg import ConvexModel, circle_outline, convex_box, convex_prism
 from box_studio.parts_stands import (
-    CLAMP_BOLTS, STAND_PARTS, TRIPOD_THREADS, build_stand, build_tripod_mount, check_stand,
+    CLAMP_BOLTS, STAND_PARTS, TILT_RANGE, TRIPOD_THREADS, adjustable_base_model, adjustable_cradle_model,
+    adjustable_head_model, adjustable_layout, adjustable_poses, build_adjustable_stand, build_stand, build_tripod_mount, check_stand,
     check_tripod_mount, clamp_layout, stand_layout, tapped_wall,
 )
 from box_studio.parts_core import fp_normalize, fp_transform
 
-PHONE, TABLET, MOUNT = STAND_PARTS
+ADJUSTABLE, PHONE, TABLET, MOUNT = STAND_PARTS
 
 
 def printed(items):
@@ -176,6 +177,75 @@ class TripodMountTests(unittest.TestCase):
 
     def test_phone_wider_than_the_clamp_is_refused(self):
         self.assertTrue(check_tripod_mount(fp_normalize(MOUNT, {"device_width": 100, "max_width": 90}))["errors"])
+
+
+class AdjustableStandTests(unittest.TestCase):
+    SIZES = ({}, {"device_height": 200, "device_width": 110, "device_thickness": 25, "wall": 8},
+             {"device_height": 120, "device_width": 60, "device_thickness": 6, "room": 0, "wall": 3})
+
+    @staticmethod
+    def samples(model):
+        """Points just inside every triangle of the part."""
+        vertices, faces = model.mesh()
+        tri = vertices[faces]
+        normal = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+        normal /= np.maximum(np.linalg.norm(normal, axis=1), 1e-12)[:, None]
+        mix = np.array([[1, 1, 1], [8, 1, 1], [1, 8, 1], [1, 1, 8], [4, 4, 1], [4, 1, 4], [1, 4, 4]], dtype=float)
+        mix /= mix.sum(axis=1)[:, None]
+        return (np.einsum("kc,fcx->fkx", mix, tri) - 0.02 * normal[:, None]).reshape(-1, 3)
+
+    def assert_apart(self, a, pose_a, b, pose_b, label):
+        """Neither part has surface points inside the other."""
+        for model, other, frm, to in ((a, b, pose_a, pose_b), (b, a, pose_b, pose_a)):
+            move = np.linalg.inv(to) @ frm
+            points = model[1] @ move[:3, :3].T + move[:3, 3]
+            self.assertFalse(other[0].contains(points).any(), label)
+
+    def test_nothing_collides_over_the_whole_tilt_and_turn(self):
+        for raw in self.SIZES:
+            p = fp_normalize(ADJUSTABLE, raw)
+            lay = adjustable_layout(p)
+            models = [f(p, lay) for f in (
+                adjustable_base_model, adjustable_head_model, adjustable_cradle_model)]
+            base, head, cradle = ((m, self.samples(m)) for m in models)
+            for angle in (TILT_RANGE[0], 60, TILT_RANGE[1]):
+                for turn in (0, 45, 90):
+                    head_at, cradle_at = adjustable_poses(p, lay, angle, turn)
+                    self.assert_apart(base, np.eye(4), head, head_at, (raw, angle))
+                    self.assert_apart(base, np.eye(4), cradle, cradle_at, (raw, angle, turn))
+                    if turn != 45:  # in between, the snap bumps ride on the head
+                        self.assert_apart(head, head_at, cradle, cradle_at, (raw, turn))
+
+    def test_stop_pin_blocks_turning_past_both_ends(self):
+        p = fp_normalize(ADJUSTABLE, {})
+        lay = adjustable_layout(p)
+        head, cradle = adjustable_head_model(p, lay), adjustable_cradle_model(p, lay)
+        pin = self.samples(cradle)
+        pin = pin[pin[:, 2] < 21.2]  # deeper than the snap bumps
+        self.assertGreater(len(pin), 0)
+        for turn, blocked in ((0, False), (45, False), (90, False), (-4, True), (94, True)):
+            head_at, cradle_at = adjustable_poses(p, lay, 65, turn)
+            move = np.linalg.inv(head_at) @ cradle_at
+            self.assertEqual(bool(head.contains(pin @ move[:3, :3].T + move[:3, 3]).any()), blocked, turn)
+
+    def test_turning_puts_the_side_shelf_at_the_bottom(self):
+        p = fp_normalize(ADJUSTABLE, {})
+        lay = adjustable_layout(p)
+        shelf = np.array([-lay["side"], 0.0, 30.0, 1.0])
+        portrait, landscape = (adjustable_poses(p, lay, 65, turn)[1] @ shelf for turn in (0, 90))
+        self.assertLess(portrait[0], -30)
+        self.assertAlmostEqual(landscape[0], 0, places=6)
+        self.assertLess(landscape[2], portrait[2] - 30)
+
+    def test_parts_are_closed_and_print_flat(self):
+        for raw in self.SIZES:
+            for mode in ("portrait", "landscape"):
+                p = fp_normalize(ADJUSTABLE, {**raw, "shown_mode": mode})
+                parts = printed(build_adjustable_stand(p))
+                self.assertEqual(len(parts), 4)
+                for part in parts:
+                    self.assertGreater(closed_volume(part["vertices"], part["faces"]) or 0, 0, raw)
+                    self.assertAlmostEqual(part["vertices"][:, 2].min(), 0)
 
 
 if __name__ == "__main__":

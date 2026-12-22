@@ -83,6 +83,25 @@ def convex_prism(outline, start: float, end: float, origin=(0, 0, 0),
     return ConvexSolid(normals, offsets, tuple(faces), opened)
 
 
+def convex_frustum(radius0: float, radius1: float, start: float, end: float, origin=(0, 0, 0),
+                   u=(1, 0, 0), v=(0, 1, 0), count: int = 24) -> ConvexSolid:
+    """Cone section along ``u x v`` with two positive radii."""
+    base = convex_prism(circle_outline(1.0, count), start, end, origin, u, v)
+    origin, axis = np.asarray(origin, dtype=float), np.cross(u, v).astype(float)
+    faces, normals = [], []
+    for face, normal in zip(base.faces, base.normals):
+        t = (face - origin) @ axis
+        radial = face - origin - t[:, None] * axis
+        scale = np.where(t > (start + end) / 2, radius1, radius0)
+        moved = origin + t[:, None] * axis + radial * scale[:, None]
+        n = np.cross(moved[1] - moved[0], moved[2] - moved[0])
+        faces.append(moved)
+        normals.append(n / np.linalg.norm(n) if len(face) == 4 else normal)
+    normals = np.array(normals)
+    offsets = np.array([n @ f.mean(axis=0) for n, f in zip(normals, faces)])
+    return ConvexSolid(normals, offsets, tuple(faces))
+
+
 def convex_box(x0, x1, y0, y1, z0, z1) -> ConvexSolid:
     return convex_prism([(x0, y0), (x1, y0), (x1, y1), (x0, y1)], z0, z1)
 
