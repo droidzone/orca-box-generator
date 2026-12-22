@@ -434,6 +434,10 @@ const FP_CONTROLS = {};
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const norm = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); };
   function motionMatrix(mo) {
+    if (mo.type === "steps") {  // rows of 4x4 matrices, column major for WebGL
+      const q = mo.steps[Math.round(move * (mo.steps.length - 1))];
+      return new Float32Array([0, 1, 2, 3].flatMap((c) => q.map((row) => row[c])));
+    }
     const amount = mo.range[0] + (mo.range[1] - mo.range[0]) * move, [x, y, z] = norm(mo.axis);
     if (mo.type === "slide") return new Float32Array([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x * amount, y * amount, z * amount, 1]);
     const a = (amount * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a), k = 1 - c, p = mo.origin || [0, 0, 0];

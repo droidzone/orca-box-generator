@@ -147,6 +147,8 @@ def fp_item(name: str, mesh: MeshData, *, count: int = 1, assembled=None, refere
     shells     separate closed shells the mesh is made of (2 for a print-in-place hinge).
     motion     {"type": "rotate" | "slide", "origin", "axis", "range": [from, to],
                "start": 0..1} in the assembled pose; adds a closed-to-open slider.
+               {"type": "steps", "steps": [4x4, ...]} shows fixed positions instead, each
+               a matrix applied on top of the assembled pose.
     color      "#rrggbb" for the preview.
     """
     return {"name": name, "mesh": mesh, "count": max(1, int(count)), "assembled": assembled,

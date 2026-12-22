@@ -11,6 +11,7 @@ standalone parts. One screen serves all of them: the form, checks, 3D preview, S
 | `parts_library.py` | list of all parts, translations and custom control scripts |
 | `parts_ui.py`, `parts_controller.py` | the screen and its `fp_*` messages; no change needed per part |
 | `parts_hardware.py`, `parts_hardware_i18n.py` | brackets, hooks, under-desk mounts, hinges, latches and knobs; a good example of a part module |
+| `parts_frames.py`, `parts_frames_i18n.py` | photo frame; `_toothed` makes a splined pin or hole |
 
 ## Adding a part
 
