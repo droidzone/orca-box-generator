@@ -11,6 +11,8 @@ from typing import Any
 from .customfit_ui import FIT_EDITOR_SCRIPT
 from .parts_core import FP_LANGUAGES, fp_public_definition
 from .parts_customfit import CUSTOM_FIT_PARTS
+from .parts_desk import DESK_PARTS
+from .parts_desk_i18n import DESK_TEXTS
 from .parts_hardware import HARDWARE_PARTS
 from .parts_hardware_i18n import HARDWARE_TEXTS
 from .parts_tools import TOOL_PARTS
@@ -20,9 +22,10 @@ FP_PARTS: list[dict[str, Any]] = [
     *HARDWARE_PARTS,
     *TOOL_PARTS,
     *CUSTOM_FIT_PARTS,
+    *DESK_PARTS,
 ]
 FP_TEXTS: dict[str, dict[str, str]] = {}
-for _fp_texts in (HARDWARE_TEXTS, TOOL_TEXTS):
+for _fp_texts in (HARDWARE_TEXTS, DESK_TEXTS, TOOL_TEXTS):
     FP_TEXTS.update(_fp_texts)
 
 # Scripts registering controls for "custom" fields:

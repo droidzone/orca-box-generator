@@ -25,6 +25,7 @@ from .parts_pocket import (
     pocket_rect_distance,
 )
 from .parts_tools import MIN_TOOL_FLOOR, MIN_TOOL_WALL, tool_number
+from .shape_import import ShapeImportError, import_shape
 from .typography_geometry import signed_area, simplify_closed
 
 MAX_FIT_TOOLS = 12  # also named in a message and in customfit_ui.py
@@ -338,8 +339,6 @@ def build_custom_fit(raw: Any):
 
 def fit_read_drawings(raw: Any, _box: Any = None) -> dict[str, Any]:
     """Turn tools that still carry an SVG or DXF file into outlines, one per closed shape."""
-    from .shape_import import ShapeImportError, import_shape  # only needed for drawings
-
     tools = []
     for item in raw.get("tools") if isinstance(raw.get("tools"), list) else []:
         if not (isinstance(item, dict) and item.get("file")):

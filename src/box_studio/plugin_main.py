@@ -47,8 +47,11 @@ from .typography import (
     orient_with_parts,
     set_font_registry,
 )
+from .parts_shapes import SHAPE_MESSAGES, shape_message
 from .typography_fonts import FontRegistry
 from .internal_trays import active_trays, geometry_params, organization_active
+from .mounting import mounting_active, mounting_part_key, normalize_mounting
+from .mounting_geometry import mount_part, mounting_parts, mounting_summary
 from .threaded_controller import ThreadedDesigner
 from .parts_controller import FunctionalPartsDesigner
 from .parts_library import fp_gallery
@@ -109,7 +112,7 @@ def _build_fallback_orca_module() -> types.ModuleType:
             return self._stored_config
 
         def get_config_version(self) -> str:
-            return "1.4.12"
+            return "1.4.13"
 
         def save_config(self, config: str) -> bool:
             self._stored_config = str(config or "{}")
@@ -1055,6 +1058,8 @@ class BoxStudioController:
         p = normalize_params(raw)
         source = raw if isinstance(raw, dict) else {}
         p["design_objects"] = normalize_design_objects(source.get("design_objects"))
+        if isinstance(source.get("mounting"), dict):
+            p["mounting"] = normalize_mounting(source["mounting"])
         return p
 
     def threaded_designer(self):
@@ -1371,7 +1376,7 @@ class BoxStudioController:
             "mode": mode,
             "lang": ctx["lang"],
             "theme": ctx["theme"],
-            "version": "1.4.12",
+            "version": "1.4.13",
         }
 
     @staticmethod
@@ -1384,6 +1389,7 @@ class BoxStudioController:
                 k: v
                 for k, v in drawer_geometry_params(geometry_params(p)).items()
                 if not (k == "design_objects" and not v)
+                and not (k == "mounting" and not mounting_active(p))
                 and k
                 not in (
                     "name",
@@ -1458,7 +1464,7 @@ class BoxStudioController:
 
     def _geometry(self, p, assembled=True, target="full_suite"):
         objects = p.get("design_objects") or []
-        shape_key = self._geometry_key({k: v for k, v in p.items() if k != "design_objects"})
+        shape_key = self._geometry_key({k: v for k, v in p.items() if k not in ("design_objects", "mounting")})
         reusable_latch = None
         line_width = 0.42
         if objects:
@@ -1481,12 +1487,23 @@ class BoxStudioController:
             )
             if raw["style"] == "rugged_box" and part in ("clip_left", "clip_right"):
                 reusable_latch = mesh
+            mount_key = mounting_part_key(p, part)
+            if mount_key:
+                plain = mesh
+                body_key = shape_key + json.dumps(mount_key, sort_keys=True)
+                mesh = self._cached_geometry(
+                    ("mounted", body_key, part),
+                    lambda: self._validate_mesh(mount_part(plain, p, part), part),
+                )
+                mounted[part] = mesh
+            else:
+                body_key = shape_key
             placed = objects_for_part(objects, part)
             if placed:
                 canonical = mesh
                 self.ensure_fonts()
                 mesh = self._cached_geometry(
-                    ("decorated", shape_key, part, objects_key(placed), round(line_width, 3)),
+                    ("decorated", body_key, part, objects_key(placed), round(line_width, 3)),
                     lambda: decorate_part(canonical, part, placed, line_width, bed_normal=bed_normal_for(
                         lambda m: orient_mesh_for_print(m, raw, part))),
                 )
@@ -1497,9 +1514,11 @@ class BoxStudioController:
             return mesh
 
         decorated = []
+        mounted = {}
 
         def collect():
             decorated.clear()
+            mounted.clear()
             items = collect_target_meshes(
                 p,
                 target=target,
@@ -1519,6 +1538,14 @@ class BoxStudioController:
             if target == "fit_test_kit":
                 for name, mesh in items:
                     self._validate_mesh(mesh, name)
+            elif mounting_active(p):
+                bodies = list(mounted.values())
+                if bodies:
+                    self.ensure_fonts()
+                extra = mounting_parts(p, bodies)
+                items = items + [(name, self._validate_mesh(placed if assembled else posed, name))
+                                 for name, placed, posed in extra]
+                items[0][1].mounting_report = mounting_summary(p, bodies)
             return items
 
         if assembled or target == "fit_test_kit":
@@ -1556,6 +1583,9 @@ class BoxStudioController:
                 for item in drawer_layout_info["drawers"]
             }
             drawer_report = drawer_mechanical_report(p)
+            # A label card slides with the drawer that holds it.
+            for index in range(1, len(drawer_layout_info["drawers"]) + 1):
+                drawer_motion[f"label_card_{index:02d}"] = drawer_motion[f"drawer_{index:02d}_body"]
         calibration = target == "fit_test_kit"
         offsets = [[0.0, 0.0, 0.0] for _ in items]
         if calibration:
@@ -1644,6 +1674,7 @@ class BoxStudioController:
             "latch_motion": latch_motion,
             "drawer_motion": drawer_motion,
             "drawer_report": drawer_report,
+            "mounting_report": getattr(items[0][1], "mounting_report", None) if items else None,
             "volume_cm3": sum(m.volume_cm3 for _, m in items),
             "design_reports": [r for _, m in items for r in getattr(m, "design_reports", [])],
             "surface_note": "Curved surfaces are tessellated; fit-interface chord target is shown in mm.",
@@ -1799,6 +1830,10 @@ class BoxStudioController:
                 if organization_active(p):
                     raise ValueError(
                         "Editable CAD export does not include internal trays yet; export STL or 3MF."
+                    )
+                if mounting_active(p):
+                    raise ValueError(
+                        "Editable CAD export does not include wall mounts or label holders yet; export STL or 3MF."
                     )
                 # Editable CAD history for SolidCraft / Autodesk Fusion: no mesh needed.
                 if fmt == "solidcraft":
@@ -1970,6 +2005,8 @@ class BoxStudioController:
                         previous, seed if attempt == 0 else rng.getrandbits(64), limits
                     )
                     candidate["design_objects"] = previous.get("design_objects", [])
+                    if "mounting" in previous:
+                        candidate["mounting"] = previous["mounting"]
                     try:
                         # Validate the same canonical surfaces consumed by preview
                         # and export. The cache avoids generating them a second time.
@@ -2008,6 +2045,10 @@ class BoxStudioController:
                         send_fn({"type": "fonts_result", "ok": False, "families": [], "message": str(exc)})
 
                 threading.Thread(target=list_fonts, name="OrcaBoxStudio-Fonts", daemon=True).start()
+                return
+            if action in SHAPE_MESSAGES:
+                threading.Thread(target=lambda: send_fn(shape_message(msg)), name="OrcaBoxStudio-Shapes",
+                                 daemon=True).start()
                 return
             if action == "font_preview":
                 registry = self.ensure_fonts()
