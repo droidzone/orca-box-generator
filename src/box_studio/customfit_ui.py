@@ -20,7 +20,7 @@ FIT_EDITOR_STYLE = r"""
 .fit-tool input[type=text]{flex:1;min-width:0}
 .fit-tool input{background:var(--bg-card);color:var(--text-main);border:1px solid var(--border-strong);border-radius:5px;padding:3px 5px;font:inherit;box-sizing:border-box}
 .fit-tool .fit-size{color:var(--text-muted);font-size:11px;margin:3px 0}
-.fit-tool .fit-grid{display:grid;grid-template-columns:1fr 78px;gap:4px 6px;align-items:center;font-size:12px}
+.fit-tool .fit-grid{display:grid;grid-template-columns:minmax(0,1fr) 78px;gap:4px 6px;align-items:center;font-size:12px}
 .fit-tool .fit-grid input[type=number]{width:100%}
 .fit-buttons{display:flex;flex-wrap:wrap;gap:6px}
 .fit-buttons .btn{flex:1 1 auto}
@@ -304,6 +304,16 @@ const fitTracer = (() => {
   return { homography, project, convex, rectify, difference, segment, contour, simplify, finish };
 })();
 
+// Length and width of the tightest box around the outline, whatever its angle.
+function fitTightSize(points) {
+  let best = [0, 0], area = Infinity;
+  for (let step = 0; step < 180; step++) {
+    const a = step * Math.PI / 360, c = Math.cos(a), s = Math.sin(a);
+    const [w, h] = fitSize(points.map(([x, y]) => [x * c - y * s, x * s + y * c]));
+    if (w * h < area) { area = w * h; best = w > h ? [w, h] : [h, w]; }
+  }
+  return best;
+}
 function fitSize(points) {
   const xs = points.map((p) => p[0]), ys = points.map((p) => p[1]);
   return [Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)];
@@ -420,7 +430,7 @@ function fitPhotoDialog(file, T, done) {
     const mask = fitTracer.segment(view, score, { sensitivity, join, seed, edits, skip, manual });
     const loop = mask ? fitTracer.contour(mask, view.w, view.h, view.step, view.box) : [];
     outline = loop.length > 8 ? fitTracer.simplify(loop, 0.12) : null;
-    if (outline) { const [w, h] = fitSize(outline); say(T("Outline size") + ": " + w.toFixed(1) + " × " + h.toFixed(1) + " mm"); }
+    if (outline) { const [w, h] = fitTightSize(outline); say(T("Outline size") + ": " + w.toFixed(1) + " × " + h.toFixed(1) + " mm"); }
     else say(T("No outline found. Raise the sensitivity or draw it by hand."), true);
     q('[data-fit="next"]').disabled = !outline;
     draw();
@@ -513,7 +523,7 @@ function fitPhotoDialog(file, T, done) {
 function fitOutlineControl(host, tools, onChange, api) {
   const T = api.T, manual = api.params().arrange === "manual";
   tools = Array.isArray(tools) ? tools : [];
-  host.textContent = "";
+  host.textContent = ""; host.style.minWidth = "0";
   const change = (next) => { onChange(next); fitOutlineControl(host, next, onChange, api); };
   const update = (index, patch) => change(tools.map((t, i) => (i === index ? { ...t, ...patch } : t)));
   const mine = tools.filter((t) => !t.sample);  // the sample goes once a real tool is added
@@ -533,7 +543,7 @@ function fitOutlineControl(host, tools, onChange, api) {
     const remove = document.createElement("button"); remove.type = "button"; remove.className = "btn btn-soft"; remove.textContent = "×"; remove.title = T("Remove"); remove.setAttribute("aria-label", T("Remove"));
     remove.addEventListener("click", () => change(tools.filter((_, i) => i !== index)));
     head.append(name, remove);
-    const size = document.createElement("div"); size.className = "fit-size"; size.textContent = w.toFixed(1) + " × " + h.toFixed(1) + " mm";
+    const size = document.createElement("div"); size.className = "fit-size"; if (points.length) size.textContent = fitTightSize(points).map((v) => v.toFixed(1)).join(" × ") + " mm";
     const grid = document.createElement("div"); grid.className = "fit-grid";
     const rows = [["depth", T("Pocket depth (0 = same for all)"), 0, 120, 0.5], ["notch", T("Move finger notch (%)"), -45, 45, 5], ["rotation", T("Turn (°)"), -360, 360, 5]];
     if (manual) rows.push(["x", "X (mm)", -300, 300, 1], ["y", "Y (mm)", -300, 300, 1]);
