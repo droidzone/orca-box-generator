@@ -16,6 +16,7 @@ standalone parts. One screen serves all of them: the form, checks, 3D preview, S
 | `parts_replacement.py`, `parts_replacement_i18n.py` | furniture feet, leg caps, tube and hole plugs, battery covers; `_section` gives matching offset outlines |
 | `parts_kitchen.py`, `parts_coasters.py`, `parts_kitchen_i18n.py` | bag clip, spice racks, soap dish, toothbrush and razor holders, coasters; `_tilted` makes sloped floors |
 | `parts_pipes.py`, `parts_pipes_i18n.py` | clips, straps, clamps, joints, connectors and end holders for pipes and rods |
+| `parts_signs.py`, `parts_signs_i18n.py` | signboards and nameboards: board shapes, borders, backgrounds, text and artwork on the face, and wall, desk or garden mounting |
 
 ## Adding a part
 

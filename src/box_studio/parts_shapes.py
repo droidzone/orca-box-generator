@@ -915,3 +915,26 @@ SHAPE_PARTS = [
             _number("relief", "Artwork height", 2, 0.6, 10, 0.2),
         ]),
 ]
+
+
+# Shared with parts_signs.py. The single-file build renames private names that occur
+# in several modules, so another module can only import public ones.
+SHAPE_STYLE_OPTIONS = _STYLE_OPTIONS
+shape_around = _around
+shape_art = _art
+shape_box = _box
+shape_centred = _centred
+shape_choice = _choice
+shape_clean = _clean
+shape_edge_along = _edge_along
+shape_field = _field
+shape_fill_holes = _fill_holes
+shape_fit = _fit
+shape_grouped = _grouped
+shape_inset = _inset
+shape_number = _number
+shape_outer_loops = _outer_loops
+shape_place_in = _place_in
+shape_size_report = _size_report
+shape_switch = _switch
+shape_thin_warning = _thin_warning
