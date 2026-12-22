@@ -41179,7 +41179,7 @@ __SHAPES_CSS__
                 📂
               </button>
             </div>
-          <div class="project-support"><a href="https://buymeacoffee.com/victorfernande" target="_blank" rel="noopener noreferrer" data-i18n="Support this project" onclick="if(window.orca?.postMessage){event.preventDefault();window.orca.postMessage({type:'open_support',action:'open_support'});}else if(window.chrome?.webview?.postMessage){event.preventDefault();window.chrome.webview.postMessage({type:'open_support',action:'open_support'});}else if(window.wx?.postMessage){event.preventDefault();window.wx.postMessage(JSON.stringify({type:'open_support',action:'open_support'}));}">Apoiar este projeto</a></div>
+          <div class="project-support"><a href="https://buymeacoffee.com/joelvx" target="_blank" rel="noopener noreferrer" data-i18n="Support this project" onclick="if(window.orca?.postMessage){event.preventDefault();window.orca.postMessage({type:'open_support',action:'open_support'});}else if(window.chrome?.webview?.postMessage){event.preventDefault();window.chrome.webview.postMessage({type:'open_support',action:'open_support'});}else if(window.wx?.postMessage){event.preventDefault();window.wx.postMessage(JSON.stringify({type:'open_support',action:'open_support'}));}">Apoiar este projeto</a></div>
           <div class="project-support project-credit"><a href="https://github.com/victorFernande/orca-box-generator" target="_blank" rel="noopener noreferrer" data-i18n="forkCredit" onclick="if(window.orca?.postMessage){event.preventDefault();window.orca.postMessage({type:'open_original',action:'open_original'});}else if(window.chrome?.webview?.postMessage){event.preventDefault();window.chrome.webview.postMessage({type:'open_original',action:'open_original'});}else if(window.wx?.postMessage){event.preventDefault();window.wx.postMessage(JSON.stringify({type:'open_original',action:'open_original'}));}">Originalmente um fork do Orca Box Studio</a></div>
 </footer>
         </section>
@@ -41209,7 +41209,7 @@ __SHAPES_CSS__
             📂
           </button>
         </div>
-      <div class="project-support"><a href="https://buymeacoffee.com/victorfernande" target="_blank" rel="noopener noreferrer" data-i18n="Support this project" onclick="if(window.orca?.postMessage){event.preventDefault();window.orca.postMessage({type:'open_support',action:'open_support'});}else if(window.chrome?.webview?.postMessage){event.preventDefault();window.chrome.webview.postMessage({type:'open_support',action:'open_support'});}else if(window.wx?.postMessage){event.preventDefault();window.wx.postMessage(JSON.stringify({type:'open_support',action:'open_support'}));}">Apoiar este projeto</a></div>
+      <div class="project-support"><a href="https://buymeacoffee.com/joelvx" target="_blank" rel="noopener noreferrer" data-i18n="Support this project" onclick="if(window.orca?.postMessage){event.preventDefault();window.orca.postMessage({type:'open_support',action:'open_support'});}else if(window.chrome?.webview?.postMessage){event.preventDefault();window.chrome.webview.postMessage({type:'open_support',action:'open_support'});}else if(window.wx?.postMessage){event.preventDefault();window.wx.postMessage(JSON.stringify({type:'open_support',action:'open_support'}));}">Apoiar este projeto</a></div>
       <div class="project-support project-credit"><a href="https://github.com/victorFernande/orca-box-generator" target="_blank" rel="noopener noreferrer" data-i18n="forkCredit" onclick="if(window.orca?.postMessage){event.preventDefault();window.orca.postMessage({type:'open_original',action:'open_original'});}else if(window.chrome?.webview?.postMessage){event.preventDefault();window.chrome.webview.postMessage({type:'open_original',action:'open_original'});}else if(window.wx?.postMessage){event.preventDefault();window.wx.postMessage(JSON.stringify({type:'open_original',action:'open_original'}));}">Originalmente um fork do Orca Box Studio</a></div>
 </footer>
     </div>
@@ -48006,7 +48006,7 @@ pass  # [bundled] resolved intra-package import
 
 
 _EXTERNAL_LINKS = {
-    'open_support': 'https://buymeacoffee.com/victorfernande',
+    'open_support': 'https://buymeacoffee.com/joelvx',
     'open_original': 'https://github.com/victorFernande/orca-box-generator',
 }
 

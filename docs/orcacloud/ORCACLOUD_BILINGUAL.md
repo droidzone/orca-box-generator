@@ -63,4 +63,4 @@ Instale e ative no **OrcaSlicer 2.5.1+** e reinicie. PT/EN, temas claro/escuro, 
 [GitHub & Docs](https://github.com/victorFernande/orca-box-generator) · [Downloads](https://github.com/victorFernande/orca-box-generator/releases)
 
 
-[Support this project / Apoiar este projeto](https://buymeacoffee.com/victorfernande)
+[Support this project / Apoiar este projeto](https://buymeacoffee.com/joelvx)

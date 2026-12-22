@@ -45,7 +45,7 @@ class PresetBridgeTests(unittest.TestCase):
             self.assertTrue(re.search(r"getContext\(\s*['\"]webgl2['\"]", html))
             self.assertIn("receiveBoxMessage", html)
             self.assertNotIn('src="http', html)
-            support_href = 'href="https://buymeacoffee.com/victorfernande"'
+            support_href = 'href="https://buymeacoffee.com/joelvx"'
             self.assertEqual(html.count(support_href), 2)
             original_href = 'href="https://github.com/victorFernande/orca-box-generator"'
             self.assertEqual(html.count(original_href), 2)
@@ -102,7 +102,7 @@ class PresetBridgeTests(unittest.TestCase):
                 self.assertFalse(bridge._open_support_requested(message, notes.append))
         self.assertEqual(
             [call.args[0] for call in opened.call_args_list],
-            ["https://buymeacoffee.com/victorfernande",
+            ["https://buymeacoffee.com/joelvx",
              "https://github.com/victorFernande/orca-box-generator"],
         )
         self.assertTrue(all(note["ok"] for note in notes))

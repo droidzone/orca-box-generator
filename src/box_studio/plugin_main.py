@@ -59,7 +59,7 @@ from .parts_library import fp_gallery
 
 
 _EXTERNAL_LINKS = {
-    'open_support': 'https://buymeacoffee.com/victorfernande',
+    'open_support': 'https://buymeacoffee.com/joelvx',
     'open_original': 'https://github.com/victorFernande/orca-box-generator',
 }
 

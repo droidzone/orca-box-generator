@@ -25,4 +25,4 @@ Start with 160 × 95 mm, a 35 mm base and a 20 mm lid. A rear snap hinge and two
 Install and activate in **OrcaSlicer 2.5.1+**, then restart. PT/EN, light/dark, tab and dock. Calibrate fit with your printer and material; printed strength, stacking load and sealing are not certified.
 
 
-[Support this project](https://buymeacoffee.com/victorfernande)
+[Support this project](https://buymeacoffee.com/joelvx)

@@ -25,4 +25,4 @@ Comece com 160 × 95 mm, base de 35 mm e tampa de 20 mm. Dobradiça traseira de 
 Instale e ative no **OrcaSlicer 2.5.1+** e reinicie. PT/EN, temas claro/escuro, aba e painel. Calibre o encaixe para sua impressora e material; resistência, carga de empilhamento e vedação não são certificadas.
 
 
-[Apoiar este projeto](https://buymeacoffee.com/victorfernande)
+[Apoiar este projeto](https://buymeacoffee.com/joelvx)
