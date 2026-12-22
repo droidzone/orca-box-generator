@@ -15,6 +15,7 @@ standalone parts. One screen serves all of them: the form, checks, 3D preview, S
 | `parts_frames.py`, `parts_frames_i18n.py` | photo frame; `_toothed` makes a splined pin or hole |
 | `parts_replacement.py`, `parts_replacement_i18n.py` | furniture feet, leg caps, tube and hole plugs, battery covers; `_section` gives matching offset outlines |
 | `parts_kitchen.py`, `parts_coasters.py`, `parts_kitchen_i18n.py` | bag clip, spice racks, soap dish, toothbrush and razor holders, coasters; `_tilted` makes sloped floors |
+| `parts_pipes.py`, `parts_pipes_i18n.py` | clips, straps, clamps, joints, connectors and end holders for pipes and rods |
 
 ## Adding a part
 
@@ -25,6 +26,8 @@ standalone parts. One screen serves all of them: the form, checks, 3D preview, S
    presets and random sizes, and checks that every text and message is translated.
 
 Module-level names share one namespace in the single-file build: give public names a unique prefix.
+Do not import a name with a leading underscore from another module; the build may rename it. The field
+and screw helpers of `parts_hardware.py` are exported as `hw_num`, `hw_choice`, `hw_screw_hole` and so on.
 
 Field types: `number`, `integer`, `toggle`, `select` (`options`: `[value, label]` pairs), `text` and
 `custom`. `show_if` is `{key: value}` or `{key: [values]}`. A field's `fills` (`{option:

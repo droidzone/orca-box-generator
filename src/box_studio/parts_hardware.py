@@ -1031,3 +1031,10 @@ HARDWARE_PARTS: list[dict[str, Any]] = [
     ANGLE_BRACKET, JOINING_PLATE, WALL_HOOK, HEADPHONE_HOOK, DOOR_HOOK, S_HOOK, DESK_CRADLE, DESK_RAILS,
     BUTT_HINGE, INPLACE_HINGE, KNOB, DRAWER_PULL, BOLT_LATCH, TURN_LATCH, MAGNET_CATCH,
 ]
+
+# Names for other part modules.  The single-file build may rename a leading-underscore
+# name that two modules define, so those cannot be imported.
+HW_QUANTITY, HW_TEST_FIRST, HW_UPRIGHT = _QUANTITY, _TEST_FIRST, _UPRIGHT
+hw_num, hw_count, hw_choice, hw_toggle = _num, _count, _choice, _toggle
+hw_screw_hole, hw_screw_errors, hw_head = _screw_hole, _screw_errors, _head
+hw_row, hw_row_errors, hw_spread, hw_size = _row, _row_errors, _spread, _size
