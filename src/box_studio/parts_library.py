@@ -1,0 +1,49 @@
+"""Every functional part and its translations, in picker order.
+
+To add parts: import the module's definitions and texts here, and list the module
+in MODULE_ORDER (scripts/build_and_install.py) before parts_library.py.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+from .parts_core import FP_LANGUAGES, fp_public_definition
+from .parts_desk import DESK_PARTS
+from .parts_desk_i18n import DESK_TEXTS
+from .parts_hardware import HARDWARE_PARTS
+from .parts_hardware_i18n import HARDWARE_TEXTS
+
+FP_PARTS: list[dict[str, Any]] = [
+    *HARDWARE_PARTS,
+    *DESK_PARTS,
+]
+FP_TEXTS: dict[str, dict[str, str]] = {}
+for _fp_texts in (HARDWARE_TEXTS, DESK_TEXTS):
+    FP_TEXTS.update(_fp_texts)
+
+# Scripts registering controls for "custom" fields:
+#   FP_CONTROLS.my_control = (host, value, onChange, api) => { ... };
+FP_CONTROL_SCRIPTS: list[str] = []
+
+FP_BY_ID = {d["id"]: d for d in FP_PARTS}
+
+
+def fp_catalog(lang: str | None = None) -> dict[str, dict[str, str]]:
+    """{language: {English: translation}} for the page."""
+    return {code: {text: row[code] for text, row in FP_TEXTS.items() if row.get(code)}
+            for code in FP_LANGUAGES if lang in (None, code)}
+
+
+def fp_gallery() -> list[dict[str, Any]]:
+    """Cards of the box studio's model gallery."""
+    out = []
+    for d in FP_PARTS:
+        row = {k: d.get(k) for k in ("id", "family", "name", "icon")}
+        row["i18n"] = {t: FP_TEXTS[t] for t in (d["name"], d["family"]) if t in FP_TEXTS}
+        out.append(row)
+    return out
+
+
+def fp_public_parts() -> list[dict[str, Any]]:
+    return [fp_public_definition(d) for d in FP_PARTS]

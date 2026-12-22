@@ -9,7 +9,9 @@ from .schema import normalize_params
 from .locale_catalog import TRANSLATIONS, LANGUAGE_NAMES, SUPPORTED_LANGUAGES, LANGUAGE_METADATA, normalize_language
 from .presets_catalog import BUILTIN_PRESETS
 from .internal_trays import TRAY_DEFAULTS, DIVIDER_DEFAULTS
+from .parts_ui import get_parts_button_html, get_parts_designer_html, get_parts_designer_script
 from .shapes_ui import get_shapes_css, get_shapes_script
+from .mounting_ui import MOUNTING_CSS, get_mounting_card_html, get_mounting_script
 from .threaded_ui import get_threaded_button_html, get_threaded_designer_html, get_threaded_designer_script
 from .stationery import HOLDER_DEFAULTS, HOLDER_PRESETS
 
@@ -1532,6 +1534,7 @@ body[data-mode="dock"][data-dock-tab="print"] #card-typography {
   display: none;
 }
 
+__MOUNT_CSS__
 /* Typography & Graphics Studio */
 .typo-count { margin-left: 6px; padding: 1px 7px; border-radius: 10px; background: var(--orca-accent-soft); color: var(--orca-accent); font-size: 11px; font-weight: 700; }
 #typo-add-shape.active, #typo-add.active, .vp-chip[data-typo-add].active { background: var(--orca-accent); color: #fff; border-color: var(--orca-accent); }
@@ -1784,6 +1787,7 @@ __SHAPES_CSS__
             ↷
           </button>
           __TC_BUTTON__
+          __FP_BUTTON__
           <button id="btn-randomize" class="btn btn-soft">
             <span>🎲</span>
             <span data-i18n="btn_surprise">Surpreenda-me</span>
@@ -1857,6 +1861,7 @@ __SHAPES_CSS__
                 ><button class="filter-chip" data-cat="stackable_bin" data-i18n="stackableBin">Empilhável</button
                 ><button class="filter-chip" data-cat="clamshell_pip" data-i18n="clamshellPip">Articulado PIP</button
                 ><button class="filter-chip" data-cat="drawers" data-drawer-text="galleryChip">Drawers</button
+                ><button class="filter-chip" data-cat="parts" data-fp-text="Parts">Parts</button
                 ><button
                   class="filter-chip"
                   data-cat="user"
@@ -2521,6 +2526,7 @@ __SHAPES_CSS__
                     <p id="drawer-report" class="helper-note" aria-live="polite"></p>
               </div>
             </div>
+            __MOUNT_CARD__
             <div id="card-envelope" class="studio-card">
               <div class="card-head">
                 <span class="card-title" data-i18n="connections">Encaixes & alças</span>
@@ -3184,6 +3190,7 @@ __SHAPES_CSS__
       aria-live="polite"
     ></div>
 __TC_DESIGNER__
+__FP_DESIGNER__
     <script>
 const INITIAL = __BOX_CONTEXT__;
 const OFFLINE_LANGUAGES = __BOX_LANGUAGES__;
@@ -3748,6 +3755,7 @@ function localeFormat(english, portuguese, values, context = null) {
     if (typeof dividerTexts === "function") dividerTexts();
     if (typeof typoTexts === "function") typoTexts();
     if (typeof drawerTexts === "function") drawerTexts();
+    if (typeof mountingTexts === "function") mountingTexts();
     updatePreviewText();
     updateClearanceLabels();
     updateOpeningCaption();
@@ -3903,6 +3911,7 @@ function localeFormat(english, portuguese, values, context = null) {
     $("dividers_y").value = p.dividers_y.join(", ");
     if (typeof renderDividerControls === "function") renderDividerControls();
     if (typeof renderDrawerControls === "function") renderDrawerControls();
+    if (typeof renderMounting === "function") renderMounting();
     $("target").value = p.export_target;
     document
       .querySelectorAll(".rugged")
@@ -5353,6 +5362,7 @@ function localeFormat(english, portuguese, values, context = null) {
       }
     };
   }
+__MOUNT_SCRIPT__
   // ---- Dividers: compartment steppers, chips and the pencil tool ----
   const DIVIDER_TEXT = {
     draw: ["Draw", "Desenhar"],
@@ -5830,6 +5840,11 @@ function localeFormat(english, portuguese, values, context = null) {
       if (window.TC_DESIGNER) window.TC_DESIGNER.receive(m);
       return;
     }
+    if (typeof m.type === "string" && m.type.startsWith("fp_")) {
+      // Functional Parts replies never touch the box design state.
+      if (window.FP_DESIGNER) window.FP_DESIGNER.receive(m);
+      return;
+    }
     if (m.type === "support_result") {
       if (!m.ok) document.querySelectorAll('.project-support a').forEach(a => { a.textContent = 'https://buymeacoffee.com/victorfernande'; });
       return;
@@ -5915,6 +5930,8 @@ function localeFormat(english, portuguese, values, context = null) {
       INITIAL.drawer_motion = m.drawer_motion || null;
       INITIAL.drawer_report = m.drawer_report || null;
       if (typeof renderDrawerReport === "function") renderDrawerReport();
+      INITIAL.mounting_report = m.mounting_report || null;
+      if (typeof renderMountReport === "function") renderMountReport();
       INITIAL.preview_mode = m.preview_mode || "assembly";
       INITIAL.trays = m.trays || [];
       INITIAL.holders = m.holders || [];
@@ -6882,7 +6899,7 @@ function localeFormat(english, portuguese, values, context = null) {
           ? [1, 3, 5].map((i) => parseInt(m.color.slice(i, i + 2), 16) / 255)
           : m.part === "supports"
             ? [1.0, 0.7, 0.18]
-            : m.part === "lid" || m.part.startsWith("tray_") || m.part.startsWith("box_insert_")
+            : m.part === "lid" || /^(tray_|box_insert_|mount_|label_)/.test(m.part)
               ? mat.saucer
               : mat.base,
       );
@@ -8547,6 +8564,7 @@ __SHAPES_SCRIPT__
           // no drawers, no text) do not make a design differ from its preset.
           .filter((k) => !(k === "internal_organization" && params[k]?.enabled !== true))
           .filter((k) => !(k === "drawer_system" && params[k]?.enabled !== true))
+          .filter((k) => !(k === "mounting" && (params[k]?.wall?.type || "none") === "none" && (params[k]?.labels?.type || "none") === "none"))
           .filter((k) => !(k === "design_objects" && !(params[k] || []).length))
           .sort()
           .map((k) => [k, params[k]]),
@@ -8653,9 +8671,37 @@ __SHAPES_SCRIPT__
             : "";
     return `<svg viewBox="0 0 124 92" fill="none" aria-hidden="true"><path d="M${ox} ${oy}l${dd} ${-dd * 0.5} ${ww} 0 ${-dd} ${dd * 0.5}Z" fill="#00a896" fill-opacity=".6" stroke="#80ffea"/><path d="M${ox} ${oy}v${hh}h${ww}v${-hh}M${ox + ww} ${oy}l${dd} ${-dd * 0.5}v${hh}l${-dd} ${dd * 0.5}" fill="#00796b" fill-opacity=".4" stroke="#55cfbb"/>${lid}${details}</svg>`;
   }
+  function functionalPartCards(grid) {
+    for (const item of INITIAL.functional_parts || []) {
+      const t = (text) => item.i18n?.[text]?.[document.documentElement.lang] || text;
+      const card = document.createElement("div");
+      card.className = "preset-card";
+      card.dataset.partId = item.id;
+      card.tabIndex = 0;
+      card.setAttribute("role", "button");
+      card.innerHTML =
+        '<div class="preset-thumb"><svg viewBox="0 0 48 48" fill="none" stroke="#55cfbb" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">' +
+        (item.icon || '<rect x="12" y="12" width="24" height="24" rx="4"/>') +
+        '</svg></div><div class="preset-meta"><div class="preset-name"></div><div class="preset-sub"></div></div>';
+      card.querySelector(".preset-name").textContent = t(item.name);
+      card.querySelector(".preset-sub").textContent = t(item.family);
+      card.onclick = () => window.FP_DESIGNER?.open(item.id);
+      card.onkeydown = (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          card.onclick();
+        }
+      };
+      grid.append(card);
+    }
+  }
   function presets() {
     const grid = $("presets");
     grid.replaceChildren();
+    if (presetFilter === "parts") {
+      functionalPartCards(grid);
+      return;
+    }
     const combined = [
       ...(INITIAL.user_presets || []).map((x) => ({ ...x, user: true })),
       ...drawerGalleryItems(),
@@ -8981,6 +9027,7 @@ __SHAPES_SCRIPT__
   watchHostTheme();
 })();
 __TC_SCRIPT__
+__FP_SCRIPT__
 </script>
   </body>
 </html>
@@ -9017,8 +9064,14 @@ def get_studio_html(
         _BOX_HTML.replace("__TC_BUTTON__", get_threaded_button_html())
         .replace("__TC_DESIGNER__", get_threaded_designer_html())
         .replace("__TC_SCRIPT__", get_threaded_designer_script())
+        .replace("__FP_BUTTON__", get_parts_button_html())
+        .replace("__FP_DESIGNER__", get_parts_designer_html())
+        .replace("__FP_SCRIPT__", get_parts_designer_script())
         .replace("__SHAPES_CSS__", get_shapes_css())
         .replace("__SHAPES_SCRIPT__", get_shapes_script())
+        .replace("__MOUNT_CARD__", get_mounting_card_html())
+        .replace("__MOUNT_CSS__", MOUNTING_CSS)
+        .replace("__MOUNT_SCRIPT__", get_mounting_script())
         .replace("__INITIAL_LANG__", lang)
         .replace("__INITIAL_DIR__", next(m["direction"] for m in LANGUAGE_METADATA if m["code"] == lang))
         .replace("__INITIAL_THEME__", theme)
