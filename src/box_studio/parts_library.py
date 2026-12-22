@@ -15,6 +15,8 @@ from .parts_desk import DESK_PARTS
 from .parts_desk_i18n import DESK_TEXTS
 from .parts_frames import FRAME_PARTS
 from .parts_frames_i18n import FRAME_TEXTS
+from .parts_gears import GEAR_PARTS
+from .parts_gears_i18n import GEAR_TEXTS
 from .parts_hardware import HARDWARE_PARTS
 from .parts_hardware_i18n import HARDWARE_TEXTS
 from .parts_spacers import SPACER_PARTS
@@ -36,9 +38,10 @@ FP_PARTS: list[dict[str, Any]] = [
     *FRAME_PARTS,
     *SPACER_PARTS,
     *SHAPE_PARTS,
+    *GEAR_PARTS,
 ]
 FP_TEXTS: dict[str, dict[str, str]] = {}
-for _fp_texts in (FRAME_TEXTS, STAND_TEXTS, SHAPE_TEXTS, SPACER_TEXTS, HARDWARE_TEXTS, DESK_TEXTS, TOOL_TEXTS):
+for _fp_texts in (GEAR_TEXTS, FRAME_TEXTS, STAND_TEXTS, SHAPE_TEXTS, SPACER_TEXTS, HARDWARE_TEXTS, DESK_TEXTS, TOOL_TEXTS):
     FP_TEXTS.update(_fp_texts)
 
 # Scripts registering controls for "custom" fields:
