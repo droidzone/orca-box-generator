@@ -14,6 +14,8 @@ from .parts_core import FP_LANGUAGES, fp_public_definition
 from .parts_customfit import CUSTOM_FIT_PARTS
 from .parts_desk import DESK_PARTS
 from .parts_desk_i18n import DESK_TEXTS
+from .parts_electronics import ELECTRONICS_PARTS, OPENINGS_CONTROL_SCRIPT
+from .parts_electronics_i18n import ELECTRONICS_TEXTS
 from .parts_frames import FRAME_PARTS
 from .parts_frames_i18n import FRAME_TEXTS
 from .parts_gears import GEAR_PARTS
@@ -48,6 +50,7 @@ FP_PARTS: list[dict[str, Any]] = [
     *DESK_PARTS,
     *STAND_PARTS,
     *FRAME_PARTS,
+    *ELECTRONICS_PARTS,
     *PIPE_PARTS,
     *SPACER_PARTS,
     *REPLACEMENT_PARTS,
@@ -58,13 +61,13 @@ FP_PARTS: list[dict[str, Any]] = [
     *COASTER_PARTS,
 ]
 FP_TEXTS: dict[str, dict[str, str]] = {}
-for _fp_texts in (SIGN_TEXTS, PIPE_TEXTS, KITCHEN_TEXTS, REPLACEMENT_TEXTS, JIG_TEXTS, GEAR_TEXTS, FRAME_TEXTS,
-                  STAND_TEXTS, SHAPE_TEXTS, SPACER_TEXTS, HARDWARE_TEXTS, DESK_TEXTS, TOOL_TEXTS):
+for _fp_texts in (ELECTRONICS_TEXTS, SIGN_TEXTS, PIPE_TEXTS, KITCHEN_TEXTS, REPLACEMENT_TEXTS, JIG_TEXTS,
+                  GEAR_TEXTS, FRAME_TEXTS, STAND_TEXTS, SHAPE_TEXTS, SPACER_TEXTS, HARDWARE_TEXTS, DESK_TEXTS, TOOL_TEXTS):
     FP_TEXTS.update(_fp_texts)
 
 # Scripts registering controls for "custom" fields:
 #   FP_CONTROLS.my_control = (host, value, onChange, api) => { ... };
-FP_CONTROL_SCRIPTS: list[str] = [SHAPE_CONTROL_SCRIPT, FIT_EDITOR_SCRIPT]
+FP_CONTROL_SCRIPTS: list[str] = [SHAPE_CONTROL_SCRIPT, FIT_EDITOR_SCRIPT, OPENINGS_CONTROL_SCRIPT]
 
 FP_BY_ID = {d["id"]: d for d in FP_PARTS}
 
