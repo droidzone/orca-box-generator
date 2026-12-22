@@ -28,6 +28,8 @@ from .parts_kitchen import KITCHEN_PARTS
 from .parts_kitchen_i18n import KITCHEN_TEXTS
 from .parts_macbook import MACBOOK_PARTS
 from .parts_macbook_i18n import MACBOOK_TEXTS
+from .parts_macmini import MACMINI_PARTS
+from .parts_macmini_i18n import MACMINI_TEXTS
 from .parts_replacement import REPLACEMENT_PARTS
 from .parts_replacement_i18n import REPLACEMENT_TEXTS
 from .parts_pipes import PIPE_PARTS
@@ -54,6 +56,7 @@ FP_PARTS: list[dict[str, Any]] = [
     *MACBOOK_PARTS,
     *FRAME_PARTS,
     *ELECTRONICS_PARTS,
+    *MACMINI_PARTS,
     *PIPE_PARTS,
     *SPACER_PARTS,
     *REPLACEMENT_PARTS,
@@ -64,7 +67,7 @@ FP_PARTS: list[dict[str, Any]] = [
     *COASTER_PARTS,
 ]
 FP_TEXTS: dict[str, dict[str, str]] = {}
-for _fp_texts in (MACBOOK_TEXTS, ELECTRONICS_TEXTS, SIGN_TEXTS, PIPE_TEXTS, KITCHEN_TEXTS, REPLACEMENT_TEXTS, JIG_TEXTS,
+for _fp_texts in (MACMINI_TEXTS, MACBOOK_TEXTS, ELECTRONICS_TEXTS, SIGN_TEXTS, PIPE_TEXTS, KITCHEN_TEXTS, REPLACEMENT_TEXTS, JIG_TEXTS,
                   GEAR_TEXTS, FRAME_TEXTS, STAND_TEXTS, SHAPE_TEXTS, SPACER_TEXTS, HARDWARE_TEXTS, DESK_TEXTS, TOOL_TEXTS):
     FP_TEXTS.update(_fp_texts)
 

@@ -549,7 +549,7 @@ def write_orca_3mf(
     if any(pos is None for pos in raw_positions):
         if len(parsed_items) == 1:
             box_centers = [(cx, cy, z_offsets[0])]
-        elif multi_plate and len(parsed_items) > 2 and _group_fits(extents_list, bed_x, bed_y) is None:
+        elif multi_plate and _group_fits(extents_list, bed_x, bed_y) is None:
             # More parts than one bed holds (e.g. a box with internal trays):
             # spread them over several OrcaSlicer plates instead of failing.
             plates = _split_into_plates(extents_list, bed_x, bed_y)

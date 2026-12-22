@@ -115,6 +115,8 @@ MODULE_ORDER: list[str] = [
     "parts_signs_i18n.py",
     "parts_electronics.py",
     "parts_electronics_i18n.py",
+    "parts_macmini.py",
+    "parts_macmini_i18n.py",
     "parts_library.py",
     "parts_ui.py",
     "mounting.py",
