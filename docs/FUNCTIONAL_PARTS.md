@@ -13,6 +13,7 @@ standalone parts. One screen serves all of them: the form, checks, 3D preview, S
 | `parts_hardware.py`, `parts_hardware_i18n.py` | brackets, hooks, under-desk mounts, hinges, latches and knobs; a good example of a part module |
 | `parts_jigs.py`, `parts_jigs_i18n.py` | workshop jigs: drill guide, corner clamp, clamping square, center finders, sanding block |
 | `parts_frames.py`, `parts_frames_i18n.py` | photo frame; `_toothed` makes a splined pin or hole |
+| `parts_replacement.py`, `parts_replacement_i18n.py` | furniture feet, leg caps, tube and hole plugs, battery covers; `_section` gives matching offset outlines |
 
 ## Adding a part
 
