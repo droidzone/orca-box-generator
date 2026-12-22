@@ -300,7 +300,7 @@ const FP_CONTROLS = {};
       b.addEventListener("click", () => { params = { ...clone(part.defaults), ...clone(x.params) }; renderFields(); requestPreview(); });
       presets.append(b);
     }
-    for (const a of part.actions || []) {
+    for (const a of (part.actions || []).filter((x) => x.label)) {
       const b = el("button", "btn btn-soft", T(a.label));
       b.addEventListener("click", () => send({ type: "fp_action", part: part.id, action_id: a.id, params }));
       actions.append(b);
