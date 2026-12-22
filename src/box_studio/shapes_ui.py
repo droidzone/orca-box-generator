@@ -205,7 +205,7 @@ _SHAPES_JS = r"""
       host.append(bar);
       if (value?.source === "symbol") shapeWithCatalog(() => {
         const item = (shapeCatalog || []).flatMap((c) => c.items).find((i) => i.id === value?.id);
-        if (!item || !view.isConnected) return;
+        if (!item || !host.contains(view)) return;
         view.replaceChildren(shapeSvg(item.path, "0 0 24 24"));
         if (!busy) name.textContent = item.label;
       });
@@ -241,6 +241,31 @@ _SHAPES_JS = r"""
     host.ondrop = (e) => { e.preventDefault(); host.classList.remove("drop"); load(e.dataTransfer?.files?.[0]); };
     draw();
   }
+  // For the Functional parts screen, which is a separate script.
+  window.BOX_SHAPES = { artControl: shapeArtControl, text: shapeText, pickFont: (pick) => openFontBrowser(pick) };
+"""
+
+SHAPE_CONTROL_SCRIPT = r"""
+{
+  const artStates = {};
+  const partNow = () => window.FP_DESIGNER.state().part;
+  FP_CONTROLS.shapeArt = (host, value, onChange) => {
+    const part = partNow();
+    // A slow import must not land in another part that was opened meanwhile.
+    window.BOX_SHAPES.artControl(host, value, (v) => { if (partNow() === part) onChange(v); },
+      window.BOX_SHAPES.text, { state: (artStates[part] ||= {}) });
+  };
+  FP_CONTROLS.shapeFont = (host, value, onChange, api) => {
+    const b = api.el("button", "btn btn-soft", value);
+    b.type = "button";
+    b.style.width = "100%";
+    b.addEventListener("click", () => window.BOX_SHAPES.pickFont({ family: value, text: api.params().text, done: (family) => {
+      value = b.textContent = family;
+      onChange(family);
+    } }));
+    host.append(b);
+  };
+}
 """
 
 _SHAPES_CSS = r"""

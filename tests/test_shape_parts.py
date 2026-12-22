@@ -3,6 +3,7 @@
 import base64
 import math
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -11,10 +12,16 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from box_studio import parts_shapes, shape_import, symbols
+from box_studio import plugin_main as bridge
+from box_studio.exporters import write_orca_3mf
+from box_studio.parts_controller import fp_build_checked, fp_export_items, fp_run_check, verify_fp_export
+from box_studio.parts_core import fp_normalize, fp_plain
 from box_studio.shape_import import ShapeImportError, import_dxf, import_shape, import_svg
 from box_studio.typography_geometry import build_artwork, mesh_is_closed, signed_area
 
 PARTS = {p["id"]: p for p in parts_shapes.SHAPE_PARTS}
+BUILDERS = {"keychain": parts_shapes.build_keychain, "shape_solid": parts_shapes.build_shape,
+            "cookie_cutter": parts_shapes.build_cutter, "stamp": parts_shapes.build_stamp}
 
 
 def area(result):
@@ -187,7 +194,7 @@ class Symbols(unittest.TestCase):
 
 class Parts(unittest.TestCase):
     def check(self, part, **changes):
-        result = PARTS[part]["build"](params(part, **changes))
+        result = BUILDERS[part](params(part, **changes))
         for mesh in result.meshes:
             self.assertTrue(mesh_is_closed(mesh.faces, len(mesh.vertices)), (part, changes, mesh.name))
             self.assertGreater(volume(mesh), 0)
@@ -202,6 +209,11 @@ class Parts(unittest.TestCase):
         for base in ("tag", "circle", "hexagon", "heart", "star", "shield", "bone", "art"):
             r = self.check("keychain", base=base, width=60, height=45, hole_side="top")
             self.assertLessEqual(r.report["width_mm"], 60.3, base)
+
+    def test_design_sits_in_the_middle_of_a_tag(self):
+        body, art = self.check("keychain", base="tag").meshes
+        middle = [(m.vertices[:, 1].min() + m.vertices[:, 1].max()) / 2 for m in (body, art)]
+        self.assertAlmostEqual(*middle, delta=0.2)
 
     def test_keychain_styles(self):
         plain = self.check("keychain", base="tag", text="", art=None)
@@ -257,6 +269,50 @@ class Parts(unittest.TestCase):
         for sid in symbols.symbol_ids()[::16]:
             self.check("shape_solid", art=sym(sid), size=25)
             self.check("keychain", art=sym(sid), text="Ab", height=18)
+
+
+class PartsScreen(unittest.TestCase):
+    def items(self, part, **changes):
+        p = fp_normalize(PARTS[part], params(part, **changes))
+        check = fp_run_check(PARTS[part], p)
+        self.assertEqual(check["errors"], [])
+        return fp_build_checked(PARTS[part], p), check
+
+    def test_second_color_is_a_volume_of_the_same_object(self):
+        for style, touching in (("raised", 3.0), ("inlay", 2.0)):
+            (item,), check = self.items("keychain", style=style)
+            (name, art), = item["inlays"]
+            self.assertAlmostEqual(art.bounds_mm["min"][2], touching, places=4)
+            for axis in (0, 1):  # still inside the body after centring
+                self.assertGreater(art.bounds_mm["min"][axis], item["mesh"].bounds_mm["min"][axis])
+                self.assertLess(art.bounds_mm["max"][axis], item["mesh"].bounds_mm["max"][axis])
+            self.assertIn("mm", check["facts"][0][1])
+            with tempfile.TemporaryDirectory() as folder:
+                path = str(Path(folder) / "k.3mf")
+                write_orca_3mf(path, fp_export_items([item]), params={"name": "k"})
+                self.assertEqual(len(verify_fp_export([path], ["body", "art"])), 2)
+
+    def test_artwork_in_pieces_is_allowed_with_a_warning(self):
+        (item,), check = self.items("shape_solid", art=sym("paw"))
+        self.assertGreater(item["shells"], 1)
+        self.assertTrue(any("separate pieces" in fp_plain(w) for w in check["warnings"]))
+
+    def test_large_import_survives_and_problems_are_explained(self):
+        loop = [[round(30 * math.cos(a / 3000 * math.tau), 4), round(30 * math.sin(a / 3000 * math.tau), 4)]
+                for a in range(3000)]
+        art = {"source": "file", "name": "big", "contours": [loop] + [
+            [[x / 500 + i * .01, y / 500] for x, y in loop] for i in range(8)]}
+        self.assertEqual(fp_normalize(PARTS["shape_solid"], params("shape_solid", art=art))["art"], art)
+        check = fp_run_check(PARTS["shape_solid"], params("shape_solid", art=None))
+        self.assertEqual(fp_plain(check["errors"][0]), "Choose a symbol or import a file first.")
+
+    def test_preview_through_the_bridge(self):
+        out = []
+        controller = bridge.BoxStudioController()
+        controller.handle_message({"type": "fp_preview", "part": "keychain", "params": {"text": "Ana"}}, out.append)
+        controller._last_worker.join(60)
+        self.assertTrue(out[-1]["ok"], out[-1]["errors"])
+        self.assertEqual([bool(m.get("inlay")) for m in out[-1]["meshes"]], [False, True])
 
 
 if __name__ == "__main__":

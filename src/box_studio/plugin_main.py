@@ -1962,6 +1962,7 @@ class BoxStudioController:
             if isinstance(action, str) and action.startswith("fp_"):
                 # Functional Parts designer: separate state, fp_* replies only.
                 try:
+                    self.ensure_fonts()
                     self.functional_parts_designer().handle(msg, send_fn)
                 except Exception as exc:
                     send_fn({"type": "fp_action_result", "ok": False, "action": action,

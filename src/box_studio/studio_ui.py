@@ -1572,7 +1572,7 @@ __MOUNT_CSS__
 .typo-mini.active { background: var(--orca-accent); color: #fff; border-color: var(--orca-accent); }
 .typo-font-btn { flex: 1; text-align: left; border: 1px solid var(--border-subtle); background: var(--bg-input); color: var(--text-main); border-radius: var(--radius-sm); padding: 4px 8px; font-size: 12px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #gl-canvas.typo-placing { cursor: crosshair; }
-.typo-modal { position: fixed; inset: 0; z-index: 200; background: rgba(0, 0, 0, 0.45); display: flex; align-items: center; justify-content: center; }
+.typo-modal { position: fixed; inset: 0; z-index: 950; background: rgba(0, 0, 0, 0.45); display: flex; align-items: center; justify-content: center; }
 .typo-modal[hidden] { display: none; }
 .typo-modal-box { width: min(620px, 94vw); max-height: 86vh; display: flex; flex-direction: column; gap: 8px; background: var(--bg-panel); color: var(--text-main); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); box-shadow: var(--shadow-soft); padding: 12px; }
 .typo-modal-head { display: flex; align-items: center; gap: 8px; }
@@ -8207,9 +8207,11 @@ __SHAPES_SCRIPT__
   function typoCategoryOf(f) {
     return f.source === "imported" ? "imported" : f.category;
   }
-  function openFontBrowser() {
+  let typoFontPick = null; // {family, text, done}: another screen asked for a font
+  function openFontBrowser(pick = null) {
     const modal = $("typo-font-browser");
     if (!modal) return;
+    typoFontPick = pick;
     modal.hidden = false;
     $("typo-font-search").value = typoFontFilter.query;
     if (!typoFonts) {
@@ -8223,7 +8225,7 @@ __SHAPES_SCRIPT__
     if (modal) modal.hidden = true;
   }
   function typoPreviewText() {
-    const obj = typoFind(typoSelected);
+    const obj = typoFontPick || typoFind(typoSelected);
     return ((obj?.text || "").split("\n")[0] || "Aa Bb 123").slice(0, 40);
   }
   function renderFontList() {
@@ -8231,7 +8233,9 @@ __SHAPES_SCRIPT__
     if (!listEl || !typoFonts) return;
     const q = typoFontFilter.query.trim().toLowerCase(),
       cat = typoFontFilter.category,
-      obj = typoFind(typoSelected),
+      pick = typoFontPick,
+      obj = pick ? null : typoFind(typoSelected),
+      current = pick ? pick.family : obj?.font_family,
       text = typoPreviewText();
     document.querySelectorAll("[data-typo-cat]").forEach((b) => b.classList.toggle("active", b.dataset.typoCat === cat));
     const shown = typoFonts.filter((f) => (cat === "all" || typoCategoryOf(f) === cat) && (!q || f.family.toLowerCase().includes(q)));
@@ -8242,7 +8246,7 @@ __SHAPES_SCRIPT__
     }
     const want = [];
     for (const f of shown.slice(0, 400)) {
-      const row = typoEl("button", "typo-font-row" + (obj?.font_family === f.family ? " selected" : ""));
+      const row = typoEl("button", "typo-font-row" + (current === f.family ? " selected" : ""));
       row.type = "button";
       row.dataset.family = f.family;
       const head = typoEl("span", "typo-font-name", f.family);
@@ -8260,8 +8264,9 @@ __SHAPES_SCRIPT__
       top.append(head, meta);
       row.append(top, svg);
       row.onclick = () => {
-        if (!obj) return;
-        typoSet(obj.id, { font_family: f.family, font_style: "" }, 0);
+        if (pick) pick.done(f.family);
+        else if (obj) typoSet(obj.id, { font_family: f.family, font_style: "" }, 0);
+        else return;
         closeFontBrowser();
       };
       listEl.append(row);
